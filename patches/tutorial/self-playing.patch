@@ -1,0 +1,26 @@
+# self-playing -- the end state of docs/tutorials/04-a-patch-that-plays-itself.md:
+# a mutating melody on a pentatonic scale, struck through a low-pass gate
+clk = clock { bpm: 360 }
+
+melody = turing { len: 8, prob: 0.08, seed: 12 }
+clk -> melody.clock
+scale = quant { scale: [0, 3, 5, 7, 10], root: 0 }
+melody.out -> scale.in : 2
+
+coin = bern { prob: 0.6, seed: 3 }
+clk -> coin.gate
+
+osc = vco { freq: 220hz, wave: tri }
+scale -> osc.v_oct
+pluck = lpg { damp: 0.4, decay: 0.5 }
+osc -> pluck.in
+coin.a -> pluck.strike
+
+drift = lfo { freq: 0.03hz }
+drift -> pluck.damp : 0.25
+
+space = reverb { model: hall, decay: 0.8, mix: 0.4 }
+pluck -> space.in_l : 0.2
+pluck -> space.in_r : 0.2
+space.out_l -> out.left
+space.out_r -> out.right

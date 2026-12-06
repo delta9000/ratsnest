@@ -2,6 +2,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <vector>
 #include <doctest/doctest.h>
 #include "dsp/modules.h"
 
@@ -25,10 +26,7 @@ void check_contains(const std::string& text, const std::string& needle) {
 }  // namespace
 
 TEST_CASE("module reference covers every registered module") {
-  const std::string text = read_repo_file("docs/modules.md");
-  CHECK(text.find("## Signal conventions") != std::string::npos);
-  CHECK(text.find("## DSL essentials") != std::string::npos);
-  CHECK(text.find("## Recipes") != std::string::npos);
+  const std::string text = read_repo_file("docs/reference/modules.md");
   for (const ModuleInfo* info : all_modules()) {
     CAPTURE(info->type);
     CHECK(text.find("## `" + std::string(info->type) + "`") !=
@@ -42,9 +40,45 @@ TEST_CASE("module reference covers every registered module") {
     CAPTURE(info->type);
     CHECK(palette.find("`" + std::string(info->type) + "`") != std::string::npos);
   }
+}
+
+TEST_CASE("patch syntax reference covers the conventions and compile-time constructs") {
+  const std::string text = read_repo_file("docs/reference/patch-syntax.md");
+  for (const char* section : {"## Signal conventions", "## Statements", "## Units",
+                              "## Note names", "## Voice groups", "## Subpatches"}) {
+    CAPTURE(section);
+    CHECK(text.find(section) != std::string::npos);
+  }
   for (const char* pseudo : {"sub", "subdef", "param", "input", "output"}) {
     CAPTURE(pseudo);
-    CHECK(text.find("## `" + std::string(pseudo) + "`") != std::string::npos);
+    CHECK(text.find("### `" + std::string(pseudo) + "`") != std::string::npos);
+  }
+}
+
+TEST_CASE("every relative link in the docs resolves") {
+  // Walks README.md and docs/ (not the dated design records, which keep the
+  // paths they were written with) for markdown links to local files.
+  std::vector<std::filesystem::path> pages = {kRoot / "README.md"};
+  for (const auto& e : std::filesystem::recursive_directory_iterator(kRoot / "docs")) {
+    const auto rel = e.path().lexically_relative(kRoot / "docs").string();
+    if (e.path().extension() != ".md" || rel.rfind("superpowers", 0) == 0 ||
+        rel.rfind("plans", 0) == 0 || rel.rfind("research", 0) == 0)
+      continue;
+    pages.push_back(e.path());
+  }
+  for (const auto& page : pages) {
+    const std::string text = read_repo_file(page.lexically_relative(kRoot));
+    for (size_t at = text.find("]("); at != std::string::npos; at = text.find("](", at + 2)) {
+      const size_t end = text.find(')', at);
+      if (end == std::string::npos) break;
+      std::string target = text.substr(at + 2, end - at - 2);
+      if (target.empty() || target[0] == '#' || target.find("://") != std::string::npos)
+        continue;
+      target = target.substr(0, target.find('#'));
+      CAPTURE(page.lexically_relative(kRoot).string());
+      CAPTURE(target);
+      CHECK(std::filesystem::exists(page.parent_path() / target));
+    }
   }
 }
 

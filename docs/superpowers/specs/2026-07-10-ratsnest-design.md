@@ -12,7 +12,7 @@ another *view* of the same file — never as the source of truth.
 
 What it is not: a DAW, a host for plugin GUIs or plugin state, a livecoding
 performance language, or a module marketplace. (CLAP plugins load headless as
-the `plugin` module, driven entirely from the patch; docs/plugin.md.) It is a personal instrument whose patches are readable,
+the `plugin` module, driven entirely from the patch; docs/reference/clap.md.) It is a personal instrument whose patches are readable,
 diffable, versionable, and shareable as plain text.
 
 Primary use cases, in build order: generative drone/ambient, MIDI keyboard
@@ -60,7 +60,7 @@ comment   = "#" … end-of-line ;
 
 - **Units** are optional sugar over floats: `hz`, `khz`, `ms`, `s`, `bpm`.
   An input may declare what it measures; a literal of another kind is a
-  compile error (docs/modules.md).
+  compile error (docs/reference/modules.md).
 - **Value kinds:** scalar (`0.4`, `800hz`), enum (`saw`, `minor`), string
   (`"reel1.wav"`), array (`[0, 3, 5, 7, 10]`, `[x, x, _, x]` for gate
   patterns). Arrays serve sequencers, scales, and mixer channel params.
@@ -199,7 +199,7 @@ Drums need no module: trigger → `lpg.strike` (kick), `noise`+`svf.hp`+fast
 (implemented 2026-07-14; design `2026-07-14-phase4-io-modules-design.md`. The
 three I/O members share a hand-written WAV codec in `ms::io` — no new
 dependency — and `extin` adds a `wants_audio_in` engine hook mirroring the MIDI
-bridge. See `docs/modules.md` for behavior.)
+bridge. See `docs/reference/modules.md` for behavior.)
 
 | Module | Role | Notes |
 |---|---|---|
@@ -304,7 +304,7 @@ ratsnest check  drone.patch          # parse/validate — editor lint
 ratsnest describe [module_type]      # JSON interfaces from the runtime registry
 ```
 
-`ratsnest.clap` (docs/plugin.md) is the same RtRunner + Controller inside a
+`ratsnest.clap` (docs/reference/clap.md) is the same RtRunner + Controller inside a
 DAW: each `.patch` in the plugin folder is a CLAP instrument (or effect, if it
 reads `extin`), with host notes as sample-accurate MIDI and hot-reload driven
 by the host's timer. The other direction is the `plugin` module: a CLAP
@@ -340,7 +340,7 @@ ratsnest plugins [file]              # installed CLAP plugins; a file's ids and 
 ## 9. Tooling & layout
 
 C++20 · CMake · doctest · deps: PipeWire + doctest + the header-only CLAP ABI
-(the `plugin` module and ratsnest.clap; docs/plugin.md) · mise tasks wrapping
+(the `plugin` module and ratsnest.clap; docs/reference/clap.md) · mise tasks wrapping
 configure/build/test/run.
 
 ```

@@ -107,7 +107,7 @@ New `tests/test_follow.cpp`:
 - **`copy_state_from`** migrates both the envelope state and the gate latch.
 
 The existing `tests/test_docs.cpp` registry-coverage test requires a
-`## \`follow\`` section in `docs/modules.md`; adding that entry is part of the
+`## \`follow\`` section in `docs/reference/modules.md`; adding that entry is part of the
 work.
 
 ## Files
@@ -116,7 +116,7 @@ work.
 - `src/dsp/modules.h` — `extern const ModuleInfo follow_info;`
 - `src/dsp/registry.cpp` — add `&follow_info` to `kRegistry`
 - `tests/test_follow.cpp` (new) — globbed in automatically
-- `docs/modules.md` — new `## \`follow\`` entry (registry-coverage requirement)
+- `docs/reference/modules.md` — new `## \`follow\`` entry (registry-coverage requirement)
 
 ## Non-goals (YAGNI)
 

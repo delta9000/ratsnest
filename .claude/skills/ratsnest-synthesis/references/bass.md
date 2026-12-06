@@ -76,7 +76,7 @@ m.out_r -> out.right
 Note `notes.gate -> env.trig`, not `notes.trig` — the `gates:` array holds
 the rests, so muted steps don't retrigger and the slide has somewhere to
 happen. And the oscillator base is `220hz` so the `…v` note names land at
-written pitch (see `docs/patch-craft.md`); with `freq: 55hz` the whole line
+written pitch (see `docs/explanation/patch-craft.md`); with `freq: 55hz` the whole line
 drops two octaves silently.
 
 ## Variations

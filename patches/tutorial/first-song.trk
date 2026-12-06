@@ -1,0 +1,28 @@
+# first-song.trk -- one row per sixteenth note
+track harm  note cva cvb         # 1: root, third, fifth
+track bass  note vel from harm   # 2: plays harm's chord tones
+track kick  note                 # 3
+track hat   note vel             # 4
+
+pattern beat 16 kick hat
+lane kick x... x... x... x...
+lane hat  ..9. ..9. ..9. 5.9.
+
+pattern chords 4x16 harm
+1:00 | A3 C4 E4
+2:00 | F3 A3 C4
+3:00 | C3 E3 G3
+4:00 | G3 B3 D4
+
+pattern line 16 bass
+00 | t1-24 .9
+03 | t1-12 .6
+06 | t1-24 .8
+10 | t3-24 .7
+12 | t2-12 .6
+14 | off
+
+section intro chords
+section verse chords+line+beat
+
+order intro verse*2 verse^5 verse

@@ -1,4 +1,4 @@
-// `plugin`: a third-party CLAP plugin as a module (docs/plugin.md). Headless:
+// `plugin`: a third-party CLAP plugin as a module (docs/reference/clap.md). Headless:
 // no plugin GUI and no saved plugin state, so the patch stays the source of
 // truth. Listed params are driven from inputs p1..p8 (normalized 0..1), notes
 // come from gate/voct/vel (mono) and, with `midi: on`, from the keyboard.

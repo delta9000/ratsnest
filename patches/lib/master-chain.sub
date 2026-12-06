@@ -4,7 +4,7 @@
 #
 # Extracted by copy from `mainstage.patch`, which still carries its own inline
 # copy (they are not yet unified -- do that deliberately, not as a side effect).
-# Defaults are the calibration numbers in `docs/patch-craft.md`: premaster peak
+# Defaults are the calibration numbers in `docs/explanation/patch-craft.md`: premaster peak
 # near -3 dBFS in, +3 dB glue makeup, 6.5 dB clipper drive at a 0.32 parallel
 # mix, -0.4 dBFS ceiling. Let the limiter own the ceiling -- never scale it
 # again with `out.level`. For a club-loud master use `club-master.sub`.

@@ -1,5 +1,5 @@
 #pragma once
-// Loading third-party CLAP plugins (docs/plugin.md, "Loading plugins").
+// Loading third-party CLAP plugins (docs/reference/clap.md).
 // Non-RT only: everything here may allocate and touch the filesystem.
 #include <clap/clap.h>
 

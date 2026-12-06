@@ -190,7 +190,7 @@ sweep sounds like rather than how much.
 - `svf` below 0.9 has the same Q curve it always had (−6 dB at the cutoff at
   0, unity at 0.5, +14 dB at 0.9); `ladder` partly compensates its passband
   loss (−7 dB at 0.5, −4.5 dB at 0.9, where an uncompensated ladder loses
-  13 dB). See `docs/modules.md` for the measured tables.
+  13 dB). See `docs/reference/modules.md` for the measured tables.
 - `vco.fm` is *relative linear* FM scaled by the `freq` base, not the current
   pitch: `f = freq * 2^v_oct + fm * freq`. Depth stays constant in Hz as you
   play up the keyboard, so a fixed FM index gets relatively weaker up high.

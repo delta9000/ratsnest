@@ -73,7 +73,7 @@ lead_s.fx -> room.in_l            # post-fader, post-duck
   ```
 
   For a tone poly-pad does not expose, bind any voice to a `chord` bank by
-  hand (`pad = voice { notes: ch }`, `pad.v = sub {...}`): docs/patch-craft.md
+  hand (`pad = voice { notes: ch }`, `pad.v = sub {...}`): docs/explanation/patch-craft.md
   "Chord pads".
 - **strip** replaces `mix` for anything but a static mono kit: no slot limit
   (cables into the master's inputs sum), a stereo source is one strip, the

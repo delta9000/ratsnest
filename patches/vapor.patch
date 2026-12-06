@@ -28,7 +28,7 @@
 # reverb with LFO-modulated decay/damp. Mastering chain: dcblock -> eq ->
 # gentle compressor -> stereo width -> soft clipper -> limiter.
 #
-# Render and apply fade in/out in post (see docs/patch-craft.md):
+# Render and apply fade in/out in post (see docs/explanation/patch-craft.md):
 #   ratsnest render patches/vapor.patch -d 200s -o vapor.wav
 #   ffmpeg -i vapor.wav -af "afade=t=in:st=0:d=4,afade=t=out:st=189:d=11" vapor-final.wav
 

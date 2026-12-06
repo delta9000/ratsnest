@@ -1,176 +1,15 @@
-# Implemented Module Reference
+# Modules
 
-This is the authoritative agent-facing reference for every module currently in
-the runtime registry. It documents implemented behavior, not roadmap entries.
+Every module in the runtime registry: its inputs (with their default bases),
+outputs, configs, ranges and behavior. It documents what is implemented, not
+what is planned. `tests/test_docs.cpp` fails if a registered module is
+missing here or from the palette below.
 
-## Signal conventions
-
-- Every connection carries a float at audio rate. Audio/bipolar CV is normally
-  `-1..1`; unipolar CV is `0..1`; pitch is volts/octave.
-- Gates are high above `0.5`. “Rising edge” means crossing from `<=0.5` to
-  `>0.5`; a trigger is one sample, while a gate has duration.
-- Values in `{ ... }` set input bases or compile-time configs. Cables sum onto
-  input bases. Configs (waveform, mode, arrays, seed) cannot be modulated. Config value
-  types and enum entries are checked before a graph is installed.
-- No normalling is implicit. Seeded modules are repeatable. Runtime state
-  survives hot reload when module name and type remain unchanged.
-- Modules are voiced at 48 kHz and sound the same at other rates (`render
-  --rate`, ratsnest.clap in a 44.1 or 96 kHz host): times, corners and decays
-  are in seconds and Hz, white noise keeps its power per Hz (so at 96 kHz it
-  reads ±1.41 full band, the same below 24 kHz), and impulses last one 48 kHz
-  sample. tests/test_rate_invariance.cpp holds this to 0.5 dB. Random sources
-  draw different sequences at different rates.
-
-## DSL essentials
-
-```text
-osc = vco { freq: 110hz, wave: saw }
-osc -> filter.in
-filter.lp -> amp.in : 0.5       # cable gain
-0.58333 -> osc.v_oct            # constants also sum onto inputs
-seq = stepseq { steps: [0, 0.25, 0.58333], gates: [1, 0, 1] }
-```
-
-Unit suffixes are `hz`, `khz`, `ms`, `s` and `bpm`, lowercase, written
-directly after the number (`2khz`, `250ms`). They are plain scale factors —
-`khz` ×1000, `ms` ×0.001, the rest ×1. Inputs that measure something declare
-it, and a suffix (or a note name) of the wrong kind is an error at its
-line:col: `lfo { freq: 500ms }`, `delay { time: 2hz }`, `clock { bpm: 2hz }`
-and `vco { freq: A4v }` (a v/oct note) all fail `check`. Frequency inputs
-(`freq`, `cutoff`, the eq `*_freq`, and the `rate` of `chorus`, `phaser`,
-`random` and `dust`) take `hz`/`khz`/`A4`; times (`attack`, `decay`,
-`release`, `hold`, `rise`, `fall`, delay and echo `time`/`slew`) take
-`s`/`ms`; `bpm` takes `bpm`; `v_oct`/`voct` take `A4v`. A bare number fits
-any input, and inputs that declare nothing accept any suffix. A subpatch
-`param` or `input` default keeps its unit wherever it lands (`pitch = param
-{ default: 220hz }` cabled to a `rise` fails), and a mismatch from an unfed
-input's default reports at that default. Omitted output means the first output
-(a bare `stepseq` name reads its `cv`, a bare `svf` its `lp`). Validate with
-`ratsnest check patch.patch`; `ratsnest render ... --stats [dur]` prints
-overall peak, true peak (dBTP), integrated loudness (LUFS, ITU-R BS.1770-4
-gating) and loudness range (LU, EBU Tech 3342), RMS and DC, plus a per-window
-timeline of RMS, peak and LUFS for mix work. `--bits 16` or `--bits 24`
-writes integer PCM with TPDF dither (fixed seed, so a take's bytes repeat);
-the default `32` is float.
-`--tap NAME[=node[.port]]` (repeatable) measures one part in place: it also
-writes `<out-stem>.NAME.wav` from that endpoint (stereo when it has `l`/`r`
-or `out_l`/`out_r`; a sub's output, a voice member or a default port, as a
-cable source is written) and prints the same table per tap, without
-editing the patch (`render x.patch -o take.wav --stats 8s --tap kick --tap
-pad=pad_s` writes `take.kick.wav` and `take.pad.wav`; each NAME is
-distinct, non-empty, and free of `/`, `\` and `..`). A tap reads the
-endpoint itself, before any cable gain, and does not change the mix. CLI
-durations (`-d`, `--start`, `--stats`) take `90`, `90s`, `500ms` or `2m`;
-`ratsnest` with no arguments prints every option and its default.
-`ratsnest describe` lists the runtime modules as JSON; `ratsnest describe fm`
-returns one interface, including input bases, config types and enum choices,
-outputs, and the default output. It describes built-in modules; compile-time
-subpatch constructs are documented below. `check` validates the expanded patch
-and exits nonzero on errors; a misspelled module, port, parameter, enum value
-or subpatch port is reported with its closest valid name. `check` and `render`
-also warn when nothing is cabled into `out` (the patch would be silent). A
-clean check does not establish musical balance or sound
-quality. A rejected hot reload leaves the previous graph playing.
-
-**Note names** are numeric literals, usable anywhere a number is (`freq: A4`,
-array elements, cable literals). Scientific pitch notation: an uppercase letter
-`A`–`G`, an optional accidental — `s` = sharp, `b` = flat (`#` can't be used, it
-starts a comment) — and one octave digit `0`–`9`, with `C4` = middle C and
-`A4` = 440 Hz. A bare note is a **frequency in Hz**: `A4` (440), `Cs4` = `Db4`
-(277.18), `A1` (55). So `vco { freq: A1 }` is `vco { freq: 55hz }`.
-
-A trailing **`v` makes it v/oct** instead — octaves from `A3` = 0.0
-(`voct = (midi − 57) / 12`), the domain where summed modulation transposes
-musically. So `A4v` = `1.0`, `A3v` = `0.0`, `C4v` = `0.25`, `Bb2v` = `−0.9167`.
-Feed a pitch straight into an oscillator (`A4v -> osc.v_oct`) or write melodies
-as `stepseq { steps: [C4v, E4v, G4v] }` — the sequence carries pitch, not Hz,
-so it tracks transposition and lands in tune through a `quant`.
-
-A `…v` note is an **absolute** 12-TET pitch, not an interval. An offset summed
-onto a `v_oct` input stays a bare fraction: `0.08333 -> osc.v_oct` is up a
-semitone, `1 -> osc.v_oct` up an octave — no note-name form (the reference for
-those is the base pitch, not `A3`). Use `…v` for the pitch itself, fractions for
-the distance you move it.
-
-### Voice groups
-
-Declared names may contain a dot (`lead.osc = vco { ... }`); no new statement
-type, just a name. A dotted declaration whose prefix isn't a `voice` group is
-an ordinary module with a dotted name.
-
-```text
-poly = alloc { n: 3 }
-clk -> poly.gate
-key -> poly.voct
-
-harp = voice { notes: poly }
-harp.osc = vco { freq: 220hz, wave: tri }
-harp.pluck = lpg { damp: 0.5, decay: 0.9 }
-poly.voct -> harp.osc.v_oct     # bound bank, bare name: per-instance
-harp.osc -> harp.pluck.in       # inside -> inside: instance-local
-poly.gate -> harp.pluck.strike
-harp.pluck -> out.in : 0.45     # inside -> outside: straight sum of voices
-```
-
-`name = voice { notes: <module> }` stamps every `name.<member>` declaration
-once per voice, as `name.<member>#i` (`#` starts a comment in source, so
-instance names never collide with user names; `watch` shows `harp.osc#2`
-like any node). Voice count `n` is inherited from the module bound by
-`notes:` — usually `alloc`, `chord` or `midi` — which must expose the indexed banks
-(`gate1..N`; `voct`/`vel` follow the same convention — validation keys on
-`gate1`); an
-explicit `n:` on the `voice` block must match or it is a compile error.
-
-Cable resolution depends on where each endpoint lives:
-
-1. **inside -> inside** (same group): instance-local, one cable per voice.
-2. **bound module's bare bank name, read inside** (`poly.voct`,
-   `poly.spread`): resolves to `<bank><i>` per instance, for every output
-   family the bound module exposes. This shadows nothing — `alloc` has no
-   mono output named `voct`, so that spelling is an error everywhere else.
-   Bank families are 16-wide (`<stem>1..<stem>16`, widened from 8 for
-   piano polyphony); a narrower run such as
-   midi's `cc1..cc4` does not qualify, so bare `mid.cc` is an ordinary
-   unknown-output error rather than a bank read.
-3. **outside -> inside**: broadcast; the same source feeds every instance.
-4. **inside -> outside**: the outside port receives the straight sum of all
-   instances. No hidden `1/n` normalization — gain staging is the author's
-   job via cable depth, same as every other sum in the DSL.
-
-A mono gate/voct stream (a sequencer, `stepseq`, `turing.bit1..8`, …) can only
-express one held note at a time, so this is strum polyphony: each trigger
-claims a fresh voice and older voices ring out through their own releases.
-See `patches/strum.patch` for a complete three-voice recipe (clocked
-random melody -> quantizer -> `alloc` -> a `vco` + `lpg` voice group), and
-`docs/superpowers/specs/2026-07-11-voice-alloc-design.md` for the full design.
-
-A held chord (several pitches, one gate) is `chord` instead of `alloc`: voice
-i plays `p<i>`. A member may be a `sub`, so the tone is written once and
-stamped per chord tone:
-
-```text
-ch = chord { n: 3 }
-song.gate6 -> ch.gate
-song.voct6 -> ch.p1
-song.cva6  -> ch.p2
-song.cvb6  -> ch.p3
-pad = voice { notes: ch }
-pad.v = sub { file: "lib/synth-voice.sub", attack: 0.6, slope: 0 }
-ch.voct -> pad.v.voct
-ch.gate -> pad.v.gate
-pad.v -> strip.in               # the sum of the three voices
-```
-
-`patches/lib/poly-pad.sub` wraps exactly this (a voice group works inside a
-`.sub`): `pad = sub { file: "lib/poly-pad.sub", n: 3 }` with `p1..pN` (one per voice, up to 8), `gate`.
-
-### Subpatches
-
-A subpatch is a reusable voice in its own file (convention:
-`patches/lib/*.sub`) or an inline `subdef` template; instantiating one
-stamps a namespaced copy at compile time, like voice groups. See `sub`,
-`subdef`, `param`, `input`, `output` below and the kick recipe under
-Recipes. Full design: `docs/superpowers/specs/2026-07-18-subpatch-design.md`.
+Read [Patch syntax](patch-syntax.md) first for the signal conventions and the
+grammar; `voice`, `sub`, `subdef`, `param`, `input` and `output` are
+described there, since they exist only at compile time. For the exact
+machine-readable interface of any module, run `ratsnest describe <type>`
+([CLI](cli.md)).
 
 ## Quick palette
 
@@ -592,7 +431,7 @@ soft swelling attack, but decays and releases that hang near the top, then
 drop — 0.75 at half the decay time; this was `exp` before it became a true
 exponential). An `exp` decay reaches −20 dB at a third of the stage, `quad`
 at 95%: write about 3x the time for the same heard length
-(`docs/patch-craft.md` has the conversion and level makeup).
+(`docs/explanation/patch-craft.md` has the conversion and level makeup).
 
 ## `reverb`
 
@@ -730,143 +569,9 @@ it at build time, reports `.trk` mistakes as `song.trk:line:col`, embeds the
 song as config `text`, and `play` **watches it**: saving the `.trk`
 hot-reloads, keeping the order step and row (clamped to the edited song).
 
-```text
-# song.trk -- one row per sixteenth
-track kick  note            # 1: gate1
-track bass  note vel        # 2: voct2 gate2 vel2
-track harm  note cva cvb    # 3: root, third, fifth as v/oct
-
-pattern beat 16 kick        # one bar, loops under longer patterns
-00 | x
-04 | x
-08 | x
-12 | x
-
-pattern verse 64 bass harm  # four bars; step length comes from here
-00 | D2  .9     | D3  F4  A3
-08 | off        | .
-16 | Bb1        | Bb2 D4  F3
-32 | F2         | F3  A4  C4
-48 | C2         | C3  E4  G3
-62 | ~D2                         # slur: new pitch, no re-attack
-
-order verse*2               # sections accumulate, one per line
-order |: verse+beat*3       # '|:' = loop point; without one the song ends
-```
-
-- `track <name> <fields>` declares tracks 1..16 in order, with the fields its
-  cells hold (`note`, `vel`, `cva`, `cvb`, `cvd`), written in that order.
-  `note cva cvb cvd` carries a four-note chord on one track.
-- `pattern <name> <rows> [tracks]` (1..1024 rows) over the listed tracks
-  (default all). Rows are `[n] | cell | cell`; a row number is optional
-  (decimal, increasing) and rows never written are empty, so patterns can be
-  sparse. Cells hold whitespace-separated field tokens; trailing ones may be
-  omitted; `#` after a space starts a comment.
-- Note tokens: `C4`, `Cs4`, `Bb3` (the DSL's spelling, always v/oct with
-  A3 = 0) or a number = new note; `x` = new note at the held pitch; `~D4` =
-  slur (pitch change, no re-attack); `off`/`===` = note off; `.`/`...`/`-`/
-  `---` = empty. Values fill the track's fields in declared order, so a
-  `note vel` cell is `C4 .8`, never `.8 C4`. `vel` is a number in 0..1 (1
-  until first written); `cva`/`cvb`/`cvd` take numbers or note names (0
-  until written). Note names are uppercase.
-  **Every value holds until changed.**
-- `order` entries: `name`, `a+b` (layers: the first sets the step length,
-  the others loop inside it and may not be longer, which is an error rather
-  than a silent cut: list the longest layer first; tracks must not overlap),
-  `entry*N` repeats
-  (`*N` binds to the whole layer group: `a+b*3` is `(a+b)` three times, and
-  each repeat is its own `step`), and
-  `|:` the loop point. Capped at 65536 rows.
-
-Composing (all resolved when the file loads; the ports never change):
-
-- **Transpose** a layer in the order list: `order verse verse^5 bass^-2+beat`
-  (semitones, ±48). It moves the note field and any `cva`/`cvb`/`cvd` value
-  written as a note name; numeric levels stay put.
-- **Note length:** `track hat note len 1` (every note sounds one row), or per
-  cell `C4:3`, `x:2`, `~D4:4`. The gate drops L rows later unless another
-  note, slur or `off` on that track comes first; counted in song rows, so a
-  looping layer's note can ring into the next step. No `len` holds.
-- **Chord tones:** `track arp note vel from harm` (an earlier track with
-  `note`, optionally `cva`/`cvb`/`cvd`). In `arp`'s cells `t1`, `t2`, `t3`,
-  `t4` are harm's resolved note, cva, cvb, cvd on that song row (after harm's
-  `^N`), with an optional semitone offset and length: `| t1+12 .8`,
-  `| ~t4-12:2`. They work in the note field (a note; `~t2` slurs) and in
-  `cva`/`cvb`/`cvd`. One 16-row riff
-  then loops under every chord: `order chords+arp`.
-- **Overlays:** in a layer group, `name@R` plays once from row R of the step
-  (not looping), and its non-empty events replace the earlier layers' on
-  the same tracks: `order verse+beat+fill@48`. Only overlays may share
-  tracks; the first layer cannot be one.
-- **Free-running layers (polymeter):** in a layer group, `name~` loops on
-  the song's row count instead of restarting each step, so its phase carries
-  across steps and sections (it may outlast the step; it may not share
-  tracks, be the first layer, or be an `@` overlay). `~` because it already
-  means "carries on" (a slur). A 7-row figure over 16-row bars:
-
-  ```text
-  pattern bar 16 kick         # the one-bar groove, restarted every step
-  pattern seven 7 bell        # 7 rows: realigns with the bar every 7 bars
-  section verse bar+seven~    # put it in every step that should hear it
-  order verse*7 verse^5*7
-  ```
-
-  `~` marks a pattern, never a section use (`order verse~` is an error:
-  mark the patterns inside the section). A song that loops (`|:`) must
-  loop a multiple of every free layer's length in the looped part, since
-  the wrap would otherwise jump its phase; the check names the layer and
-  both lengths.
-- **Drum lanes:** inside a pattern, `lane kick x... x... x..x x.0.` writes
-  one row per character from row 0 (spaces ignored): `.` empty, `x` hit,
-  `1`–`9` hit at vel n/9 (if the track has `vel`), `0` off. Lanes and row
-  lines mix; writing the same cell twice is an error.
-- **Bars:** `pattern verse 4x16 bass harm` is four bars of 16 rows (64).
-  Its row labels, and `@R` overlays over it, may then be `bar:row`, bar
-  from 1 and row from 0: `3:06` is row 38. Plain numbers still work.
-- **Sections:** `section verse mel+pad+bass+beat` names one layer group
-  (with `^N` and `@R` as usual); then `order verse*2 chorus verse^2+fill@48`.
-  A section's `^N` moves every written pitch in it once: chord tones already
-  follow their transposed source, so it skips them (a layer's own `^N`
-  still applies). Sections share the pattern namespace and hold patterns,
-  not other sections.
-- **Sub-row timing:** suffixes on a note token, in any order with `:L`.
-  `C4@.25` lands the row's change (pitch, gate, values) a quarter of a
-  clock period late (flams, laid-back hits, per-note swing; 0 up to but not
-  1), and `off@.5` cuts a note mid-row. `x*3` ratchets: three hits spread
-  evenly over the rest of the row (1..16). `x?.5` sounds half the time; a
-  miss keeps the gate low until the track's next note or `x`. The draws come
-  from config `seed` (default 1), so renders repeat; rising `reset` rewinds
-  them, while a looping song draws fresh each pass. `*N`/`?P` go on notes
-  and `x`, not slurs or `off`. Fractions are of a row's length as measured
-  off the clock (the row two back, which is the row's own length on a
-  straight grid and under `transport` swing), so they follow tempo; the
-  first two rows after load land on their edge.
-
-  ```text
-  pattern roll 16 snare hat
-  00 | x        | x
-  02 | .        | x?.6         # ghost hats, different every pass
-  04 | x@.15    | x*2          # a laid-back snare; a hat ratchet
-  12 | x*4      | x*3@.5       # a snare roll into the next bar
-  ```
-
-  Worked: `patches/tracker/rollcall.patch`.
-- **Ramps:** a trailing `>` on a `vel`/`cva`/`cvb`/`cvd` value (`.2>`, `A3>`)
-  glides linearly, one step per row, to the next value written in that field
-  later in the same pattern (an error if none follows). Still stepped per
-  row: slew with `func` for a smooth fade.
-
-Timing: row 0 sounds on the first edge (t = 0 under a `clock`/`div` chain;
-before it gates are low). A re-articulated note drops its gate for the edge
-sample only, so gates work with any clock duty, one-sample pulses included;
-slurs keep the gate high; `off` drops it on its row. Without `|:` the edge
-after the last row ends the song: gates fall, values hold, `end` stays high
-until `reset`; with it the song wraps (`end` pulses). A coincident reset and
-clock edge plays row 0 of step `start`. No pitch or level effects, tempo or
-polyphony per track: patch modules to the CVs (`func` slew for portamento,
-`lfo` for vibrato, a `cvd` column into `clock.bpm` for tempo changes). Full design:
-`docs/superpowers/specs/2026-10-21-tracker-design.md`; a worked port:
-`patches/mainstage-trk.patch`.
+The song format itself (tracks, patterns, order lists, transposition, note
+lengths, chord tones, overlays, polymeter, lanes, sub-row timing, ramps)
+and its timing rules are in [Tracker file format](tracker-format.md).
 
 ## `tempo`
 
@@ -1034,7 +739,7 @@ is held at or above `low`); outputs `low_l`, `low_r`, `mid_l`, `mid_r`,
 exactly (within 0.05 dB; the sum is an allpass, so phase shifts around the
 splits). Each band is −6 dB at its split. Process each band, then sum the
 bands by cabling them to the same input. For two bands, ignore `mid` and
-set `high` = `low`. Recipes below: multiband compression and dynamic EQ.
+set `high` = `low`. [Recipes](../how-to/recipes.md): multiband compression and dynamic EQ.
 
 ## `eq`
 
@@ -1172,7 +877,7 @@ clamped `1..600`), and writes a 32-bit float stereo WAV to `file` when the graph
 is torn down (session end or hot reload). With `gate` unpatched it records
 continuously until the cap. For an offline `render`, this drops one clean take
 alongside the main mix (to measure a part offline, `render --tap` needs no
-`rec` in the patch; see "DSL essentials"). Editing the patch while recording restarts the take
+`rec` in the patch; see [CLI](cli.md#render)). Editing the patch while recording restarts the take
 (the buffer is not migrated across reload — the outgoing take is written, the
 new one overwrites on teardown). The `file:` string must be quoted; paths are
 working-directory-relative.
@@ -1188,7 +893,8 @@ mix.out_r -> r.in_r
 `plugin { file: "Surge XT", id: "", params: [], set: [], midi: off }` hosts a
 third-party CLAP plugin, headless. Inputs `in_l`, `in_r`, `gate`, `voct`,
 `vel` (0.8), `p1..p8`; outputs `out_l`, `out_r`. Details and limits:
-[docs/plugin.md](plugin.md#loading-plugins).
+[CLAP reference](clap.md); a walk-through:
+[Load a CLAP plugin into a patch](../how-to/host-clap-plugins.md).
 
 - `file` is a bare name looked up as `<name>.clap` in `$CLAP_PATH`, `~/.clap`,
   `/usr/lib/clap`, `/usr/local/lib/clap`, or a path (`~/` allowed). `id`
@@ -1487,7 +1193,7 @@ modulators up high), `key_rate` (per-op envelope-time octave-exponent,
 All default 0 (no scaling).
 
 Classic 6-op compatibility (what `tools/syx2patch.py` writes; see
-`docs/fm-syx.md`). All opt-in; a patch without them is unchanged, sample for
+`docs/reference/dx7-syx.md`). All opt-in; a patch without them is unchanged, sample for
 sample:
 
 - `l4` (per op, default 0): the resting level. The release (`t4`) returns to
@@ -1536,7 +1242,7 @@ Inputs: `in_l`, `in_r`, `rate` .5 Hz (LFO speed, `0..100`), `depth` .5
 `1/voices`). Outputs: `out_l`, `out_r`. Configs: `voices` (1..4, default 3),
 `delay` (base delay ms, `1..40`, default 12), `swing` (max swing ms at depth 1,
 `0..20`, default 6), `shape` (`tri`/`sine`, default `tri`). No feedback
-(that is the flanger regime — see Recipes).
+(that is the flanger regime — see [Recipes](../how-to/recipes.md#flanger-delay--lfo)).
 
 ## `phaser`
 
@@ -1552,300 +1258,3 @@ centre-frequency or external sweep input. Configs: `stages` (2..12, default 6 �
 `spread` (0..1, default 0 — stage-frequency stagger: 0 keeps all stages
 coincident for tight Phase-90-style notches, higher fans them out around the
 swept centre for wider, more vocal notches), `shape` (`tri`/`sine`).
-
-## `sub`
-
-`k = sub { file: "lib/kick.sub", tune: G1 }` — instantiate a subpatch.
-Exactly one of `file:` (quoted path, relative to the file containing the
-`sub`) or `def:` (an in-file `subdef` name); every other key overrides a
-`param` of that template (unknown keys are errors). Instance ports patch
-like module ports (`clk -> k.trig`, `k.main -> mix.in1`; bare `k` reads the
-first declared output). Stamped internals stay addressable
-(`0.1 -> k.kosc.v_oct`) — the declared interface is the stable surface, not
-a wall. Same file, different params: separate instances, one parse.
-Nesting is fine (16 deep, cycles rejected, at most 65536 modules or cables
-once expanded); `sub` composes with `voice`
-groups in both directions. Saving an included `.sub` hot-reloads every
-patch using it.
-
-## `subdef`
-
-`td = subdef {}` — mark the `td.*` declarations that follow as an inline
-template: they never run themselves, and `t = sub { def: td, tune: A2 }`
-stamps them. Inside the body, params and ports are referenced with the
-prefix (`freq: td.tune`); cables may not cross the template boundary. The
-`demo.*` convention does not apply to inline templates. A `subdef` body may
-not reference another `subdef` by `def:` (templates resolve only at the level
-they are declared) — nest with file-based `sub { file: ... }` instead.
-
-## `param`
-
-`tune = param { default: F1 }` — a subpatch parameter (config `default:`
-required). Referenced by bare name in any config value, as a constant cable
-source (`tune -> osc.v_oct`), or as a cable depth (`a -> b.in : tune`).
-Instantiation overrides replace the default before the body compiles; a
-`param` is a compile-time value, not a signal.
-
-## `input`
-
-`trig = input {}` — a subpatch input port (optional numeric `default:`,
-read when no outside cable feeds the port — rule 4, nothing implicit
-beyond the declaration). Inside the body it is a source
-(`trig -> env.trig`); outside, a destination (`clk -> k.trig`). Multiple
-outside cables sum; depths multiply through the splice.
-
-## `output`
-
-`main = output {}` — a subpatch output port. Inside, a destination
-(`amp -> main.in`); outside, a source (`k.main -> mix.in1`). The first
-declared output is the instance's default (`k -> mix.in1`). Declaring
-`param`/`input`/`output` makes the file a subpatch: it cannot reference
-`out` outside a `demo.*` section, and compiled directly it plays as an
-implicit instantiation with defaults — `demo.*` declarations (with
-`demo.out` as the device sink) run only then, so every `.sub` can audition
-itself: `mise run play -- patches/lib/kick.sub`.
-
-## Recipes
-
-### Flanger (`delay` + `lfo`)
-
-A flanger is a short modulated delay with feedback — cable it from `delay`:
-
-```text
-lfo = lfo { freq: 0.3hz }
-fl  = delay { time: 0.003, feedback: 0.55, mix: 0.5, slew: 0.0005, tone: 12000 }
-src -> fl.in
-lfo -> fl.time : 0.0025    # swing ~±2.5 ms around a 3 ms base
-fl  -> out.in : 0.5
-```
-
-Keep `slew` near 0, or the delay's time smoother smears the sweep. A single
-positive-feedback delay line has no true through-zero and no hollow
-negative-feedback flange; those would need a dedicated setup.
-
-### Euclidean variation
-
-```text
-clk = clock { bpm: 240 }
-e = euclid { steps: 16, hits: 5, rot: 3 }
-coin = bern { prob: .8, seed: 4 }
-clk -> e.clock
-e.trig -> coin.gate
-coin.a -> drum_env.trig
-```
-
-### Repeatable generative melody
-
-```text
-t = turing { len: 8, prob: .1, seed: 12 }
-q = quant { scale: [0, 2, 3, 5, 7, 9, 10] }
-clock -> t.clock
-t.out -> q.in : .4
-q -> osc.v_oct
-```
-
-### Sidechain ducking
-
-```text
-m = mix { levels: [.8, .6] }
-kick -> m.in1
-pad -> m.in2
-kick_env -> m.lvl2 : -.3
-```
-
-### Multiband compression (`crossover` + `compressor`)
-
-Split, compress each band on its own terms, sum by cabling the bands to one
-input. Here the lows are held steady and the highs are only tamed:
-
-```text
-xo = crossover { low: 150, high: 3000 }
-bus_l -> xo.in_l
-bus_r -> xo.in_r
-lo = compressor { threshold: -20, ratio: 4, attack: 30ms, release: 200ms }
-hi = compressor { threshold: -26, ratio: 3, attack: 2ms, release: 60ms }
-xo.low_l -> lo.in_l
-xo.low_r -> lo.in_r
-xo.high_l -> hi.in_l
-xo.high_r -> hi.in_r
-lo.out_l -> sum.in_l
-xo.mid_l -> sum.in_l
-hi.out_l -> sum.in_l
-lo.out_r -> sum.in_r
-xo.mid_r -> sum.in_r
-hi.out_r -> sum.in_r
-sum = stereo {}     # or the master chain's inputs
-```
-
-### Dynamic EQ (`follow` -> `eq` gain)
-
-The `eq` gains are inputs, so an envelope can ride one. A bell that cuts
-harsh 3 kHz only when 3 kHz is loud (key it from a band-pass of the same
-bus so it hears only that band):
-
-```text
-key = svf { cutoff: 3000, res: 0.3 }
-bus_l -> key.in
-det = follow { mode: rms, attack: 5ms, release: 80ms }
-key.bp -> det.in
-dyn = eq { mid2_freq: 3000, mid2_q: 1.4 }
-bus_l -> dyn.in_l
-bus_r -> dyn.in_r
-det.env -> dyn.mid2_gain : -24   # 0.25 of envelope -> -6 dB
-```
-
-### Sympathetic strings (Rings recipe)
-
-Rings' sympathetic model is just coupled strings — string 0 feeds the others
-at low gain, tuned to intervals, ringing longer:
-
-```text
-main = string { seed: 2 }
-s1 = string { seed: 3, damping: 0.85 }
-s2 = string { seed: 4, damping: 0.85 }
-seq -> main.v_oct
-seq -> s1.v_oct
-0.58496 -> s1.v_oct          # +7.02 st: a just fifth, log2(3/2)
-seq -> s2.v_oct
-1 -> s2.v_oct                # +1 octave
-gate -> main.strike
-main.out -> s1.in : 0.1      # Rings couples at 0.2/n
-main.out -> s2.in : 0.1
-main.out -> m.in1
-s1.out -> m.in2 : 0.6
-s2.out -> m.in3 : 0.6
-```
-
-Detune shimmer: duplicate a string and add `0.001 -> dup.v_oct`.
-
-### A drum voice as a subpatch
-
-`patches/lib/kick.sub` packages the kick-solo recipe behind three params
-and two ports:
-
-```text
-clk = clock { bpm: 120 }
-k  = sub { file: "lib/kick.sub" }             # from patches/
-k2 = sub { file: "lib/kick.sub", tune: G1, click: 0.5 }
-clk -> k.trig
-k -> out.in
-```
-
-### Guitar pedals from existing modules
-
-Several classic pedals need no new module — they compose from what's here:
-
-- **Tremolo:** `lfo -> vca.cv` (1–25 Hz `lfo`; depth = cable gain).
-- **Ring mod:** `math { op: mult }` with an audio-rate carrier on the second
-  input (`carrier -> rm.b`).
-- **Auto-wah:** `follow -> svf.cutoff`, read `svf.bp` (an `lfo` instead of
-  `follow` gives a fixed-rate wah). Q via `svf.res`.
-- **Octave-up (Octavia):** `math { op: abs } -> dcblock` (a full-wave
-  rectifier; note it aliases on bright input).
-- **Big Muff fuzz:** `overdrive { model: muff }`, or cascade two `overdrive`
-  stages with a filter between them.
-
-### Physical drumkit (`lib/kit/*.sub`)
-
-Nine kit voices (six physically modeled, one noise clap, one ring-modulated
-hat, one crash cymbal) sharing one contract: `trig` fires, `accent`
-(0..1, latched per hit) drives level and strike brightness, `tune`/`decay`
-shape the body (`decay` is 0..1 ring on the modal voices, seconds on the
-clap, the ring-mod hat and the crash). `crash.sub` (with `choke`) is the
-driven-hash construction of `hat.sub` tuned low with a long wash. Two hat flavours: `hat.sub` (darker, acoustic-
-leaning, driven modal bank) and `hat_model.sub` (brighter, TR-808/electronic,
-ring-modulated square pairs under a noise wash). Closed/open hats are two
-instances of one file, choke-coupled:
-
-```text
-chat = sub { file: "lib/kit/hat.sub", decay: 0.22 }
-ohat = sub { file: "lib/kit/hat.sub", decay: 0.45 }
-pat.trig -> chat.trig
-open_pat.trig -> ohat.trig
-pat.trig -> ohat.choke       # every closed hit chokes the open ring
-bern.a -> chat.accent        # per-hit dynamics from any 0..1 source (cabling accent replaces the sub's 0.7 default — add a constant base cable to keep one)
-```
-
-Full groove: `patches/kit.patch`.
-
-### An orchestra (`lib/orch/*.sub`) and a score
-
-Seven orchestral voices share one contract: `voct` + `gate` say what is
-played, `dyn` (0..1, the part's dynamic marking) and `vel` (a per-note accent,
-typically `stepseq.vel`) say how loud, and level is `(dyn*vel)^2` with the
-filter opening alongside it. `strings.sub` (bowed section, stereo out via a
-chorus), `brass.sub` (horn by default; trumpet by params), `wind.sub` (flute
-by default; oboe, clarinet, bassoon recipes in its header), and the struck
-voices `timpani.sub`, `harp.sub` (pizzicato by params) and `bell.sub`
-(glockenspiel) with the kit-style `trig` + `accent`; `hall.sub` is the room.
-
-A score is `stepseq` note lists. Each theme lives in its own `.sub`
-(`patches/symphony/themes/`) with `steps`/`lens`/`ties`/`vels` for the
-melody and three harmony lanes with matching `lens`, so the accompaniment
-re-voices from the same chords and `transpose` moves everything together;
-`len`/`hlen` params loop the theme's head. The movement's FORM is one
-`stepseq` whose `lens` are bar counts, clocked by the bar; its `trig`
-clocks one-value-per-section role and dynamics lanes and resets every
-theme. A part's `switch { mode: addr }` (three of them: pitch, gate, accent)
-picks what it plays each section. `patches/symphony/1-allegro.patch` is the
-worked example; its header holds the plan for the whole work.
-
-### Song subpatches (`lib/master-chain.sub`, `lib/tape-echo.sub`, `lib/reese.sub`)
-
-Three shared voices for song-length patches, extracted by copy from
-`mainstage`, `antigravity-dub` and `nightbus` (which still carry their own
-inline versions — the duplication is deliberate, not an oversight).
-
-```text
-room = sub { file: "lib/tape-echo.sub", verb_decay: 0.9 }
-bpm_lane -> room.bpm          # echoes follow a clock that ramps
-bass = sub { file: "lib/reese.sub", saw_cut: 300 }
-mast = sub { file: "lib/master-chain.sub", ceiling: -0.4 }
-kick_drive -> mast.side_l     # external sidechain: unpatched = no pump
-mast.l -> out.left
-mast.r -> out.right
-```
-
-`master-chain.sub` is the full `dcblock -> eq -> glue comp -> stereo -> clip
--> limiter` bus and owns the ceiling (never scale it again with `out.level`).
-`tape-echo.sub` is the dub room — dotted-eighth and dotted-quarter echoes, a
-phase sweep on the long return, and a plate fed by both; its `bpm` is an
-input so delay times track a tempo ramp. `reese.sub` keeps the split-bass
-discipline: the sine sub is untouched by every modulation the saws receive,
-and `sub_out`/`saw_out` come out separately so they can be ducked at
-different depths.
-
-`master-chain.sub` takes `width` (default 1.15) and `makeup` (dB, default
-3.0) as **inputs**, so a form lane can ride them (`lane -> mast.width : 1.3`;
-a fixed value is a constant cable, `1.1 -> mast.width`); `key_bus` mixes the
-bus itself into the compressor key and `true_peak` (default `on`) sets the
-limiter's detector. `club-master.sub` is its loud preset (serial clipper, bus-assisted
-key, true-peak limiter at −1 dBTP: about −8.5 LUFS on a techno mix).
-
-### Building a song's voices and mix (`lib/synth-voice.sub`, `lib/strip.sub`, `lib/duck.sub`)
-
-`synth-voice.sub` is a whole subtractive voice — two oscillators and a sine
-sub, svf/ladder low-pass with envelope and tracking, ADSR, velocity and
-level — so a part is one instance and its `voct`/`gate`/`vel` cables.
-`strip.sub` is a channel: `in` (or `in_l`/`in_r`), `level` × `gain` ×
-`duck`, equal-power `pan`/`pos`, and a post-fader, post-duck `fx` send;
-strips sum straight into the master's inputs, so `mix`'s eight slots no
-longer bound a song. `duck.sub` turns a kick gate into a relative gain
-(`depth_db` at the dip) for a strip's `duck`:
-
-```text
-pump = sub { file: "lib/duck.sub", depth_db: -9, release: 0.3 }
-song.gate1 -> pump.trig
-bass = sub { file: "lib/synth-voice.sub", blend: 0, sublvl: 0.6, sub_oct: 0, cutoff: 200 }
-song.voct2 -> bass.voct
-song.gate2 -> bass.gate
-bass_s = sub { file: "lib/strip.sub", gain: 0.8 }
-bass -> bass_s.in
-pump -> bass_s.duck
-bass_s.l -> mast.in_l
-bass_s.r -> mast.in_r
-```
-
-Interfaces and measured levels: `.claude/skills/ratsnest-synthesis/
-references/lib-voices.md`; worked songs: `patches/tracker/glasshouse.patch`,
-`undertow.patch`.

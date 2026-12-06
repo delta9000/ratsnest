@@ -3,7 +3,8 @@
 Agent-facing lessons derived by building and verifying arranged tracks
 (`mainstage`, `afterglow`, `fathom`). These are the things that cost a probe
 render, a failed check, or a quiet master to learn — not the things
-`docs/modules.md` already documents. Read `docs/modules.md` first; read this
+the reference documents. Read [Patch syntax](../reference/patch-syntax.md)
+and [Modules](../reference/modules.md) first; read this
 before writing a song-length or mastered patch.
 
 ## Measure the render; audition the music
@@ -357,7 +358,7 @@ Learned building `patches/symphony/` (four movements, fifteen mono parts):
 ## Writing a song with tracker
 
 For anything with a form, write the score as `.trk` files and keep the patch
-about sound (`docs/modules.md` `tracker`; worked port:
+about sound ([Tracker file format](../reference/tracker-format.md); worked port:
 `patches/mainstage-trk.patch`, which nulls against `mainstage.patch` to
 about −80 dB per block). Three songs in `patches/tracker/` show the composing
 features: `whole-step` (chord tones from one harmony track, `chorus^2` for the
@@ -429,7 +430,7 @@ counter-line in chord degrees through `quant`):
   `^N` moves a whole key change. `len 1` on a drum or pluck track and
   `lane hat x.x. 9x5x` write rhythm without an `off` row per hit; a trailing
   `>` ramps a level across a build. `pattern verse 4x16` lets labels read
-  `3:06`. The full list is `docs/modules.md` `tracker`, "Composing".
+  `3:06`. The full list is [Tracker file format](../reference/tracker-format.md#composing-features).
 
 - **No wrap hazard.** Without `|:` the song ends after its last row (gates
   fall, `end` goes high), so the guard-step arithmetic of the arrangement

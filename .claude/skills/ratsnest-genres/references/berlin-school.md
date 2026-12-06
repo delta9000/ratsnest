@@ -82,7 +82,7 @@ env -> lead_amp.cv : 0.7
 Transposition offsets are bare fractions, never note names — `-0.41667` is
 down a fourth from wherever the step already is. Note-name literals in the
 `steps` array only land at written pitch because `freq: A3` anchors the
-oscillator (`docs/patch-craft.md`, "note names need a 220 Hz base").
+oscillator (`docs/explanation/patch-craft.md`, "note names need a 220 Hz base").
 
 ### 2. Cross-delay makes counterpoint out of a monophonic line
 

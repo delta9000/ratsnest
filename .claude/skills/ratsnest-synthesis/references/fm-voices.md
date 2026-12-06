@@ -302,7 +302,7 @@ bells, "Lately Bass". Modern: Elektron Digitone leads and percussion, FM
 neuro-bass, Ableton Operator glass pads, plus FM drums (the wood/click recipe
 above is a rimshot away from a percussion voice). In this repo:
 `patches/fm.patch` is the reference generative EP played through a four-voice
-`alloc`, and `docs/modules.md` §`fm` is the port authority.
+`alloc`, and `docs/reference/modules.md` §`fm` is the port authority.
 
 ## Push it further
 

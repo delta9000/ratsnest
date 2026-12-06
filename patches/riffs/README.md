@@ -1,7 +1,7 @@
 # Riffs: Surge XT, played by the tracker
 
 Two pieces where the tracker moves Surge per step, and one A/B. Rendering
-the Surge patches needs Surge XT's CLAP installed (`docs/plugin.md`).
+the Surge patches needs Surge XT's CLAP installed (`docs/reference/clap.md`).
 
 | Patch | What the tracker does to Surge |
 |---|---|
@@ -9,7 +9,7 @@ the Surge patches needs Surge XT's CLAP installed (`docs/plugin.md`).
 | `locks-native.patch` | **The A/B.** The same two `.trk` files, drums, space and master, with every Surge voice replaced by ratsnest modules that read the columns in Surge's units. |
 | `engine-room.patch` | **One Twist is the whole kit.** Each row picks Twist's engine (analog kick, snare, hi-hat, filtered noise; the kick pitched up is the toms), with its first knob and decay. A second Twist is a ghost kit on 6- and 10-row free loops. Twist's chord engine has its chord type and inversion locked per chord, and an inharmonic-string lead has its inharmonicity locked per note. 98 BPM, D minor, 56 bars. |
 
-Things found on the way, all in `docs/plugin.md`:
+Things found on the way, all in `docs/reference/clap.md`:
 
 - Surge's amp ignores velocity above about 0.2, which is why the accents on
   the *Headless* album did nothing. These patches set

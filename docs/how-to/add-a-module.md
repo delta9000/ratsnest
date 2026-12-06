@@ -1,0 +1,122 @@
+# Add a module or change the engine
+
+The checklist for a change to `src/`: a new module, a fix that changes how
+something sounds, or a refactor. CI (`.github/workflows/ci.yml`) runs the
+complexity check, a warnings-as-errors build with every test, and the tests
+again under ASan and UBSan. Each step below is something one of those gates
+checks.
+
+## 1. Decide that it should be a module
+
+Modules are small and single-purpose, and cables compose them. Before adding
+one, check whether a [recipe](recipes.md) or a
+[subpatch](write-a-subpatch.md) already does the job. A new module should
+add something cables cannot build, or replace a construction that is
+fragile or expensive.
+
+## 2. Write it
+
+Each module is one file in `src/dsp/modules/`. `sh.cpp` is a short example
+of the whole shape:
+
+```cpp
+constexpr InputInfo kIns[] = {{"in", 0.f}, {"trig", 0.f}};
+constexpr const char* kModes[] = {"sample", "track", nullptr};
+constexpr ConfigInfo kCfg[] = {{"mode", kModes}};
+constexpr OutputInfo kOuts[] = {{"out"}};
+
+class Sh final : public Module {
+  void init(double rate, const Config& cfg) override;  // allocate here
+  void process(const float* ins, float* outs) override; // one sample
+  void copy_state_from(const Module& other) override;   // hot-reload state
+};
+
+const ModuleInfo sh_info{"sh", kIns, kCfg, kOuts, &make};
+```
+
+Then declare `extern const ModuleInfo sh_info;` in `src/dsp/modules.h` and
+add `&sh_info` to the registry in `src/dsp/registry.cpp`. The build picks up
+new `.cpp` files on its own.
+
+The rules that matter here:
+
+- **`process()` never allocates, locks or does I/O**, and nor does anything
+  it calls. Allocate in `init()`. `tests/test_rt_alloc.cpp` plays every
+  patch in `patches/` and fails on any allocation on the audio thread, so
+  the demo patch from step 4 is what puts your module under that check.
+- **Follow the signal conventions.** Audio and bipolar CV ±1, unipolar 0..1,
+  pitch in v/oct with A3 = 0, gates rising through 0.5
+  ([Signal conventions](../reference/patch-syntax.md#signal-conventions)).
+- **Declare units** for inputs that measure something: `in_hz`, `in_secs`,
+  `in_bpm`, `in_voct` from `src/dsp/module.h`. Mark gates and triggers as
+  discrete (`glide = false`) so reloads do not ramp them.
+- **Express times and frequencies in seconds and Hz,** not samples, so the
+  module sounds the same at every rate. `tests/test_rate_invariance.cpp`
+  checks the built-in modules.
+- **Implement `copy_state_from`** for anything a listener would hear reset
+  on a reload: phases, filter memory, envelope stage, buffers.
+
+## 3. Test it
+
+Add `tests/test_<module>.cpp` with doctest cases that drive the module
+directly (see `tests/test_sh.cpp`). Measure the behavior the reference will
+claim: frequency response, timing, levels, edge cases. Then:
+
+```sh
+mise run test          # build and every test
+mise run test-san      # the same under ASan + UBSan
+```
+
+## 4. Document it
+
+- Add a `` ## `name` `` section to
+  [`docs/reference/modules.md`](../reference/modules.md) and name the module
+  in the Quick palette table. `tests/test_docs.cpp` fails if either is
+  missing.
+- Add a recipe to [`docs/how-to/recipes.md`](recipes.md) if it is used in
+  combination with others.
+- Add a short demo patch in `patches/`. Every `.patch` and `.sub` there is
+  checked by ctest, and its sound joins the render baseline.
+
+## 5. Record where the idea came from
+
+If the algorithm is adapted from a paper, a product or someone's code,
+record the primary source and license before you write it. Add a comment at
+the implementation and an entry in [`docs/attribution.md`](../attribution.md),
+and copy any required notice into `THIRD_PARTY_NOTICES.md`. Never copy code
+whose license is absent, unclear or incompatible with MIT. `CLAUDE.md` has
+the full rule.
+
+## 6. Hold the render baseline
+
+```sh
+mise run test
+```
+
+The `render_baseline` test renders every patch and compares it with
+`tests/data/render-baseline.txt` to 0.2 dB. If it fails and the change was
+not meant to change the sound, it found a bug. If it was meant to (or you
+added a patch), rewrite the baseline and commit it with the change, naming
+the patches that moved and why:
+
+```sh
+mise run baseline
+```
+
+## 7. Hold the complexity score
+
+```sh
+mise run complexity
+mise run complexity -- --hotspots   # the worst functions
+```
+
+The score may grow up to 2% past `docs/complexity.json`. Past that, simplify,
+or raise the baseline with `python3 tools/complexity.py --update` in the
+same commit and say why. A function over 80 lines or with cyclomatic
+complexity over 15 is a hotspot and costs ten points.
+
+## 8. Commit
+
+Conventional prefixes (`feat:`, `fix:`, `test:`, `docs:`, `chore:`), and the
+docs in the same commit as the behavior they describe. Run
+`mise run check-all` if you touched patches.

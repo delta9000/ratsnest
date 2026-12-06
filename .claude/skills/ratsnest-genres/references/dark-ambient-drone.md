@@ -170,7 +170,7 @@ are revealing sustained energy, not adding transients.
 **This test does not apply to resonant layers.** Unmasking a comb, a
 high-`res` filter or a `modal` bank raises peak *faster* than RMS, because the
 thing you unveiled is peaky by construction. Rising peak there is correct, not
-a symptom. For those, verify with the band-split check in `docs/patch-craft.md`
+a symptom. For those, verify with the band-split check in `docs/explanation/patch-craft.md`
 instead — a level meter cannot tell you what a drone is doing.
 
 ## Mix targets

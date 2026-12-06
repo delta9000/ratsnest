@@ -46,7 +46,7 @@ after compression (so the compressor stays stereo-linked on the real signal),
 clipper before limiter (the clipper shaves peaks so the limiter barely works).
 The limiter detects true peaks by default; `true_peak: off` (sample-peak
 limiting) lets dense mixes overshoot by 1.6–2.3 dB between samples (see
-`limiter` in `docs/modules.md`).
+`limiter` in `docs/reference/modules.md`).
 
 ## The calibration numbers
 
@@ -122,7 +122,7 @@ The chain above treats the mix as one signal. When only the low end pumps
 or only the top is harsh, split it: `crossover` (three Linkwitz-Riley bands
 that sum flat) with a `compressor` per band is multiband compression, and a
 `follow` on a band-passed key riding an `eq` gain is a dynamic EQ (both are
-recipes in `docs/modules.md`). Fix drums before the bus, not on it:
+recipes in `docs/how-to/recipes.md`). Fix drums before the bus, not on it:
 `transient { attack: 4 }` gives a soft kit snap back without raising the
 peak-to-loudness ratio the limiter has to absorb for long, and `gate`
 cleans room and bleed tails that the glue compressor would otherwise lift.

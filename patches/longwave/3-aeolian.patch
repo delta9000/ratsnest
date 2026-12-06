@@ -164,7 +164,7 @@ bell -> bell_amp.in
 l_bell -> bell_amp.cv : 0.75
 
 # === STRINGS -- damping 0.96 is the near-infinite sustain: a drone that was
-# struck once and never stops (docs/modules.md `string`) ===
+# struck once and never stops (docs/reference/modules.md `string`) ===
 str_a = string { seed: 5 }
 str_b = string { seed: 9 }
 D3v -> str_a.v_oct
