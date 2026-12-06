@@ -23,7 +23,6 @@ class BandlimitedOsc {
   Band band(float frequency, float sample_rate) const;
 
   float saw(float phase, float frequency, float sample_rate) const;
-  float triangle(float phase, float frequency, float sample_rate) const;
   float saw(float phase, const Band& band) const { return read(saw_, phase, band); }
   float triangle(float phase, const Band& band) const {
     return read(triangle_, phase, band);

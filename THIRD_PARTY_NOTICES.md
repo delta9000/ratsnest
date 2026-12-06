@@ -356,7 +356,7 @@ The above is the version of the MIT "Expat" License used by X.org:
 
 ## doctest — MIT
 
-doctest v2.4.11 is fetched at test-build time and is not vendored.
+doctest v2.4.12 is fetched at test-build time and is not vendored.
 
 The MIT License (MIT)
 
