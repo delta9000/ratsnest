@@ -181,7 +181,7 @@ beats against itself metallically after two or three passes. `umbra.patch`
 runs the non-recirculating version (bells → `grains { pitch: 1 }` → out) as a
 halo; the feedback version is denser and much more dangerous.
 
-**Flanger** — a short modulated delay with feedback, from `docs/modules.md`:
+**Flanger** — a short modulated delay with feedback, from `docs/how-to/recipes.md`:
 
 ```text
 fl_lfo = lfo { freq: 0.3hz }

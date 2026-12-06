@@ -124,7 +124,7 @@ TEST_CASE("ladder compensates part of the passband loss at full res") {
   // Linear ladder: DC gain 1/(1+k), -13 dB at res 0.9 and -15 dB at res 1.
   // The input gain 1 + 0.6*k*res^2 leaves about -4.5 dB below the oscillation
   // edge; at res 1 the saturated oscillation relaxes the feedback further
-  // (documented in docs/modules.md).
+  // (documented in docs/reference/modules.md).
   auto below = make_ladder();
   const double db =
       20.0 * std::log10(filter_probe::sine_gain(ladder_step(*below, 2000.0f, 0.9f), 48000.0, 100.0, 0.02f));

@@ -36,7 +36,7 @@
 #            drive: 0.5, env_amt: 1200, sustain: 0, decay: 0.5, release: 0.5
 #
 # `decay`/`release` with `curve: exp` (the default) are -60 dB times: a
-# pluck's heard length is about a third of them (docs/patch-craft.md).
+# pluck's heard length is about a third of them (docs/explanation/patch-craft.md).
 #
 # Measured, main -> out.in at unity, the demo's 120 BPM eighth-note line
 # (A2-A3, accented): lead (defaults) peak -3.2 dBFS, RMS -18.0; pluck -3.3 /

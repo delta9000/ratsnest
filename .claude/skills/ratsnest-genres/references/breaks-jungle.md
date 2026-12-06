@@ -174,7 +174,7 @@ sub_env -> sub_vca.cv
 ```
 
 Automate `euclid.hits` and `func.fall` from the lanes rather than adding new
-voices (`docs/patch-craft.md`, "Euclid density is an automation target").
+voices (`docs/explanation/patch-craft.md`, "Euclid density is an automation target").
 Full block-table mechanics: `ratsnest-composition/references/form.md`.
 
 ## Mix targets

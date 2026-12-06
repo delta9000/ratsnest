@@ -5,15 +5,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A software modular synthesizer for Linux where **the patch is a plain-text file**.
 Hand-written C++20 DSP, PipeWire out, hot-reload on save. Personal instrument;
 single author. Non-goals: DAW, plugin GUIs or plugin state, livecoding language,
-marketplace. (CLAP plugins load headless as the `plugin` module; docs/plugin.md.)
+marketplace. (CLAP plugins load headless as the `plugin` module; docs/reference/clap.md.)
 The GUI (node editor) is shelved; current focus is correctness and performance
 of the DSP core (spec §10).
 
 Authoritative design: `docs/superpowers/specs/2026-07-10-ratsnest-design.md`.
-Implemented module palette and patch syntax: `docs/modules.md` (read this before
-authoring or reviewing patches; its registry-coverage test prevents omissions).
+User docs follow Diátaxis; the map is `docs/README.md`: `docs/tutorials/`,
+`docs/how-to/`, `docs/reference/`, `docs/explanation/`. Read
+`docs/reference/patch-syntax.md` and `docs/reference/modules.md` before
+authoring or reviewing patches (`tests/test_docs.cpp` fails if a registered
+module is missing from the module reference). The `.trk` format is
+`docs/reference/tracker-format.md`; the CLI is `docs/reference/cli.md`. A
+change to behavior updates the page that documents it, in the same commit;
+the tutorials' end states live in `patches/tutorial/`, so they are checked
+and baselined like any patch.
 Implementation plans: `docs/superpowers/plans/` (checkbox tasks = status; a task
-is done only when its named tests pass — never hand-edit status).
+is done only when its named tests pass — never hand-edit status). Plans,
+specs and `docs/research/` are history and may cite old paths.
 
 ## Making music with it
 
@@ -33,7 +41,7 @@ Invoke `ratsnest-patching` for any patch work; it routes to the rest:
 | `ratsnest-debugging` | silent, clipping, out of tune, or not what the header claims — the solo-probe procedure |
 
 Worked, verified examples live in `patches/etudes/`. The evidence behind the
-skills is in `docs/research/2026-07-20-*.md`. `docs/patch-craft.md` remains the
+skills is in `docs/research/2026-07-20-*.md`. `docs/explanation/patch-craft.md` remains the
 authoritative list of hard-won gotchas; the skills cite it rather than
 duplicating it.
 
@@ -51,9 +59,9 @@ Prefer mise tasks (see `mise tasks`):
     mise run play -- patches/first.patch          # live PipeWire + hot-reload
     mise run complexity   # score for src/; fails past docs/complexity.json
     mise run baseline     # rewrite tests/data/render-baseline.txt (deliberate sound change)
-    mise run syx -- bank.syx -o patches/dx/bank   # 6-op SysEx voices -> .sub (docs/fm-syx.md)
+    mise run syx -- bank.syx -o patches/dx/bank   # 6-op SysEx voices -> .sub (docs/reference/dx7-syx.md)
     ./build/ratsnest plugins [file]   # installed CLAP plugins, ids, params
-    mise run plugin-install   # ratsnest.clap -> ~/.clap; patches in ~/.config/ratsnest/plugins (docs/plugin.md)
+    mise run plugin-install   # ratsnest.clap -> ~/.clap; patches in ~/.config/ratsnest/plugins (docs/reference/clap.md)
 
 ## Render baseline
 
@@ -89,7 +97,7 @@ Violating these is a design bug, not a style preference.
 6. Errors never kill the session: bad patch → report line:col, keep the last
    good graph playing.
 7. External deps: PipeWire, doctest, and the header-only CLAP ABI (the
-   `plugin` module and `ratsnest.clap`; docs/plugin.md). Adding another is a
+   `plugin` module and `ratsnest.clap`; docs/reference/clap.md). Adding another is a
    design decision, not a convenience.
 8. Signal conventions (spec §4): audio/bipolar ±1, unipolar 0..1, v_oct in
    octaves, gates rise through 0.5. Every port respects them.

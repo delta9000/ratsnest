@@ -1,7 +1,7 @@
 # Headless
 
 An album of eight tracks, each built around one Surge XT oscillator, hosted
-headless by the `plugin` module (docs/plugin.md). Every Surge sound is a
+headless by the `plugin` module (docs/reference/clap.md). Every Surge sound is a
 `set:` list in its patch: no preset files, no plugin state. The notes are in
 the `.trk` files, and each track's levels are in its `-form.trk`. Without
 Surge XT installed, the patches still check and play, with the Surge parts

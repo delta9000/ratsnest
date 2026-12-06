@@ -150,7 +150,7 @@ TEST_CASE("audio thread never allocates after warm-up, for every patch") {
     CAPTURE(path.lexically_relative(kRoot).string());
     const std::string src = read_file(path);
     // A third-party plugin's process() is outside ratsnest's control (Surge
-    // XT allocates there; docs/plugin.md). Where none is installed, as in
+    // XT allocates there; docs/reference/clap.md). Where none is installed, as in
     // CI, `plugin` modules run silent and these patches are checked as usual.
     if (plugins_installed && src.find("plugin {") != std::string::npos) continue;
     RtRunner run(kRate);

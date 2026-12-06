@@ -89,8 +89,9 @@ mid.cc1 -> keys.f.cutoff : 3000       # mod destination from CC 74
 - At capacity, note-on steals the **oldest** voice with a one-sample gate gap
   so envelopes retrigger.
 - Sustain (CC 64) defers note-offs. `channel: 0` is omni.
-- **`midi` outputs defaults under `render`.** Offline has no transport, so a
-  MIDI patch renders as a keyboard nobody is playing. Test these live only.
+- **`midi` outputs defaults under a plain `render`**, a keyboard nobody is
+  playing. `render --midi take.mid` plays a Standard MIDI File into every
+  `midi` module, sample-accurately, so MIDI patches can be verified offline.
 
 ## Live: hot-reload and watch
 
@@ -129,9 +130,9 @@ mix.out_l -> r.in_l
 mix.out_r -> r.in_r
 ```
 
-- `extin` and `midi` are both **live-only**: under `render` they output
-  silence/defaults, exactly like an unplugged cable. A patch that depends on
-  either cannot be verified offline — build and test the rest of it first.
+- `extin` is **live-only**: under `render` it outputs silence, exactly like
+  an unplugged cable, so build and test the rest of the patch first. `midi`
+  renders offline only with `render --midi file.mid`.
 - `rec` writes on graph teardown (session end or hot reload), buffer
   preallocated at `secs` (1..600). With `gate` unpatched it records
   continuously to the cap.

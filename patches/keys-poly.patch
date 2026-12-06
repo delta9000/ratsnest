@@ -1,15 +1,15 @@
 # keys-poly -- 4-voice MIDI subtractive keys, midi.cpp's sibling to strum's
-# sequencer-driven strum polyphony (docs/modules.md "Voice groups").
+# sequencer-driven strum polyphony (docs/reference/patch-syntax.md "Voice groups").
 #
 # `mid` claims up to 4 simultaneous notes round-robin, one CC mapped to
 # filter brightness (mod wheel style), velocity to level. Release is long
 # (0.6s) so sustain-pedal work -- which the midi module already defers
 # note-offs for -- has room to ring out naturally instead of choking.
 #
-# Offline `render` has no MIDI transport (spec §3: a keyboard nobody is
-# playing), so this patch renders digital silence -- that IS the pass/fail
-# signal here, alongside a clean compile: `mise run check -- patches/keys-poly.patch`
-# and `mise run render -- patches/keys-poly.patch -d 8s --stats 2s -o keys.wav`.
+# Offline, a `midi` module is a keyboard nobody is playing, so a plain
+# `render` is digital silence. Give it a performance with
+# `mise run render -- patches/keys-poly.patch --midi take.mid -d 30s -o keys.wav`
+# (docs/how-to/play-a-midi-keyboard.md).
 
 mid = midi { voices: 4, cc: [74, 1] }
 

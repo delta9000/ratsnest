@@ -3,7 +3,7 @@
 An album of eight tracks: Surge XT (loaded headless through `plugin`) next
 to ratsnest's own voices, with every part moved per step by the tracker or
 by slow LFOs. Rendering the Surge parts needs Surge XT's CLAP installed
-(`docs/plugin.md`); without it they are silent and everything else plays.
+(`docs/reference/clap.md`); without it they are silent and everything else plays.
 
 This follows *Headless*, whose tracks were static: one loop per part, Surge
 velocity flat, little width. Here every track uses the things that fixed

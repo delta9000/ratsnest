@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(RATSNEST_WERROR "Treat warnings as errors" OFF)
 option(RATSNEST_SAN "Enable ASan + UBSan for every target" OFF)
-option(RATSNEST_CLAP "Build ratsnest.clap, the patch-as-plugin (docs/plugin.md)" ON)
+option(RATSNEST_CLAP "Build ratsnest.clap, the patch-as-plugin (docs/reference/clap.md)" ON)
 
 add_compile_options(-Wall -Wextra -Wconversion)
 # Never fuse a*b+c into an FMA: it rounds differently, so the same patch would
@@ -49,7 +49,7 @@ FetchContent_Declare(doctest
   URL https://github.com/doctest/doctest/archive/refs/tags/v2.4.11.tar.gz)
 FetchContent_MakeAvailable(doctest)
 
-# CLAP (docs/plugin.md) is header-only (MIT); SOURCE_SUBDIR points at nothing
+# CLAP (docs/reference/clap.md) is header-only (MIT); SOURCE_SUBDIR points at nothing
 # so only the headers are fetched, none of CLAP's own targets. The `plugin`
 # module loads CLAP plugins (dlopen); ratsnest.clap below is the other way
 # round, each .patch in the plugin folder as a CLAP instrument or effect.

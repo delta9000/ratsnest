@@ -1,0 +1,166 @@
+# Command line
+
+The `ratsnest` binary (built to `build/ratsnest`) and the `mise` tasks that
+wrap it. `ratsnest` with no arguments prints this summary with every
+default. Exit status is 0 on success, 1 on a patch or file error, and 2 on a
+usage error.
+
+```text
+ratsnest check    <patch>
+ratsnest render   <patch> [options]
+ratsnest play     <patch> [options]
+ratsnest describe [module_type]
+ratsnest plugins  [file ["Name=value"...]]
+```
+
+**Durations** (`-d`, `--start`, `--stats`) take `90`, `90s`, `500ms` or
+`2m`. `<patch>` may be a `.patch` or a `.sub`; a `.sub` plays as an
+instance with default params, and its `demo.*` section runs
+([Subpatches](patch-syntax.md#subpatches)).
+
+## `check`
+
+```sh
+ratsnest check patches/first.patch
+```
+
+Parses, expands subpatches and voice groups, and type-checks the patch
+without running it. Errors print as `file:line:col: error: ...`; a
+misspelled module, port, parameter, enum value or subpatch port comes with
+its closest valid name. A mistake in a `.trk` file reports against that file.
+Warns (without failing) when nothing is cabled into `out`. Exits 1 on any
+error. A clean check establishes that the patch is valid, not that it sounds
+right.
+
+## `render`
+
+```sh
+ratsnest render patches/first.patch -d 10s -o take.wav --stats
+```
+
+Offline render to a stereo WAV. No audio device needed. Rendering is
+deterministic: the same patch, options and seeds give the same bytes
+(plugins hosted through `plugin` may not).
+
+| Option | Default | Meaning |
+|---|---|---|
+| `-d <dur>` | `10s` | Length of the take. |
+| `--start <dur>` | `0` | Begin the take this far in. The patch still runs from zero (a stateful graph has no seek) and the skipped samples are discarded, so it costs the same time as rendering the whole span. Stats report absolute piece time. |
+| `-o <file.wav>` | `out.wav` | Output path. |
+| `--rate <hz>` | `48000` | Sample rate. Modules sound the same at any rate ([Signal conventions](patch-syntax.md#signal-conventions)). |
+| `--bits 16\|24\|32` | `32` | `32` is float and keeps headroom above 0 dBFS. `16`/`24` write integer PCM with TPDF dither from a fixed seed, so a take's bytes repeat. |
+| `--stats [<dur>]` | window `10s` | Print peak (dBFS), true peak (dBTP), integrated loudness (LUFS, ITU-R BS.1770-4 gating), loudness range (LU, EBU Tech 3342), RMS and DC, then a timeline of RMS, peak and LUFS per window. |
+| `--tap NAME[=node[.port]]` | | Also write `<out-stem>.NAME.wav` from that endpoint and print its own stats table. Repeatable. `NAME` alone taps the node of that name. |
+| `--midi <file.mid>` | | Play a Standard MIDI File (format 0 or 1, any tempo map) into every `midi` module, each event on its own sample. Without it, `midi` modules output their defaults offline. |
+
+A tap reads the endpoint itself, before any cable gain, and does not change
+the mix. It is stereo when the endpoint has `l`/`r` or `out_l`/`out_r`. It
+may name anything a cable source can: a sub's output, a voice member, a
+default port. Each `NAME` must be distinct, non-empty, and free of `/`, `\`
+and `..`:
+
+```sh
+ratsnest render x.patch -o take.wav --stats 8s --tap kick --tap pad=pad_s
+# writes take.wav, take.kick.wav and take.pad.wav
+```
+
+Example `--stats` output:
+
+```text
+rendered 4.0s -> /tmp/f.wav
+peak   -6.7 dBFS   true peak   -6.2 dBTP   rms  -15.8 dBFS   dc -0.00018
+loudness  -13.8 LUFS integrated   range  0.8 LU
+    0.0s  rms  -15.6  peak   -6.7  lufs  -13.7  |##############------|
+    2.0s  rms  -16.1  peak   -7.3  lufs  -14.1  |##############------|
+```
+
+Float output is never clipped. Put a `clipper` or `limiter` in the patch
+when peak control is part of the sound.
+
+## `play`
+
+```sh
+ratsnest play patches/first.patch --latency 256/48000
+```
+
+Live output through PipeWire, with hot-reload.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--latency <N/RATE>` | PipeWire's choice | Requested buffer, e.g. `256/48000`. |
+| `--rate <hz>` | `48000` | Graph sample rate. A warning prints if the device runs at another rate. |
+| `--watch <mod[.port]>` | | Show that signal's current value in the status line. |
+
+The status line shows a peak meter per side, the xrun count, and the
+watched value. `play` also opens a PipeWire MIDI input port
+(`ratsnest-midi`) that feeds every `midi` module, and an audio capture
+stream (`ratsnest-capture`) that feeds every `extin`. If either cannot be
+opened, a warning prints and playback continues without it. The device
+boundary clamps output to ±1; nothing inside the graph does.
+
+**Hot-reload.** `play` watches the patch and every file it pulled in
+(every `.sub` and `.trk`). On save:
+
+- An edit that only changes values glides the changed inputs to their new
+  bases. Inputs whose `glide` is false in `describe` (such as
+  `tracker.clock`, `scene.request`, `bern.reset`) jump instead.
+- A structural edit (modules or cables added, removed or retyped) compiles
+  a new graph and crossfades to it over 50 ms. Modules whose name and type
+  are unchanged carry their state across (filter memory, envelope phase,
+  sequencer and tracker position).
+- A patch that fails to parse or compile prints `file:line:col` errors and
+  the previous graph keeps playing (design rule 6).
+
+Ctrl-C quits.
+
+## `describe`
+
+```sh
+ratsnest describe          # every module, one JSON object per line in an array
+ratsnest describe fm       # one module
+```
+
+JSON for each built-in module: `type`, `inputs` (each with `name`, `base`
+default, and `glide`), `configs` (each with `name`, `kind` — `number`,
+`text`, `enum`, `number_array`, `text_array`, `enum_array` — and `values`
+for enums), `outputs`, and `default_output`. Compile-time constructs
+(`voice`, `sub`, `param`, ...) are not modules and are not listed.
+
+## `plugins`
+
+```sh
+ratsnest plugins                                   # installed CLAP plugins and their ids
+ratsnest plugins "Surge XT"                        # one plugin file's params
+ratsnest plugins "Surge XT" "FX A1 FX Type=Reverb 2"   # params after these sets
+```
+
+Lists CLAP plugins on the search path, and with a file, each plugin's params
+with their range, current value and that value as a `p` base. See
+[CLAP reference](clap.md).
+
+## Environment
+
+| Variable | Used by | Meaning |
+|---|---|---|
+| `CLAP_PATH` | `plugins`, `plugin` module | Extra CLAP search directories, searched before `~/.clap`, `/usr/lib/clap`, `/usr/local/lib/clap`. |
+| `RATSNEST_PLUGIN_DIR` | `ratsnest.clap` | Folder of patches to expose as plugins. Falls back to `$XDG_CONFIG_HOME/ratsnest/plugins`, then `~/.config/ratsnest/plugins`. |
+| `RATSNEST_UPDATE_BASELINE` | `mstests` | Set to `1` to rewrite the render baseline (what `mise run baseline` does). |
+
+## `mise` tasks
+
+`mise tasks` lists them. Arguments after `--` pass through to the command.
+
+| Task | Runs |
+|---|---|
+| `build` | `cmake --preset dev && cmake --build build` |
+| `test` | build, then `ctest --test-dir build --output-on-failure` |
+| `test-san` | the tests under ASan + UBSan in `build-san/` |
+| `ci` | warnings-as-errors build and tests in `build-ci/`, after `test-san` |
+| `check -- <patch>` | `ratsnest check` |
+| `check-all` | `ratsnest check` on every `.patch` and `.sub` under `patches/` |
+| `render -- <patch> [opts]` | `ratsnest render` |
+| `play -- <patch> [opts]` | `ratsnest play` |
+| `syx -- <bank.syx> -o <dir>` | `tools/syx2patch.py` ([DX7 voices](../how-to/import-dx7-voices.md)) |
+| `plugin-install` | build, then copy `ratsnest.clap` to `~/.clap/` and create the plugin folder |
+| `complexity` | `tools/complexity.py --check` against `docs/complexity.json` |
+| `baseline` | rewrite `tests/data/render-baseline.txt` |

@@ -449,7 +449,7 @@ TEST_CASE("trk: a '~' layer runs free across steps and sections") {
   // is 8 % 3 = 2), and its ^12 leaves numeric values alone.
   CHECK(at(s, 8, 1).cva == 3.0f);
 
-  // docs/modules.md's example: a 7-row figure over 16-row bars.
+  // docs/reference/tracker-format.md's example: a 7-row figure over 16-row bars.
   s = ok("track kick note\ntrack bell note\n"
          "pattern bar 16 kick\n| x\npattern seven 7 bell\n| C4\n"
          "section verse bar+seven~\norder verse*7 verse^5*7\n");

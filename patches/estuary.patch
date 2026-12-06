@@ -48,7 +48,7 @@
 #   ratsnest render patches/estuary.patch -d 3600s -o estuary.wav --stats 150s
 #   ffmpeg -i estuary.wav -af "afade=t=in:st=0:d=12,afade=t=out:st=3576:d=24" estuary-final.wav
 #
-# Fades belong in post (docs/patch-craft.md "Infinite scenes"), not here.
+# Fades belong in post (docs/explanation/patch-craft.md "Infinite scenes"), not here.
 
 # === CLOCK ===
 # 30 BPM = one euclid step every 2 s; 75 steps = one arrangement step (150 s).
@@ -395,7 +395,7 @@ wet.out_r -> master.in4
 
 # === MASTERING ===
 # out.level is left at its 1.0 default: a post-limiter attenuation just
-# scales the ceiling down and costs ~2 dB (docs/patch-craft.md).
+# scales the ceiling down and costs ~2 dB (docs/explanation/patch-craft.md).
 dc = dcblock { cutoff: 15hz }
 master.out_l -> dc.in_l
 master.out_r -> dc.in_r

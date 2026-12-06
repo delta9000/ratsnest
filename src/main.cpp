@@ -53,7 +53,7 @@ int usage() {
       "  ratsnest plugins [file [Name=v...]] installed CLAP plugins; with a file, its\n"
       "                                      plugin ids and params (for `plugin`),\n"
       "                                      after applying any `set:`-style values\n"
-      "durations: 90, 90s, 500ms, 2m.  Modules and patch syntax: docs/modules.md\n");
+      "durations: 90, 90s, 500ms, 2m.  Docs: docs/README.md (CLI: docs/reference/cli.md)\n");
   return 2;
 }
 

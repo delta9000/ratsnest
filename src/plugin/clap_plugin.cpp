@@ -9,7 +9,7 @@
 // events stamped at their frame, so they land sample-accurately.
 //
 // CLAP is an MIT-licensed, header-only C ABI (github.com/free-audio/clap);
-// only its headers are used. See docs/plugin.md.
+// only its headers are used. See docs/reference/clap.md.
 #include <clap/clap.h>
 
 #include <algorithm>

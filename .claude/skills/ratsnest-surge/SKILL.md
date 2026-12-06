@@ -7,7 +7,7 @@ description: Use when a ratsnest patch loads Surge XT (or any CLAP synth) throug
 
 Surge runs headless as a `plugin`: no GUI, no preset file, no saved state.
 The sound is the `set:` list written in the patch; the movement is ratsnest
-cables into `p1`..`p8`. Load `ratsnest-patching` first; `docs/plugin.md` is
+cables into `p1`..`p8`. Load `ratsnest-patching` first; `docs/reference/clap.md` is
 the port authority and has the host's timing rules.
 
 Every number here was measured on Surge XT 1.3.4. Worked patches:

@@ -1,0 +1,43 @@
+# first song -- the end state of docs/tutorials/03-a-song-with-the-tracker.md:
+# a tracker drives drums, a bass and a pad at 120 BPM; the score is first-song.trk
+clk  = transport { bpm: 120, division: 4 }
+song = tracker { file: "first-song.trk" }
+clk.clock -> song.clock
+
+# ---- drums ----
+kick = sub { file: "../lib/kit/kick.sub" }
+song.gate3 -> kick.trig
+
+hat = sub { file: "../lib/kit/hat.sub", decay: 0.1 }
+song.gate4 -> hat.trig
+song.vel4  -> hat.accent
+
+# ---- bass ----
+bass = sub { file: "../lib/synth-voice.sub", cutoff: 300hz, env_amt: 1500hz,
+             decay: 0.25, sustain: 0.3, release: 0.08 }
+song.voct2 -> bass.voct
+song.gate2 -> bass.gate
+song.vel2  -> bass.vel
+
+# ---- pad: one voice per chord tone ----
+pad = sub { file: "../lib/poly-pad.sub", n: 3, cutoff: 700hz,
+            attack: 0.4, release: 1.2 }
+song.voct1 -> pad.p1
+song.cva1  -> pad.p2
+song.cvb1  -> pad.p3
+song.gate1 -> pad.gate
+
+# ---- mix and master ----
+master = sub { file: "../lib/master-chain.sub", key_bus: 0.3 }
+kick -> master.side_l : 0.9
+kick -> master.side_r : 0.9
+kick -> master.in_l : 0.9
+kick -> master.in_r : 0.9
+hat  -> master.in_l : 0.2
+hat  -> master.in_r : 0.3
+bass -> master.in_l : 0.7
+bass -> master.in_r : 0.7
+pad  -> master.in_l : 0.45
+pad  -> master.in_r : 0.45
+master.l -> out.left
+master.r -> out.right
