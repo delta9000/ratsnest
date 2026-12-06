@@ -51,9 +51,15 @@ std::string read_file(const std::filesystem::path& p) {
 }
 
 // The patches the baseline covers, as paths relative to the repo root.
+// patches/mine/ is the reader's scratch folder from the tutorials
+// (git-ignored), so it never joins the baseline.
 std::vector<std::string> baseline_patches() {
   std::vector<std::string> out;
-  for (const auto& e : std::filesystem::recursive_directory_iterator(kRoot / "patches")) {
+  const auto mine = kRoot / "patches" / "mine";
+  for (auto it = std::filesystem::recursive_directory_iterator(kRoot / "patches");
+       it != std::filesystem::recursive_directory_iterator(); ++it) {
+    const auto& e = *it;
+    if (e.path() == mine) { it.disable_recursion_pending(); continue; }
     if (!e.is_regular_file() || e.path().extension() != ".patch") continue;
     if (read_file(e.path()).find("plugin {") != std::string::npos) continue;
     out.push_back(e.path().lexically_relative(kRoot).generic_string());

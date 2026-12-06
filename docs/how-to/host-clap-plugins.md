@@ -4,9 +4,8 @@ The `plugin` module runs a third-party CLAP plugin (Surge XT, say) inside a
 patch, headless: no plugin window and no saved plugin state. The patch sets
 and drives everything. Port and config details are in
 [`plugin`](../reference/modules.md#plugin); timing, search paths and limits
-are in [CLAP reference](../reference/clap.md). For Surge XT in depth (which
-oscillator for which job, tracker p-locks), the `ratsnest-surge` skill in
-`.claude/skills/` is the long version.
+are in [CLAP reference](../reference/clap.md). Surge XT's measured quirks are in
+[CLAP reference: Surge XT notes](../reference/clap.md#surge-xt-notes).
 
 ## 1. Find the plugin and its params
 
@@ -54,13 +53,9 @@ XT, one oscillator per track: `patches/headless/`.
 
 ## 3. Write its preset with `set:`
 
-There are no plugin GUIs and no
-saved plugin state. Everything the plugin does comes from the patch: `set:`
-(params fixed at load, written as the plugin displays them), the params in
-`params:` (each driven by a `p` input, so cables modulate them like any
-other base), notes from `gate`/`voct`/`vel`, and, with `midi: on`, the
-keyboard. Unset params sit at the plugin's own defaults, so a synth plays
-its init sound until the patch says otherwise. `set:` is the preset:
+Unset params sit at the plugin's own defaults, so a synth plays its init
+sound until the patch says otherwise. List the params you want fixed in
+`set:`, written as the plugin displays them:
 
 ```text
 bass = plugin { file: "Surge XT", voct: -2,
@@ -70,17 +65,17 @@ bass = plugin { file: "Surge XT", voct: -2,
   params: ["A Filter 1 Cutoff"], p1: 0.35 }
 ```
 
-`set:` entries apply in order, one flush each, and the param list is
-re-read after each: Surge renames an effect slot's params to fit its type,
-so `"FX A1 Reverb - Decay Time=6 s"` must follow `"FX A1 FX Type=Reverb
-2"`. Routings, wavetable choices and anything else a plugin keeps outside
-its params are out of reach; a plugin state file is a possible next step.
+Put a type before the params it renames: Surge renames an effect slot's
+params to fit its type, so `"FX A1 Reverb - Decay Time=6 s"` must come after
+`"FX A1 FX Type=Reverb 2"`.
 
-**Check what a `set:` became.** A plugin may accept text it does not
-understand: Surge maps an unknown enum name ("Burst Chirp") to the first
-entry rather than refusing it. Run `ratsnest plugins <file> "Name=value"...`
-and read the bracketed text before trusting a preset.
+Then check what each entry became. A plugin may accept text it does not
+understand (Surge maps an unknown enum name to the first entry), so list the
+params with your sets applied and read the bracketed values:
 
+```sh
+ratsnest plugins "Surge XT" "A Osc 1 Type=Twist" "A Filter 1 Resonance=55 %"
+```
 
 ## 4. Drive params from cables or the tracker
 
@@ -90,22 +85,9 @@ an `lfo`, an envelope, or a tracker `cva`/`cvb`/`cvd` column for a
 per-row change (a p-lock: a row that sets a param and plays a note gives
 that note the new value).
 
-## Surge XT specifics
+## 5. Check the result
 
-**Renders with Surge are not bit-identical.** Surge randomises oscillator
-start phase and analog drift per note, so two renders of a patch differ
-sample by sample (loudness agreed to 0.1 LU across three renders of
-`patches/headless/window.patch`).
-
-**Surge's velocity is flat above about 0.2.** Measured with Surge XT 1.3.4:
-with `A Velocity > VCA Gain` at -48 dB a note gets about 8 dB louder from
-`vel` 0.05 to 0.2 and no louder above that, and at the default 0 dB
-velocity changes nothing. For accents, set `"A Velocity > VCA Gain=-48 dB"`
-and scale the tracker's velocity into that range:
-`song.vel2 -> synth.vel : 0.2`. Twist's engines respond to velocity on
-their own as well. Surge releases a note whose velocity is 0.
-
-**Params can be bound by id.** Surge renames an oscillator's params when its
-type or Twist engine changes, but their ids stay: `params: ["627352114"]` is
-Osc 1's Twist engine whatever it is set to, so a tracker column can switch
-engines per row (`patches/riffs/engine-room.patch`).
+Render and measure it as usual ([Render and measure](render-and-measure.md)).
+Two renders of a Surge patch are not bit-identical, and Surge's velocity
+response is unusual; both are in
+[CLAP reference: Surge XT notes](../reference/clap.md#surge-xt-notes).

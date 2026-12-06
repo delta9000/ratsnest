@@ -18,10 +18,11 @@ original architecture; the code is in `src/`.
   │  graph/    validate types, ports, params, units; sort into processing
   │            order; mark feedback edges → a compiled Graph
   ▼
-  │  engine/   Controller (main thread) diffs it against the playing graph
-  │            → param glides, or a whole new graph to swap in
+  │  engine/   live only: Controller (main thread) diffs it against the
+  │            playing graph → param glides, or a whole new graph to swap in
   ▼
-  │  engine/   RtRunner (audio thread) runs the graph one sample at a time
+  │  engine/   Engine runs the graph one sample at a time (live, inside
+  │            RtRunner on the audio thread; offline, called directly)
   ▼
 PipeWire stream (play) · WAV file (render) · CLAP host buffers (ratsnest.clap)
 ```
@@ -87,7 +88,9 @@ Controller compares it with a shadow copy of the playing graph:
 
 - **Same structure, new values.** The changed inputs are sent through the
   lock-free command queue as glide targets. The audio thread moves each one
-  smoothly to its new base. Discrete inputs (gates, triggers, resets) jump.
+  smoothly to its new base. Inputs a module marks as discrete (`glide`
+  false in `ratsnest describe`, such as `tracker.clock` or `bern.reset`)
+  jump instead; most inputs, including most gates, glide.
 - **Different structure.** The new graph is handed to the audio thread with a
   list of modules whose name and type both survive. On adoption, each of those
   copies its state from the old instance, and the engine crossfades from the
@@ -100,11 +103,14 @@ does too: state only migrates between the same name and the same type.
 
 ## Three front ends, one core
 
-`render`, `play` and `ratsnest.clap` share the parser, compiler, Controller
-and RtRunner. They differ only in who calls the audio loop:
+`render`, `play` and `ratsnest.clap` share the parser, the compiler and the
+Engine that runs a graph. The two live front ends also share the Controller
+(hot-reload) and RtRunner (the audio-thread wrapper with its command queue
+and crossfade). They differ in who calls the audio loop:
 
-- `render` calls it in a plain loop as fast as the CPU allows and writes the
-  result to a WAV. With `--midi`, events from the file are fed in on their
+- `render` builds an Engine directly and calls it in a plain loop as fast
+  as the CPU allows, writing the result to a WAV. There is no reload, so no
+  Controller or RtRunner. With `--midi`, events from the file are fed in on their
   sample. Output is deterministic for a given patch and seeds.
 - `play` lets PipeWire call it from the device's real-time thread. MIDI and
   audio input arrive through their own PipeWire ports. A file watcher on the

@@ -143,85 +143,53 @@ Several classic pedals need no new module — they compose from what's here:
 - **Big Muff fuzz:** `overdrive { model: muff }`, or cascade two `overdrive`
   stages with a filter between them.
 
-## Physical drumkit (`lib/kit/*.sub`)
+## Choke an open hat with a closed one (`lib/kit/hat.sub`)
 
-Nine kit voices (six physically modeled, one noise clap, one ring-modulated
-hat, one crash cymbal) sharing one contract: `trig` fires, `accent`
-(0..1, latched per hit) drives level and strike brightness, `tune`/`decay`
-shape the body (`decay` is 0..1 ring on the modal voices, seconds on the
-clap, the ring-mod hat and the crash). `crash.sub` (with `choke`) is the
-driven-hash construction of `hat.sub` tuned low with a long wash. Two hat flavours: `hat.sub` (darker, acoustic-
-leaning, driven modal bank) and `hat_model.sub` (brighter, TR-808/electronic,
-ring-modulated square pairs under a noise wash). Closed/open hats are two
-instances of one file, choke-coupled:
+Two instances of one hat file, with every closed hit cutting the open ring:
 
 ```text
 chat = sub { file: "lib/kit/hat.sub", decay: 0.22 }
 ohat = sub { file: "lib/kit/hat.sub", decay: 0.45 }
 pat.trig -> chat.trig
 open_pat.trig -> ohat.trig
-pat.trig -> ohat.choke       # every closed hit chokes the open ring
-bern.a -> chat.accent        # per-hit dynamics from any 0..1 source (cabling accent replaces the sub's 0.7 default — add a constant base cable to keep one)
+pat.trig -> ohat.choke
+bern.a -> chat.accent        # per-hit dynamics from any 0..1 source
 ```
 
-Full groove: `patches/kit.patch`.
+Cabling `accent` replaces the sub's 0.7 default; add a constant cable to
+keep a base. `hat_model.sub` is a brighter, ring-modulated alternative with
+the same ports. The eight kit voices are listed in
+[Subpatch library](../reference/subpatch-library.md); a full groove is
+`patches/kit.patch`.
 
-## Song subpatches (`lib/master-chain.sub`, `lib/tape-echo.sub`, `lib/reese.sub`)
-
-Three shared voices for song-length patches, extracted by copy from
-`mainstage`, `antigravity-dub` and `nightbus` (which still carry their own
-inline versions — the duplication is deliberate, not an oversight).
+## A dub echo room that follows the tempo (`lib/tape-echo.sub`)
 
 ```text
 room = sub { file: "lib/tape-echo.sub", verb_decay: 0.9 }
-bpm_lane -> room.bpm          # echoes follow a clock that ramps
-bass = sub { file: "lib/reese.sub", saw_cut: 300 }
-mast = sub { file: "lib/master-chain.sub", ceiling: -0.4 }
-kick_drive -> mast.side_l     # external sidechain: unpatched = no pump
-mast.l -> out.left
-mast.r -> out.right
+send -> room.in
+bpm_lane -> room.bpm          # echo times track a tempo ramp
+room.l -> out.left
+room.r -> out.right
 ```
 
-`master-chain.sub` is the full `dcblock -> eq -> glue comp -> stereo -> clip
--> limiter` bus and owns the ceiling (never scale it again with `out.level`).
-`tape-echo.sub` is the dub room — dotted-eighth and dotted-quarter echoes, a
-phase sweep on the long return, and a plate fed by both; its `bpm` is an
-input so delay times track a tempo ramp. `reese.sub` keeps the split-bass
-discipline: the sine sub is untouched by every modulation the saws receive,
-and `sub_out`/`saw_out` come out separately so they can be ducked at
-different depths.
+Dotted-eighth and dotted-quarter echoes, a phase sweep on the long return,
+and a plate fed by both. Keep the dry signal off it and send only what
+should echo.
 
-`master-chain.sub` takes `width` (default 1.15) and `makeup` (dB, default
-3.0) as **inputs**, so a form lane can ride them (`lane -> mast.width : 1.3`;
-a fixed value is a constant cable, `1.1 -> mast.width`); `key_bus` mixes the
-bus itself into the compressor key and `true_peak` (default `on`) sets the
-limiter's detector. `club-master.sub` is its loud preset (serial clipper, bus-assisted
-key, true-peak limiter at −1 dBTP: about −8.5 LUFS on a techno mix).
-
-## Building a song's voices and mix (`lib/synth-voice.sub`, `lib/strip.sub`, `lib/duck.sub`)
-
-`synth-voice.sub` is a whole subtractive voice — two oscillators and a sine
-sub, svf/ladder low-pass with envelope and tracking, ADSR, velocity and
-level — so a part is one instance and its `voct`/`gate`/`vel` cables.
-`strip.sub` is a channel: `in` (or `in_l`/`in_r`), `level` × `gain` ×
-`duck`, equal-power `pan`/`pos`, and a post-fader, post-duck `fx` send;
-strips sum straight into the master's inputs, so `mix`'s eight slots no
-longer bound a song. `duck.sub` turns a kick gate into a relative gain
-(`depth_db` at the dip) for a strip's `duck`:
+## A bass whose sub never moves (`lib/reese.sub`)
 
 ```text
-pump = sub { file: "lib/duck.sub", depth_db: -9, release: 0.3 }
-song.gate1 -> pump.trig
-bass = sub { file: "lib/synth-voice.sub", blend: 0, sublvl: 0.6, sub_oct: 0, cutoff: 200 }
+bass = sub { file: "lib/reese.sub", saw_cut: 300 }
 song.voct2 -> bass.voct
-song.gate2 -> bass.gate
-bass_s = sub { file: "lib/strip.sub", gain: 0.8 }
-bass -> bass_s.in
-pump -> bass_s.duck
-bass_s.l -> mast.in_l
-bass_s.r -> mast.in_r
+wob -> bass.cut_mod
+bass.sub_out -> sub_strip.in      # duck the sine and the saws separately
+bass.saw_out -> saw_strip.in
 ```
 
-Interfaces and measured levels: `.claude/skills/ratsnest-synthesis/
-references/lib-voices.md`; worked songs: `patches/tracker/glasshouse.patch`,
-`undertow.patch`.
+All modulation reaches the detuned saw pair; the sine sub stays clean, so the
+low end holds steady in mono.
+
+## Strips, ducks and a keyed master
+
+Channel strips, kick ducking, sends and the mastering chain are a whole job
+of their own: [Arrange and mix a song](arrange-and-mix-a-song.md).

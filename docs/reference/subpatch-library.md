@@ -11,7 +11,10 @@ cabled). The first output listed is what a bare instance name reads.
 Every file also auditions itself: `mise run play -- patches/lib/kick.sub`
 runs its `demo.*` section. The header comment of each file has more detail
 and its own usage notes. Syntax: [Subpatches](patch-syntax.md#subpatches).
-Worked uses: [Recipes](../how-to/recipes.md).
+Worked uses: [Recipes](../how-to/recipes.md) and
+[Arrange and mix a song](../how-to/arrange-and-mix-a-song.md).
+`tests/test_docs.cpp` fails if a `.sub` in `patches/lib/` is missing here or
+declares a param, input or output this page does not name.
 
 The kit voices in `lib/kit/` share one contract: `trig` fires a hit,
 `accent` (0..1, latched per hit) sets its strength, and cymbals and hats take

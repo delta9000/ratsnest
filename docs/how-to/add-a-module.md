@@ -48,8 +48,11 @@ The rules that matter here:
   pitch in v/oct with A3 = 0, gates rising through 0.5
   ([Signal conventions](../reference/patch-syntax.md#signal-conventions)).
 - **Declare units** for inputs that measure something: `in_hz`, `in_secs`,
-  `in_bpm`, `in_voct` from `src/dsp/module.h`. Mark gates and triggers as
-  discrete (`glide = false`) so reloads do not ramp them.
+  `in_bpm`, `in_voct` from `src/dsp/module.h`. Mark an input discrete
+  (`{"name", 0.f, false}`) when a ramp between two values would be wrong,
+  such as a step address, a count or a reset; a reload then jumps it rather
+  than gliding. Today 27 inputs do (`ratsnest describe` shows `glide`),
+  including `tracker.clock` and `piano.gate`, while most gates glide.
 - **Express times and frequencies in seconds and Hz,** not samples, so the
   module sounds the same at every rate. `tests/test_rate_invariance.cpp`
   checks the built-in modules.

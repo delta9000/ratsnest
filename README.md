@@ -33,7 +33,7 @@ compiler, and [mise](https://mise.jdx.dev/), which manages `cmake`/`ninja`
 and wraps the commands below.
 
 ```sh
-git clone https://github.com/delta9000/modsynth.git ratsnest
+git clone https://github.com/delta9000/ratsnest.git
 cd ratsnest
 mise run build
 
@@ -52,7 +52,8 @@ Everything is in [`docs/`](docs/README.md), arranged by what you need:
   [a song with the tracker](docs/tutorials/03-a-song-with-the-tracker.md),
   [a patch that plays itself](docs/tutorials/04-a-patch-that-plays-itself.md).
 - **How-to guides**, for a specific job: rendering and measuring, playing
-  live, MIDI keyboards, subpatches, debugging, CLAP plugins both ways, DX7
+  live, MIDI keyboards, arranging and mixing a song, performing in scenes,
+  subpatches, debugging, CLAP plugins both ways, DX7
   banks, recipes, adding a module.
 - **Reference**: [patch syntax](docs/reference/patch-syntax.md),
   [modules](docs/reference/modules.md),

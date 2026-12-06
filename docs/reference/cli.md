@@ -102,7 +102,8 @@ boundary clamps output to ±1; nothing inside the graph does.
 (every `.sub` and `.trk`). On save:
 
 - An edit that only changes values glides the changed inputs to their new
-  bases. Inputs marked discrete (gates, triggers, resets) jump.
+  bases. Inputs whose `glide` is false in `describe` (such as
+  `tracker.clock`, `scene.request`, `bern.reset`) jump instead.
 - A structural edit (modules or cables added, removed or retyped) compiles
   a new graph and crossfades to it over 50 ms. Modules whose name and type
   are unchanged carry their state across (filter memory, envelope phase,

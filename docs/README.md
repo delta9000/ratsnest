@@ -27,6 +27,11 @@ working patch that matches a file in `patches/tutorial/`.
   hot-reload, watching values, outside audio, recording a take.
 - [Play from a MIDI keyboard](how-to/play-a-midi-keyboard.md): mono and
   polyphonic synths, controllers, rendering a performance.
+- [Arrange and mix a song](how-to/arrange-and-mix-a-song.md): a form
+  tracker for section levels, channel strips, kick ducking, sends, a keyed
+  master.
+- [Perform a piece in scenes](how-to/perform-with-scenes.md): sections you
+  jump between live, on the bar.
 - [Write a subpatch](how-to/write-a-subpatch.md): turn a voice into a
   reusable `.sub` file.
 - [Debug a patch that is silent, clipping or wrong](how-to/debug-a-patch.md).

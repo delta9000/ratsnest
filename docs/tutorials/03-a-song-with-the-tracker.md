@@ -56,6 +56,10 @@ pad -> out.in : 0.8
 
 The tracker plays one row every time its `clock` rises. The transport's
 `clock` output pulses once per sixteenth, so one row is a sixteenth note.
+In tutorial 2 the `stepseq` took `clk.gate` instead, because a step
+sequencer's gate follows its clock down, and a one-sample pulse would make
+one-sample notes. The tracker holds each note until the next one, so it can
+take either; the pulse is the usual choice.
 The tracker's outputs are numbered by track: track 1's note is `voct1`, its
 gate `gate1`, its extra columns `cva1` and `cvb1`.
 
@@ -192,11 +196,14 @@ the song ending at forty.
 ## Mix and master
 
 Each part has been going straight to `out`. A finished song goes through a
-mastering chain that evens out the dynamics and keeps peaks safe. Replace
-every `-> out...` line with cables into `lib/master-chain.sub`:
+mastering chain. Replace every `-> out...` line with cables into
+`lib/master-chain.sub`:
 
 ```text
-master = sub { file: "../lib/master-chain.sub" }
+master = sub { file: "../lib/master-chain.sub", key_bus: 0.3 }
+kick -> master.side_l : 0.9
+kick -> master.side_r : 0.9
+
 kick -> master.in_l : 0.9
 kick -> master.in_r : 0.9
 hat  -> master.in_l : 0.2
@@ -209,10 +216,25 @@ master.l -> out.left
 master.r -> out.right
 ```
 
-The chain is a DC blocker, an EQ, a compressor, a stereo widener, a soft
-clipper and a true-peak limiter. Render it with `--stats` again, then
-try raising every level into the master: the louder it gets, the harder the
-limiter works, and the true peak stays under 0 dBTP.
+The chain is a DC blocker, an EQ, a glue compressor, a stereo widener, a
+soft clipper and a true-peak limiter. The compressor listens to its key
+inputs, `side_l` and `side_r`, not to the music it compresses. Cabling the
+kick there makes the whole mix dip a little on every kick, the familiar
+dance-music pump. `key_bus: 0.3` mixes some of the bus itself into the key,
+so the compressor also works in the intro, where there is no kick. With
+nothing on the key and `key_bus` at its default of 0, the compressor would
+never act.
+
+To see it work, play the song and watch the compressor's gain reduction, in
+dB, in the status line:
+
+```sh
+mise run play -- patches/mine/first-song.patch --watch master.glue.gr
+```
+
+Render it with `--stats` as before, then try raising every level into the
+master: the louder it gets, the harder the limiter works, and the true peak
+stays under 0 dBTP.
 
 ## Edit it while it plays
 
@@ -240,5 +262,7 @@ The tracker does a great deal more: note lengths, overlays for fills,
 polymeter, swing and ratchets. All of it is in
 [Tracker file format](../reference/tracker-format.md), and
 [The tracker](../explanation/tracker.md) explains why it is built this way.
+To give this song section levels, channel strips and sends, continue with
+[Arrange and mix a song](../how-to/arrange-and-mix-a-song.md).
 Next, [4. A patch that plays itself](04-a-patch-that-plays-itself.md) makes
 music with no score at all.

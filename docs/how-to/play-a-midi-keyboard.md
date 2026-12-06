@@ -44,7 +44,8 @@ keys.env -> keys.amp.cv
 keys.amp -> out.in : 0.16           # the sum of four voices: stage it down
 ```
 
-`patches/keys-poly.patch` is this patch with a reverb. Inside the voice
+`patches/keys-poly.patch` is a fuller version of this patch, with velocity
+and a reverb. Inside the voice
 group, `mid.voct` and `mid.gate` read each voice's own bank port. Cabling
 from a voice member to something outside sums every voice, with no
 automatic scaling, so lower the level as voices increase.

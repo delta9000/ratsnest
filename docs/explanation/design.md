@@ -85,7 +85,7 @@ every mature modular system.
 
 When the same few modules keep appearing together, the answer is a
 [subpatch](../reference/patch-syntax.md#subpatches), not a bigger module:
-`lib/synth-voice.sub` is nine modules behind one interface, and its insides
+`lib/synth-voice.sub` is fourteen modules behind one interface, and its insides
 stay addressable.
 
 ## Hot-reload is the instrument

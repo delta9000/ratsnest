@@ -55,6 +55,36 @@ TEST_CASE("patch syntax reference covers the conventions and compile-time constr
   }
 }
 
+TEST_CASE("subpatch library reference covers every shipped .sub and its interface") {
+  const std::string text = read_repo_file("docs/reference/subpatch-library.md");
+  const auto lib = kRoot / "patches" / "lib";
+  for (const auto& e : std::filesystem::recursive_directory_iterator(lib)) {
+    if (e.path().extension() != ".sub") continue;
+    const std::string rel = "lib/" + e.path().lexically_relative(lib).generic_string();
+    CAPTURE(rel);
+    const auto at = text.find("## `" + rel + "`");
+    REQUIRE(at != std::string::npos);
+    const std::string section = text.substr(at, text.find("\n## ", at + 1) - at);
+    // Every `name = param|input|output {` declaration is named in its section.
+    std::ifstream file(e.path());
+    for (std::string line; std::getline(file, line);) {
+      const auto eq = line.find('=');
+      if (eq == std::string::npos || line.find('#') < eq) continue;
+      const auto kind_at = line.find_first_not_of(' ', eq + 1);
+      if (kind_at == std::string::npos) continue;
+      const std::string rest = line.substr(kind_at);
+      if (rest.rfind("param", 0) != 0 && rest.rfind("input", 0) != 0 &&
+          rest.rfind("output", 0) != 0)
+        continue;
+      const auto b = line.find_first_not_of(' ');
+      const std::string name = line.substr(b, line.find_first_of(" =", b) - b);
+      if (name.find('.') != std::string::npos) continue;  // demo.* and the like
+      CAPTURE(name);
+      CHECK(section.find("`" + name + "`") != std::string::npos);
+    }
+  }
+}
+
 TEST_CASE("every relative link in the docs resolves") {
   // Walks README.md and docs/ (not the dated design records, which keep the
   // paths they were written with) for markdown links to local files.

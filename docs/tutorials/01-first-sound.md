@@ -14,7 +14,7 @@ C++20 compiler, and [mise](https://mise.jdx.dev/), which fetches the right
 `cmake` and `ninja` for you.
 
 ```sh
-git clone https://github.com/delta9000/modsynth.git ratsnest
+git clone https://github.com/delta9000/ratsnest.git
 cd ratsnest
 mise run build
 ```
@@ -26,6 +26,9 @@ Make a folder for your own patches beside the shipped ones:
 ```sh
 mkdir -p patches/mine
 ```
+
+`patches/mine/` is ignored by git and by the test suite, so nothing you put
+there affects the repository.
 
 ## One oscillator
 
@@ -80,7 +83,7 @@ of phase and the sound slowly shimmers between your speakers.
 Change `wave: saw` to `wave: sawtooth` and check:
 
 ```text
-patches/mine/drone.patch:1:26: error: parameter 'wave' expects one of: sine, tri, saw, pulse (did you mean 'saw'?)
+patches/mine/drone.patch:1:27: error: parameter 'wave' expects one of: sine, tri, saw, pulse (did you mean 'saw'?)
 ```
 
 Every error names the file, line and column, and suggests the nearest valid

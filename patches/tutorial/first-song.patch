@@ -28,7 +28,9 @@ song.cvb1  -> pad.p3
 song.gate1 -> pad.gate
 
 # ---- mix and master ----
-master = sub { file: "../lib/master-chain.sub" }
+master = sub { file: "../lib/master-chain.sub", key_bus: 0.3 }
+kick -> master.side_l : 0.9
+kick -> master.side_r : 0.9
 kick -> master.in_l : 0.9
 kick -> master.in_r : 0.9
 hat  -> master.in_l : 0.2

@@ -8,8 +8,10 @@ full rules are in [Subpatches](../reference/patch-syntax.md#subpatches).
 ## 1. Start from the patch that works
 
 Copy the modules and cables of the voice into a new file, for example
-`patches/lib/mallet.sub`. Keep it playing as a patch first, so you know what
-it should sound like.
+`patches/mine/pluck.sub` (`patches/mine/` is ignored by git and by the render
+baseline, so it is the place for your own work). Keep it playing as a patch
+first, so you know what it should sound like. The finished version of this
+example ships as `patches/lib/mallet.sub`.
 
 ## 2. Declare the interface
 
@@ -63,20 +65,22 @@ main -> demo.out.in : 0.6
 ```
 
 ```sh
-mise run play -- patches/lib/mallet.sub
-mise run check -- patches/lib/mallet.sub
+mise run play -- patches/mine/pluck.sub
+mise run check -- patches/mine/pluck.sub
 ```
 
 ## 5. Use it
 
 ```text
-m = sub { file: "lib/mallet.sub", tune: E3, decay: 0.8s }
+m = sub { file: "pluck.sub", tune: E3, decay: 0.8s }
 clk -> m.trig
 m -> out.in : 0.5                    # bare name: the first output, main
 m.aux -> duck.trig
 ```
 
-The `file:` path is relative to the file that contains the `sub`. Every key
+The `file:` path is relative to the file that contains the `sub`; from
+another folder it would be `"../mine/pluck.sub"`. Once a voice is worth
+sharing across pieces, move it into `patches/lib/`. Every key
 other than `file:` overrides a param; an unknown key is an error with a
 suggestion. The same file with different params gives independent instances.
 Saving the `.sub` hot-reloads every patch that uses it.

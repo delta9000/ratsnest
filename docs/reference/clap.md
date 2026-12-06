@@ -41,6 +41,10 @@ smooth modulation costs at most two events per param per block.
 so the plugin starts fresh (and reloads, which for a big synth can take a
 moment on the control thread; the old graph keeps playing meanwhile).
 
+**What `set:` and `params:` cannot reach.** Routings, wavetable choices and
+anything else a plugin keeps outside its params. There is no plugin state
+file.
+
 ## Failure behavior
 
 - A plugin that is missing, fails to load, or has no param by a listed name
@@ -51,6 +55,28 @@ moment on the control thread; the old graph keeps playing meanwhile).
   with it. ratsnest cannot prevent either without an out-of-process host.
 - Libraries stay loaded until ratsnest exits; many plugins dislike unloading.
 
+
+## Surge XT notes
+
+Measured with Surge XT 1.3.4, the plugin the shipped albums use.
+
+**Renders with Surge are not bit-identical.** Surge randomises oscillator
+start phase and analog drift per note, so two renders of a patch differ
+sample by sample (loudness agreed to 0.1 LU across three renders of
+`patches/headless/window.patch`).
+
+**Surge's velocity is flat above about 0.2.** Measured with Surge XT 1.3.4:
+with `A Velocity > VCA Gain` at -48 dB a note gets about 8 dB louder from
+`vel` 0.05 to 0.2 and no louder above that, and at the default 0 dB
+velocity changes nothing. For accents, set `"A Velocity > VCA Gain=-48 dB"`
+and scale the tracker's velocity into that range:
+`song.vel2 -> synth.vel : 0.2`. Twist's engines respond to velocity on
+their own as well. Surge releases a note whose velocity is 0.
+
+**Params can be bound by id.** Surge renames an oscillator's params when its
+type or Twist engine changes, but their ids stay: `params: ["627352114"]` is
+Osc 1's Twist engine whatever it is set to, so a tracker column can switch
+engines per row (`patches/riffs/engine-room.patch`).
 
 ## ratsnest.clap
 
@@ -93,7 +119,7 @@ on the first good save. Hosts without timer support load the patch once and
 log that hot-reload is off.
 
 
-### Not yet
+### Limits
 
 - **Parameters.** No host-automatable knobs; the patch has no "exposed
   param" concept yet. Automate by sending MIDI CC into a `midi` module.

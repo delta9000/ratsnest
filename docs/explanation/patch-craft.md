@@ -329,7 +329,9 @@ not in the patch — verify with `ffmpeg astats` on the first/last seconds.
 
 ## Score-length patches: the form lane and the switch trap
 
-Learned building `patches/symphony/` (four movements, fifteen mono parts):
+Learned building a four-movement orchestral piece with fifteen mono parts
+(since removed from the repo; for a new score-length piece, the tracker
+replaces most of this, see "Writing a song with tracker" below):
 
 - **The form is a `stepseq` whose `lens` are bars.** Clock it by the bar
   divider; its `trig` fires once at every section start. Clock every role
