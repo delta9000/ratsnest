@@ -46,7 +46,7 @@ target_link_libraries(ratsnest PRIVATE mscore)
 include(FetchContent)
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 FetchContent_Declare(doctest
-  URL https://github.com/doctest/doctest/archive/refs/tags/v2.4.11.tar.gz)
+  URL https://github.com/doctest/doctest/archive/refs/tags/v2.4.12.tar.gz)
 FetchContent_MakeAvailable(doctest)
 
 # CLAP (docs/reference/clap.md) is header-only (MIT); SOURCE_SUBDIR points at nothing

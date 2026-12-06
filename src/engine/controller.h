@@ -31,7 +31,6 @@ class Controller {
   std::optional<LoadResult> apply_pending();
   bool has_pending() const { return pending_; }
   bool set_watch(std::string_view spec);
-  void clear_watch();
   void drain_retired();
   const graph::Graph* graph() const { return shadow_.get(); }
   int engines_in_flight() const { return pushed_ - reaped_; }

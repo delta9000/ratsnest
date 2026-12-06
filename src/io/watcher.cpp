@@ -19,7 +19,7 @@ constexpr uint32_t kDirMask =
 PatchWatcher::PatchWatcher(const std::string& patch_path)
     : PatchWatcher(std::vector<std::string>{patch_path}) {}
 
-PatchWatcher::PatchWatcher(std::vector<std::string> paths) {
+PatchWatcher::PatchWatcher(const std::vector<std::string>& paths) {
   fd_ = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
   for (const auto& path : paths) {
     std::filesystem::path p(path);

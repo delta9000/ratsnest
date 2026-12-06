@@ -72,8 +72,8 @@ yourself.
 
 `patches/lib/kit/*.sub` gives you the weight the sample lacks: one contract,
 `trig` + `accent` (0..1, latched) + `tune`/`decay`. Layer these under the
-chop, or drop the sampler entirely — `patches/amen.patch` plays the whole
-Amen groove on modelled voices.
+chop, or drop the sampler entirely — `patches/tracker/rollcall.patch` plays a
+whole breakbeat on modelled voices.
 
 ```text
 kick  = sub { file: "lib/kit/kick.sub", tune: 44hz, decay: 0.3 }
@@ -192,11 +192,10 @@ Full block-table mechanics: `ratsnest-composition/references/form.md`.
 
 ## In this repo
 
-- `patches/amen.patch` — the Amen groove on the modelled kit, four bars of
-  16ths, `steps` carrying accent. Steal the whole velocity-as-`accent` idiom.
-- `patches/breakcore_synth.patch` — 180 BPM, 256-step lanes, `alloc { n: 3 }`
-  fanning one hat lane into three instances so fast rolls don't choke
-  themselves. Steal the polyphonic-hat trick.
+- `patches/tracker/rollcall.patch` — a swung 132 BPM break on the modelled
+  kit, scored in `rollcall.trk`: laid-back snares (`x@.15`), hat and snare
+  ratchets (`x*3`), chance ghosts (`x?.5`), velocity into `accent`. Steal the
+  velocity-as-`accent` idiom and the ratchets.
 - `patches/kit.patch` — the compact euclid+bern version of the same kit.
 - `patches/lib/kit/*.sub` — the voices. Read `hat.sub`'s `choke` input.
 

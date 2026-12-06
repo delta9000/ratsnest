@@ -17,7 +17,7 @@ jobs:
           apt-get install -y --no-install-recommends \
             ca-certificates git g++ cmake ninja-build pkg-config python3 \
             libpipewire-0.3-dev
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Complexity budget
         run: python3 tools/complexity.py --check
       - name: Warnings-as-errors build and tests
