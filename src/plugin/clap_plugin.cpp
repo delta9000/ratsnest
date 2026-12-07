@@ -13,6 +13,8 @@
 #include <clap/clap.h>
 
 #include <algorithm>
+#include <array>
+#include <cstdint>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -25,6 +27,7 @@
 #include "engine/rt_runner.h"
 #include "graph/subs.h"
 #include "io/watcher.h"
+#include "plugin/host_clock.h"
 
 namespace {
 
@@ -102,6 +105,7 @@ struct Instance {
   std::unique_ptr<Controller> ctl;
   std::vector<std::string> watched;
   std::unique_ptr<ms::io::PatchWatcher> watcher;
+  ms::plugin::HostClock host_clock;  // host transport -> MIDI clock
 };
 
 Instance* self(const clap_plugin_t* p) { return static_cast<Instance*>(p->plugin_data); }
@@ -211,12 +215,32 @@ uint64_t frames_ns(const Instance& s, uint32_t frames) {
   return static_cast<uint64_t>(std::llround(static_cast<double>(frames) * 1e9 / s.rate));
 }
 
-void push_events(Instance& s, const clap_input_events_t* in) {
+void push_at(Instance& s, const ms::dsp::MidiEvent& m, uint32_t frame) {
+  s.runner->push_midi(m, s.clock_ns + frames_ns(s, frame));
+}
+
+// Host events and the clock made from the host's transport, merged in frame
+// order: the runner delivers its MIDI ring first in, first out.
+void push_events(Instance& s, const clap_process_t* pr) {
+  std::array<ms::plugin::ClockEvent, ms::plugin::HostClock::kMaxEvents> clock;
+  const uint32_t n_clock = s.host_clock.block(pr->transport, pr->frames_count, s.rate,
+                                              clock.data());
+  const clap_input_events_t* in = pr->in_events;
+  const uint32_t n_host = in->size(in);
+  uint32_t c = 0;
+  auto clock_until = [&](uint32_t frame) {
+    for (; c < n_clock && clock[c].frame <= frame; ++c) {
+      const auto& e = clock[c];
+      push_at(s, {{e.data[0], e.data[1], e.data[2], 0}, e.len}, e.frame);
+    }
+  };
   ms::dsp::MidiEvent m{};
-  for (uint32_t i = 0, n = in->size(in); i < n; ++i) {
+  for (uint32_t i = 0; i < n_host; ++i) {
     const clap_event_header_t* h = in->get(in, i);
-    if (to_midi(h, m)) s.runner->push_midi(m, s.clock_ns + frames_ns(s, h->time));
+    clock_until(h->time);
+    if (to_midi(h, m)) push_at(s, m, h->time);
   }
+  clock_until(UINT32_MAX);
 }
 
 // The input bus, mixed to mono, for `extin`. Pushed ahead of render, so it is
@@ -237,7 +261,7 @@ clap_process_status p_process(const clap_plugin_t* p, const clap_process_t* pr) 
   Instance& s = *self(p);
   if (pr->audio_outputs_count == 0 || pr->audio_outputs[0].channel_count == 0)
     return CLAP_PROCESS_ERROR;
-  push_events(s, pr->in_events);
+  push_events(s, pr);
   if (pr->audio_inputs_count > 0) push_audio(s, pr->audio_inputs[0], pr->frames_count);
   float** out = pr->audio_outputs[0].data32;
   float* r = out[std::min<uint32_t>(1, pr->audio_outputs[0].channel_count - 1)];
