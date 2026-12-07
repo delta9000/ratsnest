@@ -69,17 +69,24 @@ TEST_CASE("saturate: bias adds even harmonics, none without it") {
   CHECK(std::abs(dc / static_cast<double>(asym.size())) < 1e-3);  // DC blocked
 }
 
-TEST_CASE("saturate: mix 0 is the dry input, one sample late") {
+TEST_CASE("saturate: mix 0 is a clean, flat path whatever the drive") {
+  // Dry and wet share the 4x round trip (blended at 4x), so mix 0 is that
+  // linear round trip alone: drive and bias do nothing, and level holds.
   const ModuleInfo* info = find_module("saturate");
-  auto m = info->create();
-  m->init(48000.0, {});
-  float ins[5] = {0.0f, 0.0f, 24.0f, 0.5f, 0.0f}, out[2];
-  float prev = 0.0f;
-  for (int n = 0; n < 1000; ++n) {
-    ins[0] = std::sin(0.05f * static_cast<float>(n));
-    ins[1] = -ins[0];
-    m->process(ins, out);
-    CHECK(out[0] == prev);
-    prev = ins[0];
+  auto hot = info->create(), flat = info->create();
+  hot->init(48000.0, {});
+  flat->init(48000.0, {});
+  float hin[5] = {0.0f, 0.0f, 24.0f, 0.5f, 0.0f}, fin[5] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+  float hout[2], fout[2];
+  double in_sq = 0.0, out_sq = 0.0;
+  for (int n = 0; n < 48000; ++n) {
+    hin[0] = fin[0] = std::sin(0.3f * static_cast<float>(n));  // ~2.3 kHz
+    hin[1] = fin[1] = -hin[0];
+    hot->process(hin, hout);
+    flat->process(fin, fout);
+    CHECK(hout[0] == fout[0]);
+    CHECK(hout[1] == fout[1]);
+    if (n >= 4800) in_sq += double(hin[0]) * hin[0], out_sq += double(hout[0]) * hout[0];
   }
+  CHECK(10.0 * std::log10(out_sq / in_sq) == doctest::Approx(0.0).epsilon(0.01));
 }

@@ -18,7 +18,6 @@ constexpr InputInfo kIns[] = {{"in_l", 0.0f},
                               {"bias", 0.0f},   // -1..1: even harmonics
                               {"mix", 1.0f}};
 constexpr OutputInfo kOuts[] = {{"out_l"}, {"out_r"}};
-constexpr int kLatency = 1;  // the 4x polyphase pair's peak delay, as in clipper
 
 class Saturate final : public Module {
  public:
@@ -38,19 +37,17 @@ class Saturate final : public Module {
       t_ = std::tanh(c_);
       norm_ = 1.0f / (k_ * (1.0f - t_ * t_));  // unity slope at zero
     }
+    // Shaped at 4x with the dry share blended in there, so dry and wet leave
+    // through the same decimator in phase (no comb at mix between 0 and 1).
+    const auto shape = [&](float x) {
+      return x + mix * ((std::tanh(k_ * x + c_) - t_) * norm_ - x);
+    };
     for (int c = 0; c < 2; ++c) {
       Chan& s = ch_[c];
-      const float x = sanitize(ins[c], 0.0f);
-      s.dry[s.idx] = x;
-      const float dry = s.dry[(s.idx + 8 - kLatency) % 8];
-      s.idx = (s.idx + 1) % 8;
-      float up[4], ys[4];
-      s.up.upsample(x, up);
-      for (int i = 0; i < 4; ++i) ys[i] = (std::tanh(k_ * up[i] + c_) - t_) * norm_;
-      const float wet = s.down.downsample(ys);
-      s.dc_y = flush_denormal(wet - s.dc_x + dc_r_ * s.dc_y);
-      s.dc_x = wet;
-      outs[c] = (1.0f - mix) * dry + mix * s.dc_y;
+      const float y = s.os.process(sanitize(ins[c], 0.0f), shape);
+      s.dc_y = flush_denormal(y - s.dc_x + dc_r_ * s.dc_y);
+      s.dc_x = y;
+      outs[c] = s.dc_y;
     }
   }
 
@@ -62,10 +59,7 @@ class Saturate final : public Module {
 
  private:
   struct Chan {
-    Oversampler4x up;
-    Decimator4x down;
-    float dry[8] = {};
-    int idx = 0;
+    Oversampler4x os;
     float dc_x = 0.0f, dc_y = 0.0f;
   };
   Chan ch_[2];

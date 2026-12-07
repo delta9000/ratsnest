@@ -51,7 +51,12 @@ discontinuities they create are not predictable from the waveform alone.
 
 A waveshaper creates new harmonics, and those can alias too. The mastering
 `clipper`, `saturate`, `overdrive` and the limiter's true-peak detector run
-at 4× oversampling. `drive` and `fold` offer a choice: `quality: raw`
+at 4× oversampling, by two polyphase allpass half-bands flat to 20 kHz that
+take 99 dB off what a shape adds between 22 kHz and the 4× Nyquist. Their
+`mix` blends dry and wet inside the oversampler, so a parallel blend stays
+in phase (blending a delayed dry outside it notched 10 kHz by up to 30 dB),
+and the hard `clipper` adds antiderivative anti-aliasing for the partials
+past 4×. `drive` and `fold` offer a choice: `quality: raw`
 (the default, no latency, may alias) or `quality: clean` (8× elliptic
 oversampling and a four-sample latency). Raw is often the sound people want
 from a folder; clean is there when it is not.

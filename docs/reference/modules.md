@@ -769,15 +769,19 @@ Zero-gain sections are optimized with exact bypass coefficients.
 *   `drive` (clamped `-40..40`, default 0): Input gain boost applied before clipping in dB.
 *   `mix` (clamped `0..1`, default 1): Linear dry/wet interpolation (no gain boost for identical signals).
 
-Internally oversampled at 4x using a cascade of highly optimized 2-path polyphase allpass IIR half-band filters.
-The dry branch is delay-aligned by exactly 1 sample to match the filter's peak latency.
+Internally oversampled at 4x by two polyphase allpass half-bands (flat to
+20 kHz, images and aliases between 22 kHz and the 4x Nyquist down 99 dB).
+The `mix` blend happens at 4x, so dry and wet leave through the same filters
+in phase: a parallel blend has no comb, and `mix` 0 is that flat round trip.
+`hard` mode adds first-order antiderivative anti-aliasing for the partials
+past the 4x Nyquist.
 
 ## `saturate`
 
 `saturate` — stereo bus saturation. Inputs `in_l`, `in_r`, `drive` 0 dB
 (`-12..36`), `bias` 0 (`-1..1`), `mix` 1 (linear dry/wet); outputs `out_l`,
-`out_r`. A tanh curve at 4x oversampling (the clipper's oversampler, so a
-one-sample latency the dry path matches), level-compensated: small signals
+`out_r`. A tanh curve at 4x oversampling (the clipper's oversampler, with
+`mix` blended at 4x so dry and wet stay in phase), level-compensated: small signals
 pass at unity whatever the `drive`, and `drive` lowers the level where it
 bends (about `1/drive`: at 12 dB a −12 dBFS peak comes out 2.4 dB lower),
 so turning it adds harmonics and density, not loudness. `bias` offsets the
@@ -1128,6 +1132,8 @@ headroom), `rat` (hard clip, huge gain, dark), `ds1` (mid-scooped), `mxr`
 (bright soft clip), `muff` (two cascaded stages — fuzz), `clean` (flat-voiced
 soft clipper). Anti-aliased by antiderivative anti-aliasing + 4× oversampling
 (reuses the clipper's oversampler), so even the hard-clip `rat` stays clean.
+The clean share of `mix` takes the same 4x round trip, so a blend does not
+comb.
 Recommended `mix`: 0.5 for `tubescreamer`/`klon`, 1.0 for the rest. Cascade two
 for extra saturation, or use `model: muff`.
 

@@ -76,10 +76,9 @@ class Overdrive final : public Module {
     shaper2_.reset();
     shaper1_.configure(voice_.curve, voice_.asym);
     shaper2_.configure(voice_.curve, voice_.asym);
-    oversampler_.clear();
-    decimator_.clear();
+    wet_os_.reset();
+    dry_os_.reset();
     dc_x1_ = dc_y1_ = 0.0f;
-    clean_z1_ = 0.0f;
 
     const float pi = std::numbers::pi_v<float>;
     post_.set_time(voice_.post_lp > 0.f ? 1.0f / (2.0f * pi * voice_.post_lp)
@@ -121,18 +120,13 @@ class Overdrive final : public Module {
     const float x = in0 * drive_gain_;
     const float xf = Biquad::process(x, pre_coeffs_, pre_state_);
 
-    // Clean tap at input level (pre-drive), delayed one sample to align with
-    // the oversampler round trip (Decimator4x peaks at 1-sample latency, as in
-    // the clipper). Input-level clean keeps `mix` a true dry/wet crossfade
-    // rather than a volume control (how a Klon/TS blends clean + clipped).
-    const float clean = clean_z1_;
-    clean_z1_ = in0;
-
-    float up[4];
-    oversampler_.upsample(xf, up);
-    float sh[4];
-    for (int i = 0; i < 4; ++i) sh[i] = shape_os(up[i]);
-    float w = decimator_.downsample(sh);
+    // Clean tap at input level (pre-drive). Input-level clean keeps `mix` a
+    // true dry/wet crossfade rather than a volume control (how a Klon/TS
+    // blends clean + clipped). It takes the same 4x round trip as the wet
+    // path, so the two meet in phase: a one-sample-delayed dry against the
+    // old wet comb-filtered the blend.
+    const float clean = dry_os_.process(in0, [](float v) { return v; });
+    float w = wet_os_.process(xf, [this](float v) { return shape_os(v); });
 
     // DC blocker: asymmetric clipping injects DC.
     const float dcy = w - dc_x1_ + 0.9995f * dc_y1_;
@@ -157,14 +151,13 @@ class Overdrive final : public Module {
     inter_state_ = o.inter_state_;
     shaper1_ = o.shaper1_;
     shaper2_ = o.shaper2_;
-    oversampler_ = o.oversampler_;
-    decimator_ = o.decimator_;
+    wet_os_ = o.wet_os_;
+    dry_os_ = o.dry_os_;
     dc_x1_ = o.dc_x1_;
     dc_y1_ = o.dc_y1_;
     post_ = o.post_;
     mix_ = o.mix_;
     level_ = o.level_;
-    clean_z1_ = o.clean_z1_;
     drive_gain_ = o.drive_gain_;
     tone_coeffs_ = o.tone_coeffs_;
     mix_target_ = o.mix_target_;
@@ -205,11 +198,9 @@ class Overdrive final : public Module {
   BiquadCoeffs pre_coeffs_{}, tone_coeffs_{}, scoop_coeffs_{}, inter_coeffs_{};
   BiquadState pre_state_{}, tone_state_{}, scoop_state_{}, inter_state_{};
   waveshape::Shaper shaper1_, shaper2_;
-  Oversampler4x oversampler_;
-  Decimator4x decimator_;
+  Oversampler4x wet_os_, dry_os_;
   float dc_x1_ = 0.0f, dc_y1_ = 0.0f;
   OnePole post_, mix_, level_;
-  float clean_z1_ = 0.0f;
   float drive_gain_ = -1.0f;
   float drive_step_ = 0.0f;
   float mix_target_ = 1.0f;

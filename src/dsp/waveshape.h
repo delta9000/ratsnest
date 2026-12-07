@@ -63,7 +63,10 @@ class Shaper {
     } else {
       const float g1 = f_anti(curve_, x + bias_) - fb_ * x;
       const float g0 = f_anti(curve_, x1_ + bias_) - fb_ * x1_;
-      y = (g1 - g0) / dx;
+      // Every curve stays within +-1, so its mean over [x1, x] does too; the
+      // clamp catches float cancellation when both ends are far out (|x| in
+      // the thousands after a big pre-gain).
+      y = std::fmin(std::fmax((g1 - g0) / dx, -1.0f - fb_), 1.0f - fb_);
     }
     x1_ = x;
     return y;
