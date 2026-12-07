@@ -117,6 +117,12 @@ foreach(patch ${MSPATCHES})
   add_test(NAME cli_check_${patch_name} COMMAND ratsnest check ${patch})
 endforeach()
 
+# `ratsnest play` against a private, headless PipeWire + WirePlumber: output,
+# hot reload, a bad save, MIDI in, Ctrl-C. Skipped where PipeWire is absent.
+add_test(NAME live_smoke
+  COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/live_smoke.sh $<TARGET_FILE:ratsnest>)
+set_tests_properties(live_smoke PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 120)
+
 add_test(NAME cli_render
   COMMAND ratsnest render ${CMAKE_CURRENT_SOURCE_DIR}/patches/first.patch
           -d 1s -o ${CMAKE_CURRENT_BINARY_DIR}/first.wav)
