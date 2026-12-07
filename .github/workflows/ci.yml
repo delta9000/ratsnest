@@ -16,7 +16,8 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends \
             ca-certificates git g++ cmake ninja-build pkg-config python3 \
-            libpipewire-0.3-dev
+            libpipewire-0.3-dev \
+            pipewire pipewire-bin wireplumber dbus-daemon
       - uses: actions/checkout@v6
       - name: Complexity budget
         run: python3 tools/complexity.py --check

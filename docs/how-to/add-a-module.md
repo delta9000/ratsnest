@@ -4,7 +4,10 @@ The checklist for a change to `src/`: a new module, a fix that changes how
 something sounds, or a refactor. CI (`.github/workflows/ci.yml`) runs the
 complexity check, a warnings-as-errors build with every test, and the tests
 again under ASan and UBSan. Each step below is something one of those gates
-checks.
+checks. The `live_smoke` test (`tests/live_smoke.sh`) starts a private,
+headless PipeWire and checks that `play` really sounds, hot-reloads, survives
+a bad save and takes MIDI from another client; it is skipped on a machine
+without `pipewire`, `wireplumber` and `pw-cat`, and CI installs them.
 
 ## 1. Decide that it should be a module
 
