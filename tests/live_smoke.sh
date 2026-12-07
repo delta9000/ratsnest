@@ -193,8 +193,8 @@ kill -INT "$play"
 wait "$play" || bad "MIDI play exited $? on Ctrl-C"
 
 if ((fail)); then
-  echo "--- play.log";      tr '\r' '\n' <"$work/play.log" | grep -v '^ *L |' | tail -n 20
-  echo "--- play-midi.log"; tr '\r' '\n' <"$work/play-midi.log" | grep -v '^ *L |' | tail -n 20
+  echo "--- play.log";      tr '\r' '\n' <"$work/play.log" | grep -v '^ *L |' | head -n 150
+  echo "--- play-midi.log"; tr '\r' '\n' <"$work/play-midi.log" | grep -v '^ *L |' | head -n 150
   echo "--- wireplumber.log"; tail -n 20 "$work/wireplumber.log"
 fi
 exit $fail

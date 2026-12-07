@@ -121,7 +121,8 @@ endforeach()
 # hot reload, a bad save, MIDI in, Ctrl-C. Skipped where PipeWire is absent.
 add_test(NAME live_smoke
   COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/live_smoke.sh $<TARGET_FILE:ratsnest>)
-set_tests_properties(live_smoke PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 120)
+set_tests_properties(live_smoke PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 120
+  ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/tests/lsan-pipewire.supp")
 
 add_test(NAME cli_render
   COMMAND ratsnest render ${CMAKE_CURRENT_SOURCE_DIR}/patches/first.patch
