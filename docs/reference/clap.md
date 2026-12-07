@@ -123,8 +123,9 @@ log that hot-reload is off.
 
 - **Parameters.** No host-automatable knobs; the patch has no "exposed
   param" concept yet. Automate by sending MIDI CC into a `midi` module.
-- **Transport sync.** The host's tempo and play position are not signals in
-  the patch; clocks free-run.
+- **Transport sync.** Only through `transport { follow: midi }`: the plugin
+  turns the host's tempo, play state and position into MIDI clock for it. A
+  `clock` module, or a transport without `follow`, free-runs.
 - **VST3 / LV2.** CLAP only. On Linux, Bitwig Studio, REAPER and Qtractor
   load CLAP plugins. For a VST3-only host, the MIT-licensed
   [clap-wrapper](https://github.com/free-audio/clap-wrapper) can wrap it as a

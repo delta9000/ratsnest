@@ -32,6 +32,25 @@ A patch that reads no `extin` loads as an instrument; one that uses
 for a keyboard under `ratsnest play` works unchanged. The full table of
 plugin types and ports is in [CLAP reference](../reference/clap.md#ratsnestclap).
 
+## Play in time with the project
+
+Clock the patch from a `transport` that follows the host:
+
+```text
+t = transport { follow: midi, division: 4 }
+song = tracker { file: "song.trk" }
+t.clock -> song.clock
+t.restart -> song.reset
+```
+
+The plugin turns the host's tempo, play and stop, and song position into MIDI
+clock for every `transport { follow: midi }`. Beats land on the project's
+beats, tempo changes follow, and pressing play from the start rewinds the
+song through `restart`. Starting playback mid-song moves the transport's bars
+and beats to the host's position, but a `tracker` keeps its own place in the
+song; start from the top to line a tracker song up with the project. Echo
+times can follow too: `t.bpm -> tempo.bpm`.
+
 ## Edit while the project plays
 
 Save the `.patch` (or any `.sub` or `.trk` it uses) and the

@@ -327,3 +327,160 @@ TEST_CASE("musical scene requests bypass glides and commit together on the "
   CHECK(left == 2.f);
   CHECK(right == -1.f);
 }
+
+namespace {
+// A transport following MIDI clock, fed by a device sending clock every
+// `interval` samples. on_midi lands before process(), as in the engine.
+struct ClockedRig : Rig {
+  ClockedRig() : Rig("transport", {{"follow", str("midi")}}, 4800) {}
+  void send(uint8_t status, uint8_t a = 0, uint8_t b = 0) {
+    const uint8_t data[3] = {status, a, b};
+    module->on_midi(data, status == 0xF2 ? 3 : 1);
+  }
+  // Run `ticks` clock ticks `interval` samples apart; records beat pulses.
+  void clock(int ticks, int interval, std::vector<long> *beats = nullptr,
+             std::vector<long> *bars = nullptr) {
+    for (int t = 0; t < ticks; ++t)
+      for (int i = 0; i < interval; ++i, ++now) {
+        if (i == 0)
+          send(0xF8);
+        tick();
+        if (beats && output("beat") > 0)
+          beats->push_back(now);
+        if (bars && output("bar") > 0)
+          bars->push_back(now);
+      }
+  }
+  long now = 0;
+};
+} // namespace
+
+TEST_CASE("transport follow: midi free-runs until a clock message arrives") {
+  ClockedRig r;
+  r.input("bpm") = 120;
+  std::vector<long> beats;
+  for (long i = 0; i < 4800; ++i) {
+    r.tick();
+    if (r.output("beat") > 0)
+      beats.push_back(i);
+  }
+  CHECK(beats == std::vector<long>{0, 2400});
+  CHECK(r.output("bpm") == 120.f);
+}
+
+TEST_CASE("transport follow: midi locks beats and tempo to MIDI clock") {
+  ClockedRig r;
+  r.input("bpm") = 77; // ignored once clock arrives
+  // 100 BPM: 24 ticks per beat, 0.6 s per beat = 2880 samples, 120 per tick.
+  r.clock(24, 120); // clock while stopped: tempo only
+  CHECK(r.output("running") == 0.f);
+  CHECK(r.output("bpm") == doctest::Approx(100).epsilon(.001));
+  r.send(0xFA);
+  std::vector<long> beats, bars;
+  const long start = r.now;
+  r.clock(24 * 8, 120, &beats, &bars);
+  CHECK(r.output("running") == 1.f);
+  REQUIRE(beats.size() == 8);
+  for (size_t k = 0; k < beats.size(); ++k)
+    CHECK(beats[k] == start + 2880 * static_cast<long>(k));
+  CHECK(bars == std::vector<long>{start, start + 4 * 2880});
+
+  // Faster clock: beats stay on every 24th tick and the estimate follows.
+  beats.clear();
+  const long fast = r.now;
+  r.clock(24 * 4, 80, &beats); // 150 BPM
+  REQUIRE(beats.size() == 4);
+  CHECK(beats[0] == fast);
+  CHECK(beats[3] == fast + 3 * 24 * 80);
+  CHECK(r.output("bpm") == doctest::Approx(150).epsilon(.001));
+}
+
+TEST_CASE("transport follow: midi phase never steps back between ticks") {
+  ClockedRig r;
+  r.clock(4, 100);
+  r.send(0xFA);
+  float last = -1;
+  long back = 0;
+  for (int t = 0; t < 24 * 4; ++t) {
+    const int interval = t % 2 ? 90 : 110; // jittery clock, 100 on average
+    for (int i = 0; i < interval; ++i) {
+      if (i == 0)
+        r.send(0xF8);
+      r.tick();
+      const float p = r.output("bar_phase");
+      if (p < last && !(last > .9f && p < .1f))
+        ++back;
+      last = p;
+    }
+  }
+  CHECK(back == 0);
+}
+
+TEST_CASE("transport follow: midi stops, continues and relocates") {
+  ClockedRig r;
+  r.clock(4, 120);
+  r.send(0xFA);
+  r.clock(30, 120); // beat 1, tick 6
+  r.send(0xFC);
+  r.tick();
+  const float held = r.output("bar_phase");
+  r.clock(48, 120);
+  CHECK(r.output("running") == 0.f);
+  CHECK(r.output("bar_phase") == held);
+
+  // Song position 16 sixteenths = beat 4 = the second bar's downbeat.
+  r.send(0xF2, 16, 0);
+  r.send(0xFB);
+  std::vector<long> beats, bars;
+  const long resume = r.now;
+  r.clock(25, 120, &beats, &bars);
+  CHECK(bars == std::vector<long>{resume});
+  CHECK(beats == std::vector<long>{resume, resume + 2880});
+}
+
+TEST_CASE("transport ignores MIDI clock without follow: midi") {
+  Rig r("transport", {}, 4800);
+  r.input("bpm") = 120;
+  const uint8_t stop = 0xFC, clock = 0xF8;
+  r.module->on_midi(&stop, 1);
+  for (int i = 0; i < 480; ++i) {
+    if (i % 10 == 0)
+      r.module->on_midi(&clock, 1);
+    r.tick();
+  }
+  CHECK(r.output("running") == 1.f);
+  CHECK(r.output("bpm") == 120.f);
+}
+
+TEST_CASE("transport restart pulses when it rewinds to the top") {
+  ClockedRig r;
+  r.clock(4, 120);
+  r.tick();
+  CHECK(r.output("restart") == 0.f);
+  r.send(0xFA); // MIDI start
+  r.tick();
+  CHECK(r.output("restart") == 1.f);
+  r.tick();
+  CHECK(r.output("restart") == 0.f);
+  r.send(0xF2, 0, 0); // song position 0, as a DAW playing from the top sends
+  r.tick();
+  CHECK(r.output("restart") == 1.f);
+  r.send(0xF2, 5, 0); // elsewhere: no restart
+  r.tick();
+  CHECK(r.output("restart") == 0.f);
+  r.input("reset") = 1; // the reset input too
+  r.tick();
+  CHECK(r.output("restart") == 1.f);
+}
+
+TEST_CASE("transport follow: midi sounds a step it is located onto") {
+  ClockedRig r; // division 4: a step every 6 clocks
+  r.clock(4, 120);
+  r.send(0xF2, 3, 0); // third sixteenth of the first beat
+  r.send(0xFB);
+  r.send(0xF8);
+  r.tick();
+  CHECK(r.output("clock") == 1.f);
+  CHECK(r.output("beat") == 0.f);
+  CHECK(r.output("beat_phase") == doctest::Approx(.75));
+}

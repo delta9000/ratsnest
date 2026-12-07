@@ -80,6 +80,15 @@ a module (1 to 16) to split a keyboard or a multi-channel controller.
 - The sustain pedal (CC 64) holds notes without any mapping. Map it as well
   if a `piano` or `soundboard` needs it on its `pedal` input.
 
+## Follow a drum machine or another sequencer
+
+A device that sends MIDI clock into `ratsnest-midi` can set the tempo and
+start and stop the patch. Give the patch a `transport { follow: midi }` and
+clock everything from it, with `t.restart -> song.reset` if a tracker should
+start from the top when the device starts. Until the first clock arrives the
+transport runs on its own `bpm`, so the patch still renders offline. Details:
+[`transport`](../reference/modules.md#transport).
+
 ## Record what you play, then render it
 
 Record your performance as a MIDI file in any recorder, then render the patch

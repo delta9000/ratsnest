@@ -141,7 +141,22 @@ freezing phase; resume continues there without an extra clock pulse. A gate may
 rise on resume if paused in its high half. Rising `reset` rewinds to the first
 beat, even while stopped; the downbeat fires when running. BPM clamps to 0..1000;
 invalid BPM stops. Timing/phase survive reload; configuration changes reinterpret
-that position. It does not yet follow external MIDI clock.
+that position. Output `bpm` is the tempo in use; `restart` is a one-sample
+pulse whenever the transport rewinds to the top (the `reset` input, a MIDI
+start, or a song position of zero), for a `tracker`'s `reset`.
+
+Config `follow` (`off`, the default, or `midi`) hands tempo, run and position
+to an outside clock. With `follow: midi` the transport reads MIDI clock (24
+per quarter note), start, continue, stop and song position from the engine's
+MIDI input: a drum machine or DAW sending clock into `ratsnest-midi` live,
+and the host's transport inside `ratsnest.clap`, which turns it into the same
+messages. Beats land on every 24th clock; between clocks the phase runs at
+the measured tempo and never passes the next one, so a jittery clock cannot
+push it ahead or back. Start rewinds to the first beat and plays from the
+next clock; continue plays from where it stopped or from the song position.
+Until the first such message arrives (offline, or nothing connected) it
+free-runs on its own `bpm` and `run`; from then on it ignores them. `reset`
+and `swing` still apply. Example: `transport { follow: midi, division: 4 }`.
 
 ## `scene`
 
