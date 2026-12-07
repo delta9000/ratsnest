@@ -45,6 +45,7 @@ extern const ModuleInfo alloc_info;
 extern const ModuleInfo chord_info;
 extern const ModuleInfo midi_info;
 extern const ModuleInfo dcblock_info;
+extern const ModuleInfo crush_info;
 extern const ModuleInfo stereo_info;
 extern const ModuleInfo compressor_info;
 extern const ModuleInfo gate_info;

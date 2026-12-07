@@ -16,7 +16,7 @@ machine-readable interface of any module, run `ratsnest describe <type>`
 | Area | Modules |
 |---|---|
 | Sources | `vco`, `additive`, `lfo`, `noise`, `dust`, `random`, `sampler`, `modal`, `string`, `piano`, `fm` |
-| Tone/dynamics | `vca`, `adsr`, `func`, `lpg`, `svf`, `ladder`, `fold`, `drive`, `overdrive` |
+| Tone/dynamics | `vca`, `adsr`, `func`, `lpg`, `svf`, `ladder`, `fold`, `drive`, `overdrive`, `crush` |
 | Routing | `math`, `xfade`, `mix`, `logic`, `switch`, `sh`, `quant`, `follow` |
 | Sequencing | `transport`, `scene`, `phrase`, `clock`, `div`, `euclid`, `bern`, `turing`, `stepseq`, `tracker`, `tempo`, `alloc`, `chord`, `midi` |
 | Effects/I/O | `channel`, `clipper`, `saturate`, `compressor`, `gate`, `transient`, `crossover`, `dcblock`, `delay`, `echo`, `eq`, `grains`, `limiter`, `reverb`, `chorus`, `phaser`, `soundboard`, `scope`, `stereo`, `rec`, `extin`, `plugin`, `out` |
@@ -313,6 +313,21 @@ more CPU-intensive option and is intended for exposed or high-frequency folds.
 Its reconstruction filter can overshoot the nominal range on transients; leave
 downstream headroom. Align parallel paths manually. Best paired with a triangle
 oscillator and modulated fold.
+
+## `crush`
+
+`crush { bits: 8, rate: 12000hz }` — inputs `in` 0, `bits` 8, `rate` 12000 Hz;
+output `out`. Bit depth and sample-rate reduction: the lo-fi sampler sound.
+`rate` (clamped to 1 Hz..the engine rate) clocks a sample-and-hold, so the
+output steps at that rate and folds everything above half of it back down
+as aliasing; the hold length is in Hz, so it sounds the same at any engine
+rate. `bits` (clamped `1..24`) rounds the held value to `2^bits` levels
+across `-1..1`, with zero a level (1 bit is a three-level `-1, 0, 1`); it may
+be fractional, so modulating it sweeps the grit smoothly. Both are
+deliberate distortion: no dither and no anti-alias filter. Put an `svf`
+after it to tame the fold-back, or before it for an older sampler's dull
+input. `bits: 24, rate: 48000hz` at 48 kHz passes the input nearly
+untouched.
 
 ## `sh`
 
