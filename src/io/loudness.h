@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>
+#include <memory>
 
 namespace ms::io {
 
@@ -14,6 +15,18 @@ struct Loudness {
   double integrated = 0.0;  // LUFS
   double range = 0.0;       // LU
   double true_peak = 0.0;   // dBTP
+};
+
+// Incremental BS.1770 measurement for offline block rendering.
+class LoudnessMeter {
+ public:
+  explicit LoudnessMeter(double rate);
+  ~LoudnessMeter();
+  void add(float left, float right);
+  Loudness finish();
+ private:
+  struct State;
+  std::unique_ptr<State> state_;
 };
 
 Loudness measure_loudness(const float* l, const float* r, size_t frames, double rate);

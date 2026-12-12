@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#include <filesystem>
+#include <cerrno>
 
 namespace ms::io {
 namespace {
@@ -45,17 +47,23 @@ void put_header(std::FILE* f, uint16_t format, uint16_t ch, int rate, uint16_t b
 
 }  // namespace
 
-bool write_wav_pcm(const std::string& path, const float* interleaved,
-                   size_t frames, int channels, int sample_rate, int bits) {
+bool write_wav_header(std::FILE* f, size_t frames, int channels, int rate, int bits) {
+  if (bits != 16 && bits != 24 && bits != 32) return false;
+  if (channels < 1 || channels > UINT16_MAX / 4 || rate < 1) return false;
+  const auto block = static_cast<unsigned>(channels * (bits / 8));
+  if (static_cast<unsigned>(rate) > UINT32_MAX / block || frames > (UINT32_MAX - 36u) / block)
+    return false;
+  put_header(f, bits == 32 ? 3 : 1, static_cast<uint16_t>(channels), rate,
+             static_cast<uint16_t>(bits), static_cast<uint32_t>(frames * block));
+  return !std::ferror(f);
+}
+
+// Preserve the dither sequence across block boundaries.
+bool write_samples(std::FILE* f, const float* interleaved, size_t n, int bits, uint32_t& seed) {
+  if (bits == 32) return std::fwrite(interleaved, sizeof(float), n, f) == n;
   if (bits != 16 && bits != 24) return false;
-  std::FILE* f = std::fopen(path.c_str(), "wb");
-  if (!f) return false;
-  const size_t n = frames * static_cast<size_t>(channels);
   const size_t bytes = static_cast<size_t>(bits / 8);
-  put_header(f, 1, static_cast<uint16_t>(channels), sample_rate, static_cast<uint16_t>(bits),
-             static_cast<uint32_t>(n * bytes));
   const double full = bits == 16 ? 32768.0 : 8388608.0;
-  uint32_t seed = 0x9E3779B9u;
   auto uniform = [&seed] { return static_cast<double>(ms::dsp::xorshift32(seed)) / 4294967296.0; };
   std::vector<uint8_t> out(n * bytes);
   for (size_t i = 0; i < n; ++i) {
@@ -66,19 +74,48 @@ bool write_wav_pcm(const std::string& path, const float* interleaved,
     for (size_t b = 0; b < bytes; ++b) out[i * bytes + b] = static_cast<uint8_t>(v >> (8 * b));
   }
   const size_t written = std::fwrite(out.data(), 1, out.size(), f);
-  std::fclose(f);
   return written == out.size();
 }
 
-bool write_wav_f32(const std::string& path, const float* interleaved,
-                   size_t frames, int channels, int sample_rate) {
+bool write_wav_pcm(const std::string& path, const float* interleaved,
+                   size_t frames, int channels, int sample_rate, int bits) {
+  if (bits != 16 && bits != 24) return false;
   std::FILE* f = std::fopen(path.c_str(), "wb");
   if (!f) return false;
-  put_header(f, 3, static_cast<uint16_t>(channels), sample_rate, 32,
-             static_cast<uint32_t>(frames * static_cast<size_t>(channels) * 4));
-  const size_t written = std::fwrite(interleaved, 4, frames * static_cast<size_t>(channels), f);
-  std::fclose(f);
-  return written == frames * static_cast<size_t>(channels);
+  uint32_t seed = 0x9E3779B9u;
+  const bool ok = write_wav_header(f, frames, channels, sample_rate, bits) &&
+      write_samples(f, interleaved, frames * static_cast<size_t>(channels), bits, seed);
+  return std::fclose(f) == 0 && ok;
+}
+
+namespace {
+bool write_all(std::FILE* f, const float* samples, size_t frames, int channels, int rate) {
+  const auto count = frames * static_cast<size_t>(channels);
+  const bool ok = write_wav_header(f, frames, channels, rate) &&
+                  std::fwrite(samples, sizeof(float), count, f) == count;
+  return std::fclose(f) == 0 && ok;
+}
+}  // namespace
+
+bool write_wav_f32(const std::string& path, const float* samples, size_t frames, int channels, int rate) {
+  auto* file = std::fopen(path.c_str(), "wb");
+  return file && write_all(file, samples, frames, channels, rate);
+}
+
+bool write_wav_take(std::string& path, const float* samples, size_t frames, int rate) {
+  const std::filesystem::path base(path);
+  for (size_t take = 1; ; ++take) {
+    if (take > 1)
+      path = (base.parent_path() / (base.stem().string() + "." + std::to_string(take) + base.extension().string())).string();
+    if (auto* f = std::fopen(path.c_str(), "wbx")) {
+      if (write_all(f, samples, frames, 2, rate)) return true;
+      std::remove(path.c_str());  // exclusively created by this call
+      return false;
+    }
+    if (errno != EEXIST) return false;
+    std::error_code ec;
+    if (std::filesystem::is_directory(path, ec)) return false;
+  }
 }
 
 namespace {
@@ -191,5 +228,10 @@ bool read_wav_f32(const std::string& path, WavData& out) {
   out.frames = s.size() / static_cast<size_t>(w.channels);
   out.samples = std::move(s);
   return true;
+}
+bool load_sample(const std::string& path, WavData& out) {
+  if (read_wav_f32(path, out) && out.frames > 0) return true;
+  std::fprintf(stderr, "warning: cannot load sample '%s'; using silence\n", path.c_str());
+  return false;
 }
 }  // namespace ms::io

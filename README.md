@@ -57,6 +57,12 @@ cmake --preset render-only && cmake --build build-render
 That binary has `check`, `render` and `describe` but no `play`, MIDI input
 or `extin` capture, and needs neither the PipeWire headers nor `pkg-config`.
 
+### Three patches to start with
+
+- [First light](patches/first.patch) shows the wiring. Change the second oscillator frequency and listen to the beating between the two saws.
+- [Keepsake](patches/keepsake.patch) turns generated notes into a remembered phrase. During playback, edit `form.request` to hear the arrangement change at the next bar.
+- [Roll Call](patches/tracker/rollcall.patch) plays a [tracker score](patches/tracker/rollcall.trk). Change a snare ratchet in the score and save it while the patch plays.
+
 ## Documentation
 
 [Your first tracker song](docs/first-tracker-song.md) takes two notes from a score to a WAV and explains how to trace a silent voice.

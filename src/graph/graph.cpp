@@ -86,32 +86,82 @@ std::string config_error(const dsp::ConfigInfo& ci, const dsl::Value& v) {
   return finite_num(v) ? "" : "expects a finite number";
 }
 
-// Kahn's algorithm over declaration order: always place the lowest-index
-// node with no unplaced producers; a cycle is broken at the lowest-index
-// node still unplaced. Self-loops never block. Returns the placement order.
+// Find strongly connected components in source-to-sink order (Kosaraju).
+// Use explicit stacks so a deeply connected user patch cannot exhaust the
+// call stack. Only edges within a component may need a sample of delay.
+using Edges = std::vector<std::vector<int>>;
+
+std::vector<std::vector<int>> components(const Edges& outputs, const Edges& inputs) {
+  std::vector<bool> seen(outputs.size());
+  std::vector<int> finish;
+  struct Cursor { int node; size_t next; };
+  std::vector<Cursor> stack;
+  for (size_t root = 0; root < outputs.size(); ++root) {
+    if (seen[root]) continue;
+    seen[root] = true;
+    stack.push_back({static_cast<int>(root), 0});
+    while (!stack.empty()) {
+      auto& c = stack.back();
+      const auto& edges = outputs[static_cast<size_t>(c.node)];
+      if (c.next == edges.size()) {
+        finish.push_back(c.node);
+        stack.pop_back();
+        continue;
+      }
+      const int next = edges[c.next++];
+      if (!seen[static_cast<size_t>(next)]) {
+        seen[static_cast<size_t>(next)] = true;
+        stack.push_back({next, 0});
+      }
+    }
+  }
+
+  std::vector<std::vector<int>> groups;
+  for (auto i = finish.rbegin(); i != finish.rend(); ++i) {
+    if (!seen[static_cast<size_t>(*i)]) continue;
+    auto& group = groups.emplace_back();
+    group.push_back(*i);
+    seen[static_cast<size_t>(*i)] = false;
+    for (size_t j = 0; j < group.size(); ++j) {
+      for (int src : inputs[static_cast<size_t>(group[j])]) {
+        if (!seen[static_cast<size_t>(src)]) continue;
+        seen[static_cast<size_t>(src)] = false;
+        group.push_back(src);
+      }
+    }
+    std::sort(group.begin(), group.end());
+  }
+  return groups;
+}
+
+// Keep the original declaration-order cycle break within each feedback
+// group. A downstream branch must never run before its feedback source.
 std::vector<int> topo_order(size_t n, const std::vector<Cable>& cables) {
-  std::vector<int> indegree(n, 0);
-  std::vector<std::vector<int>> consumers(n);
+  Edges outputs(n), inputs(n);
+  std::vector<int> degree(n);
   for (const auto& c : cables) {
     if (c.src_mod == c.dst_mod) continue;
-    ++indegree[static_cast<size_t>(c.dst_mod)];
-    consumers[static_cast<size_t>(c.src_mod)].push_back(c.dst_mod);
+    outputs[static_cast<size_t>(c.src_mod)].push_back(c.dst_mod);
+    inputs[static_cast<size_t>(c.dst_mod)].push_back(c.src_mod);
+    ++degree[static_cast<size_t>(c.dst_mod)];
   }
-  std::priority_queue<int, std::vector<int>, std::greater<>> ready;
-  for (size_t i = 0; i < n; ++i)
-    if (indegree[i] == 0) ready.push(static_cast<int>(i));
   std::vector<int> order;
-  std::vector<bool> placed(n, false);
-  size_t lowest_unplaced = 0;
-  while (order.size() < n) {
-    while (placed[lowest_unplaced]) ++lowest_unplaced;
-    int pick = static_cast<int>(lowest_unplaced);  // cycle: force it
-    if (!ready.empty()) { pick = ready.top(); ready.pop(); }
-    placed[static_cast<size_t>(pick)] = true;
-    order.push_back(pick);
-    for (int dst : consumers[static_cast<size_t>(pick)])
-      if (!placed[static_cast<size_t>(dst)] && --indegree[static_cast<size_t>(dst)] == 0)
-        ready.push(dst);
+  for (const auto& group : components(outputs, inputs)) {
+    std::priority_queue<int, std::vector<int>, std::greater<>> ready;
+    // Every node of a nontrivial component starts with an internal
+    // dependency. Force the earliest remaining declaration when stalled.
+    for (int first : group) {
+      if (degree[static_cast<size_t>(first)] < 0) continue;
+      ready.push(first);
+      while (!ready.empty()) {
+        const int node = ready.top();
+        ready.pop();
+        order.push_back(node);
+        degree[static_cast<size_t>(node)] = -1;
+        for (int next : outputs[static_cast<size_t>(node)])
+          if (--degree[static_cast<size_t>(next)] == 0) ready.push(next);
+      }
+    }
   }
   return order;
 }

@@ -92,20 +92,44 @@ double percentile(std::vector<double>& v, double p) {
 }
 }  // namespace
 
-Loudness measure_loudness(const float* l, const float* r, size_t frames, double rate) {
-  const auto hop = static_cast<size_t>(std::max(1.0, std::round(rate * 0.1)));
-  Biquad fl[2] = {shelf(rate), highpass(rate)}, fr[2] = {shelf(rate), highpass(rate)};
+struct LoudnessMeter::State {
+  explicit State(double rate)
+      : hop(static_cast<size_t>(std::max(1.0, std::round(rate * 0.1)))),
+        fl{shelf(rate), highpass(rate)}, fr{shelf(rate), highpass(rate)} {}
+  size_t hop, count = 0;
+  Biquad fl[2], fr[2];
   ms::dsp::TruePeak4x tp_l, tp_r;
   std::vector<double> hops;
   double acc = 0.0;
   float peak = 0.0f;
-  for (size_t i = 0; i < frames; ++i) {
-    const double yl = fl[1].step(fl[0].step(l[i]));
-    const double yr = fr[1].step(fr[0].step(r[i]));
-    acc += yl * yl + yr * yr;
-    peak = std::max({peak, tp_l.push(l[i]), tp_r.push(r[i])});
-    if ((i + 1) % hop == 0) { hops.push_back(acc); acc = 0.0; }
+  Loudness finish();
+};
+
+LoudnessMeter::LoudnessMeter(double rate) : state_(std::make_unique<State>(rate)) {}
+LoudnessMeter::~LoudnessMeter() = default;
+
+void LoudnessMeter::add(float left, float right) {
+  State& s = *state_;
+  const double yl = s.fl[1].step(s.fl[0].step(left));
+  const double yr = s.fr[1].step(s.fr[0].step(right));
+  s.acc += yl * yl + yr * yr;
+  s.peak = std::max({s.peak, s.tp_l.push(left), s.tp_r.push(right)});
+  if (++s.count == s.hop) {
+    s.hops.push_back(s.acc);
+    s.acc = 0.0;
+    s.count = 0;
   }
+}
+
+Loudness LoudnessMeter::finish() { return state_->finish(); }
+
+Loudness measure_loudness(const float* l, const float* r, size_t frames, double rate) {
+  LoudnessMeter meter(rate);
+  for (size_t i = 0; i < frames; ++i) meter.add(l[i], r[i]);
+  return meter.finish();
+}
+
+Loudness LoudnessMeter::State::finish() {
   // Flush the interpolator so a crest in the last samples is still seen.
   for (int i = 0; i < ms::dsp::TruePeak4x::kLag; ++i)
     peak = std::max({peak, tp_l.push(0.0f), tp_r.push(0.0f)});

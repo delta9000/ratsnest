@@ -1,5 +1,7 @@
 #pragma once
+#include <cstdint>
 #include <cstddef>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -7,6 +9,11 @@ namespace ms::io {
 bool write_wav_f32(const std::string& path, const float* interleaved,
                    size_t frames, int channels, int sample_rate);
 
+// Write a recorder take without replacing any earlier take. On success, path
+// contains the chosen name (take.wav, take.2.wav, ...).
+bool write_wav_take(std::string& path, const float* samples, size_t frames, int rate);
+bool write_wav_header(std::FILE* file, size_t frames, int channels, int rate, int bits = 32);
+bool write_samples(std::FILE* file, const float* samples, size_t count, int bits, uint32_t& seed);
 // Integer PCM (16 or 24 bit), quantized with TPDF dither of +-1 LSB from a
 // fixed-seed generator, so the same take writes the same bytes. Samples past
 // full scale clip. Returns false for any other bit depth or a write failure.
@@ -26,4 +33,6 @@ struct WavData {
 // (and leaves `out` empty) on open failure, a malformed/short header, an
 // unsupported format, or truncated data. Non-RT: opens and reads a file.
 bool read_wav_f32(const std::string& path, WavData& out);
+// Read a sample source, reporting a missing, invalid or empty WAV on stderr.
+bool load_sample(const std::string& path, WavData& out);
 }  // namespace ms::io
