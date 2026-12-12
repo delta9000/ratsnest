@@ -6,6 +6,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(RATSNEST_WERROR "Treat warnings as errors" OFF)
 option(RATSNEST_SAN "Enable ASan + UBSan for every target" OFF)
+# OFF builds a render-only binary (check/render/describe) with no PipeWire
+# dependency at all: no headers, no pkg-config, no libpipewire at run time.
+option(RATSNEST_PIPEWIRE "Build live play, MIDI input and capture via PipeWire" ON)
 option(RATSNEST_CLAP "Build ratsnest.clap, the patch-as-plugin (docs/reference/clap.md)" ON)
 
 add_compile_options(-Wall -Wextra -Wconversion)
@@ -28,17 +31,26 @@ endif()
 
 file(GLOB_RECURSE MSCORE_SOURCES CONFIGURE_DEPENDS src/*.cpp)
 list(REMOVE_ITEM MSCORE_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp)
+if(NOT RATSNEST_PIPEWIRE)
+  list(REMOVE_ITEM MSCORE_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/engine/pipewire_out.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/engine/midi_in.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/engine/audio_in.cpp)
+endif()
 list(FILTER MSCORE_SOURCES EXCLUDE REGEX "/src/plugin/")
 add_library(mscore STATIC ${MSCORE_SOURCES})
 target_include_directories(mscore PUBLIC src)
 # The plugin links mscore into a shared object.
 set_target_properties(mscore PROPERTIES POSITION_INDEPENDENT_CODE ${RATSNEST_CLAP})
 
-find_package(PkgConfig REQUIRED)
-# 1.6: the MIDI input calls spa_ump_to_midi with conversion state, which
-# older SPA headers do not have (1.4 lacks the state, 1.2 the whole header).
-pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3>=1.6)
-target_link_libraries(mscore PUBLIC PkgConfig::PIPEWIRE)
+if(RATSNEST_PIPEWIRE)
+  find_package(PkgConfig REQUIRED)
+  # 1.6: the MIDI input calls spa_ump_to_midi with conversion state, which
+  # older SPA headers do not have (1.4 lacks the state, 1.2 the whole header).
+  pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3>=1.6)
+  target_link_libraries(mscore PUBLIC PkgConfig::PIPEWIRE)
+  target_compile_definitions(mscore PUBLIC RATSNEST_PIPEWIRE=1)
+endif()
 
 add_executable(ratsnest src/main.cpp)
 target_link_libraries(ratsnest PRIVATE mscore)
@@ -76,6 +88,9 @@ endif()
 
 enable_testing()
 file(GLOB MSTEST_SOURCES CONFIGURE_DEPENDS tests/*.cpp)
+if(NOT RATSNEST_PIPEWIRE)
+  list(FILTER MSTEST_SOURCES EXCLUDE REGEX "/test_pw_buffers[.]cpp$")
+endif()
 add_executable(mstests ${MSTEST_SOURCES})
 target_link_libraries(mstests PRIVATE mscore doctest::doctest)
 add_test(NAME unit COMMAND mstests "-tce=render baseline*")
@@ -119,10 +134,12 @@ endforeach()
 
 # `ratsnest play` against a private, headless PipeWire + WirePlumber: output,
 # hot reload, a bad save, MIDI in, Ctrl-C. Skipped where PipeWire is absent.
+if(RATSNEST_PIPEWIRE)
 add_test(NAME live_smoke
   COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/live_smoke.sh $<TARGET_FILE:ratsnest>)
 set_tests_properties(live_smoke PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 120
   ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/tests/lsan-pipewire.supp")
+endif()
 
 add_test(NAME cli_render
   COMMAND ratsnest render ${CMAKE_CURRENT_SOURCE_DIR}/patches/first.patch

@@ -42,6 +42,16 @@ mise run render -- patches/first.patch -d 10s -o take.wav --stats   # offline WA
 mise run play   -- patches/first.patch                       # live; edit and save to hear changes
 ```
 
+No PipeWire, or no audio at all (a server, a container, CI)? Build without it:
+
+```sh
+cmake --preset render-only && cmake --build build-render
+./build-render/ratsnest render patches/first.patch -d 10s -o take.wav
+```
+
+That binary has `check`, `render` and `describe` but no `play`, MIDI input
+or `extin` capture, and needs neither the PipeWire headers nor `pkg-config`.
+
 ## Documentation
 
 [Your first tracker song](docs/first-tracker-song.md) takes two notes from a score to a WAV and explains how to trace a silent voice.
