@@ -15,7 +15,7 @@ machine-readable interface of any module, run `ratsnest describe <type>`
 
 | Area | Modules |
 |---|---|
-| Sources | `vco`, `additive`, `lfo`, `noise`, `dust`, `random`, `sampler`, `modal`, `string`, `piano`, `fm` |
+| Sources | `vco`, `additive`, `talbot`, `lfo`, `noise`, `dust`, `random`, `sampler`, `modal`, `string`, `piano`, `fm` |
 | Tone/dynamics | `vca`, `adsr`, `func`, `lpg`, `svf`, `ladder`, `fold`, `drive`, `overdrive`, `crush` |
 | Routing | `math`, `xfade`, `mix`, `logic`, `switch`, `sh`, `quant`, `follow` |
 | Sequencing | `transport`, `scene`, `phrase`, `clock`, `div`, `euclid`, `bern`, `turing`, `stepseq`, `tracker`, `tempo`, `alloc`, `chord`, `midi` |

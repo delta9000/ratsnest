@@ -437,3 +437,17 @@ physically-modeled tom: the kick.sub membrane tuned up, gentler pitch bend (skin
 | `bend` | `0.3` | skin-tension bloop, octaves |
 
 
+
+## `lib/talbot-net.sub`
+
+Turn a chord progression into a rhythm. [Fifth Mirror](../../patches/fifth-mirror.patch)
+uses twelve ticks per bar. Set `base` for the pitch of slot zero and `ink`
+for the phase change written on each accent.
+
+- Connect `clock`, `bar` and `phase` to the transport. Use `edge` for the next
+  harmonic move and `reset` to restart the walk.
+- Set `record` to zero to read the stored chord at `focus`. Use `play` to gate
+  playback and `count` to control the number of pulses.
+- `tone` gives the audio difference between the two banks. Use `low` for
+  notes, `high` for accents and `slot` for pitch. `strength` measures
+  interference, `motion` marks changes and `shared` picks out common tones.
