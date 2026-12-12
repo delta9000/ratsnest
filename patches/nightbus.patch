@@ -16,7 +16,7 @@
 # Drum voices are the physical kit subpatches (`patches/lib/kit/*.sub`), one
 # `sub` instance each -- no drum synthesis in this file.
 #
-# NOTE-NAME DISCIPLINE (docs/patch-craft.md, ratsnest-patching rule 2):
+# NOTE-NAME DISCIPLINE (docs/explanation/patch-craft.md, ratsnest-patching rule 2):
 # `D1v` is v/oct and lands at its written pitch ONLY on a 220 Hz base.
 # Every pitched voice here is `freq: 220hz` for that reason. On `freq: 55hz`
 # the same lane renders 9 Hz -- inaudible, and --stats reads identical.

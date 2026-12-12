@@ -158,7 +158,7 @@ Patch-level:
 
 - `cli_check` test per `.sub` and for `kit.patch` (pattern:
   `cli_check_kick_sub`).
-- Registry-coverage test forces the `docs/modules.md` `modal` entry update.
+- Registry-coverage test forces the `docs/reference/modules.md` `modal` entry update.
 
 Audition verification (render `kit.patch`):
 
@@ -169,7 +169,7 @@ Audition verification (render `kit.patch`):
 
 ## 6. Docs in the same diffs
 
-- `docs/modules.md`: `ratios:` in the `modal` entry + a kit recipe under
+- `docs/reference/modules.md`: `ratios:` in the `modal` entry + a kit recipe under
   Recipes.
 - `docs/attribution.md`: Fletcher & Rossing membrane ratios (paper-derived);
   808 hat cluster (concept-inspired).

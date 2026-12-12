@@ -1,0 +1,100 @@
+# Render and measure a patch
+
+Offline renders need no audio device and are repeatable, which makes them
+the main way to check a patch. Every option is listed in
+[CLI: render](../reference/cli.md#render).
+
+## Render a take
+
+```sh
+mise run render -- patches/first.patch -d 30s -o take.wav
+```
+
+The result is a stereo 32-bit float WAV at 48 kHz. Float keeps anything
+above 0 dBFS instead of clipping it, so a hot patch shows up in the numbers.
+
+For a file to share, write integer PCM. It is dithered with a fixed seed, so
+re-rendering gives the same bytes:
+
+```sh
+mise run render -- song.patch -d 3m -o song.wav --bits 24
+```
+
+## Read the levels
+
+Add `--stats`, optionally with a window length:
+
+```sh
+mise run render -- song.patch -d 2m -o take.wav --stats 8s
+```
+
+The summary gives sample peak (dBFS), true peak (dBTP), integrated loudness
+(LUFS), loudness range (LU), RMS and DC. Then one line per window with RMS,
+peak and LUFS. Set the window to a section length (or a multiple of the bar)
+so each line is a section.
+
+What to look for:
+
+- **True peak above 0 dBTP:** the patch needs a `limiter` (or
+  `lib/master-chain.sub`) at the end, or lower levels.
+- **Peak equal to RMS in a window:** the signal is squared off; back off a
+  `drive` or clipper.
+- **DC far from 0:** a pulse wave at `pw` other than 0.5, or an asymmetric
+  shaper; add `dcblock`.
+- **A window of −240 dBFS** where you expect sound: something is not
+  reaching `out`. See [Debug a patch](debug-a-patch.md).
+- **The last window hotter than the first** on a feedback patch: the loop
+  gain is above 1. Render a few minutes before trusting it.
+
+## Measure one part without editing the patch
+
+`--tap` writes any endpoint to its own file and prints its own stats, while
+the main mix renders unchanged:
+
+```sh
+mise run render -- song.patch -d 60s -o take.wav --stats 8s \
+    --tap kick --tap bass=bass_strip --tap f=bass_f.lp
+```
+
+This writes `take.kick.wav`, `take.bass.wav` and `take.f.wav`. `NAME` alone
+taps the node of that name; `NAME=node.port` names a port. A tap reads the
+endpoint before any cable gain. One render with a tap per part gives every
+part's level per section, which turns mixing into arithmetic.
+
+## Render from later in a piece
+
+```sh
+mise run render -- patches/longwave/4-lydian.patch --start 10m -d 60s --stats 10s
+```
+
+The patch still runs from zero (a running graph cannot seek), so this takes
+as long as rendering the full eleven minutes. Only the window is written, and
+stats report absolute piece time.
+
+## Render a patch that expects a keyboard
+
+`midi` modules output nothing offline unless you give them a MIDI file:
+
+```sh
+mise run render -- patches/keys-poly.patch --midi performance.mid -d 45s -o keys.wav
+```
+
+Format 0 and 1 files work, with any tempo map. Every `midi` module in the
+patch receives the events (filtered by its own `channel`).
+
+## Check it at another sample rate
+
+```sh
+mise run render -- song.patch -d 30s -o take96.wav --rate 96000 --stats 10s
+```
+
+Built-in modules should measure within about half a dB of the 48 kHz render.
+If a patch moves more than that, something in it depends on the rate. See
+[Sound quality](../explanation/audio-quality.md#the-same-patch-at-any-sample-rate).
+
+## Then listen
+
+Numbers catch clipping, buried parts and dropouts. They cannot tell you
+whether a filter sweep happened or a section works musically.
+[Patch craft](../explanation/patch-craft.md#verify-timbre-not-just-level)
+has a band-split check for timbre.

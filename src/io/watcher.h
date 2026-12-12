@@ -9,7 +9,7 @@ namespace ms::io {
 class PatchWatcher {
  public:
   explicit PatchWatcher(const std::string& patch_path);
-  explicit PatchWatcher(std::vector<std::string> paths);
+  explicit PatchWatcher(const std::vector<std::string>& paths);
   ~PatchWatcher();
   PatchWatcher(const PatchWatcher&) = delete;
   PatchWatcher& operator=(const PatchWatcher&) = delete;

@@ -209,9 +209,6 @@ The drop is a *timbre* change, not a level change. Automate `growl.lvl3`,
 
 ## In this repo
 
-- `patches/breakcore_synth.patch` — the sub-plus-drums split at 180 BPM, and
-  a bus where the sub bypasses the glue compressor into the limiter. That
-  routing is the thing to steal.
 - `patches/fm.patch` and `patches/fm-tests/` — the `fm` module's parameter
   space; find a growl there before designing one.
 - `patches/lib/bass.sub` — a packaged bass voice with `pitch`/`decay` params.

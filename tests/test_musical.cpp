@@ -2,10 +2,12 @@
 #include "dsp/modules.h"
 #include "engine/engine.h"
 #include "graph/graph.h"
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <doctest/doctest.h>
 #include <limits>
+#include <numbers>
 #include <vector>
 
 using namespace ms::dsp;
@@ -298,6 +300,142 @@ TEST_CASE("musical configuration rejects ambiguous timing and scales") {
   }
 }
 
+TEST_CASE("talbot splits a strike and moves it only after a local phase flip") {
+  Rig r("talbot");
+  auto power = [&](float x, float spread) {
+    r.input("phase") = x;
+    r.input("spread") = spread;
+    r.tick();
+    return r.output("power");
+  };
+  CHECK(power(0, 0) == 0.f);
+  r.pulse("strike");
+  for (int copies : {1, 2, 3, 4, 6, 8, 12, 16}) {
+    CAPTURE(copies);
+    const float weight = 1.f / static_cast<float>(copies);
+    const float d = copies % 2 ? weight : .5f * weight;
+    for (int i = 0; i < 48; ++i) {
+      const float expected = i % (48 / copies) == 0 ? weight : 0.f;
+      CHECK(std::abs(power(static_cast<float>(i) / 48, d) - expected) < 1e-5f);
+    }
+  }
+  CHECK(power(0, 0) == 1.f);
+  CHECK(power(.5f, 0) < 1e-12f);
+  CHECK(power(0, .25f) == .5f);
+  CHECK(r.output("real") == .5f);
+  CHECK(r.output("imag") == .5f);
+  r.pulse("turn");
+  CHECK(r.output("real") == -.5f);
+  CHECK(r.output("imag") == -.5f);
+  CHECK(power(.5f, .25f) == .5f);
+  CHECK(power(0, 0) < 1e-12f);
+  CHECK(power(.5f, 0) == 1.f);
+  power(0, .25f);
+  r.pulse("turn");
+  CHECK(power(0, 0) == 1.f);
+  CHECK(r.output("real") == 1.f);
+  CHECK(power(.5f, 0) < 1e-12f);
+}
+
+TEST_CASE("talbot opposite quarter turns give the same rhythm and opposite harmonic parity") {
+  // Compare a full period with the predicted Fourier series. Set pitch
+  // only after the edits so both oscillators start the test at phase zero.
+  for (int rate : {44100, 48000, 96000}) {
+    CAPTURE(rate);
+    Rig odd("talbot", {}, rate), even("talbot", {}, rate);
+    for (Rig *r : {&odd, &even}) {
+      r->input("freq") = 0;
+      r->pulse("strike");
+      r->input("spread") = .25f;
+      r->input("angle") = r == &odd ? .25f : -.25f;
+      r->pulse("turn");
+      r->input("spread") = 0;
+      r->input("freq") = 50;
+      r->input("v_oct") = 1;
+    }
+    double peak_odd = 0, peak_even = 0;
+    const int period = rate / 100;
+    for (int i = 0; i < period; ++i) {
+      odd.input("phase") = even.input("phase") =
+          static_cast<float>(i) / static_cast<float>(period);
+      odd.tick();
+      even.tick();
+      REQUIRE(std::abs(odd.output("power") - even.output("power")) < 1e-6f);
+      if (i == 0) CHECK(odd.output("power") == .5f);
+      const double theta = 2 * std::numbers::pi * i / period;
+      double a = 0, b = 0;
+      for (int k = 1; k <= 48; ++k) {
+        if (k % 2) a += .25 * (std::sin(k * theta) + std::cos(k * theta)) / k;
+        else b += .25 * (std::sin(k * theta) - std::cos(k * theta)) / k;
+      }
+      peak_odd = std::max(peak_odd, std::abs(a - odd.output("tone")));
+      peak_even = std::max(peak_even, std::abs(b - even.output("tone")));
+    }
+    CHECK(peak_odd < 1e-6);
+    CHECK(peak_even < 1e-6);
+  }
+}
+
+TEST_CASE("talbot arbitrary edits conserve grid power and unwind in reverse order") {
+  Rig r("talbot");
+  r.input("phase") = -.125f;
+  r.input("spread") = .375f;
+  r.pulse("strike");
+  auto edit = [&](int i, float sign) {
+    r.input("phase") = std::sin(.732f * static_cast<float>(i));
+    r.input("spread") = std::cos(.217f * static_cast<float>(i));
+    r.input("angle") = sign * .31f;
+    r.pulse("turn");
+  };
+  for (int i = 0; i < 4096; ++i) edit(i, 1);
+  double total = 0;
+  for (int j = 0; j < 48; ++j) {
+    r.input("phase") = static_cast<float>(j) / 48;
+    r.tick();
+    total += r.output("power");
+  }
+  CHECK(std::abs(total - 1) < 1e-5);
+  for (int i = 4095; i >= 0; --i) edit(i, -1);
+  r.input("phase") = .875f;
+  r.input("spread") = -.625f;
+  r.tick();
+  CHECK(r.output("real") == 1.f);
+  CHECK(std::abs(r.output("imag")) < 1e-8f);
+}
+
+TEST_CASE("talbot migrates the edited modes, oscillator and both held triggers") {
+  Rig a("talbot"), b("talbot");
+  a.pulse("strike");
+  a.input("spread") = .25f;
+  a.pulse("turn");
+  a.tick();
+  b.module->copy_state_from(*a.module);
+  a.input("spread") = 0;
+  for (int i = 0; i < 100; ++i) {
+    a.input("phase") = .5f + static_cast<float>(i) / 100;
+    b.in = a.in;
+    a.tick();
+    b.tick();
+    REQUIRE(a.out == b.out);
+    if (i == 0) CHECK(b.output("power") == 1.f);
+  }
+}
+
+TEST_CASE("talbot tapers the last audio partial without erasing the rhythm") {
+  Rig r("talbot", {}, 48000);
+  r.input("strike") = 1;
+  r.input("freq") = 22800; // 0.475 cycles/sample, only the half-gain first partial
+  for (int i = 0; i < 40; ++i) {
+    r.tick();
+    const double expected = .125 * std::sin(2 * std::numbers::pi * .475 * i);
+    CHECK(std::abs(r.output("tone") - expected) < 1e-6);
+  }
+  r.input("freq") = 25000;
+  r.tick();
+  CHECK(r.output("tone") == 0.f);
+  CHECK(r.output("power") == 1.f);
+}
+
 TEST_CASE("musical scene requests bypass glides and commit together on the "
           "next bar") {
   const auto parsed = ms::dsl::parse(R"(
@@ -326,4 +464,161 @@ TEST_CASE("musical scene requests bypass glides and commit together on the "
   engine.process(&left, &right, 1);
   CHECK(left == 2.f);
   CHECK(right == -1.f);
+}
+
+namespace {
+// A transport following MIDI clock, fed by a device sending clock every
+// `interval` samples. on_midi lands before process(), as in the engine.
+struct ClockedRig : Rig {
+  ClockedRig() : Rig("transport", {{"follow", str("midi")}}, 4800) {}
+  void send(uint8_t status, uint8_t a = 0, uint8_t b = 0) {
+    const uint8_t data[3] = {status, a, b};
+    module->on_midi(data, status == 0xF2 ? 3 : 1);
+  }
+  // Run `ticks` clock ticks `interval` samples apart; records beat pulses.
+  void clock(int ticks, int interval, std::vector<long> *beats = nullptr,
+             std::vector<long> *bars = nullptr) {
+    for (int t = 0; t < ticks; ++t)
+      for (int i = 0; i < interval; ++i, ++now) {
+        if (i == 0)
+          send(0xF8);
+        tick();
+        if (beats && output("beat") > 0)
+          beats->push_back(now);
+        if (bars && output("bar") > 0)
+          bars->push_back(now);
+      }
+  }
+  long now = 0;
+};
+} // namespace
+
+TEST_CASE("transport follow: midi free-runs until a clock message arrives") {
+  ClockedRig r;
+  r.input("bpm") = 120;
+  std::vector<long> beats;
+  for (long i = 0; i < 4800; ++i) {
+    r.tick();
+    if (r.output("beat") > 0)
+      beats.push_back(i);
+  }
+  CHECK(beats == std::vector<long>{0, 2400});
+  CHECK(r.output("bpm") == 120.f);
+}
+
+TEST_CASE("transport follow: midi locks beats and tempo to MIDI clock") {
+  ClockedRig r;
+  r.input("bpm") = 77; // ignored once clock arrives
+  // 100 BPM: 24 ticks per beat, 0.6 s per beat = 2880 samples, 120 per tick.
+  r.clock(24, 120); // clock while stopped: tempo only
+  CHECK(r.output("running") == 0.f);
+  CHECK(r.output("bpm") == doctest::Approx(100).epsilon(.001));
+  r.send(0xFA);
+  std::vector<long> beats, bars;
+  const long start = r.now;
+  r.clock(24 * 8, 120, &beats, &bars);
+  CHECK(r.output("running") == 1.f);
+  REQUIRE(beats.size() == 8);
+  for (size_t k = 0; k < beats.size(); ++k)
+    CHECK(beats[k] == start + 2880 * static_cast<long>(k));
+  CHECK(bars == std::vector<long>{start, start + 4 * 2880});
+
+  // Faster clock: beats stay on every 24th tick and the estimate follows.
+  beats.clear();
+  const long fast = r.now;
+  r.clock(24 * 4, 80, &beats); // 150 BPM
+  REQUIRE(beats.size() == 4);
+  CHECK(beats[0] == fast);
+  CHECK(beats[3] == fast + 3 * 24 * 80);
+  CHECK(r.output("bpm") == doctest::Approx(150).epsilon(.001));
+}
+
+TEST_CASE("transport follow: midi phase never steps back between ticks") {
+  ClockedRig r;
+  r.clock(4, 100);
+  r.send(0xFA);
+  float last = -1;
+  long back = 0;
+  for (int t = 0; t < 24 * 4; ++t) {
+    const int interval = t % 2 ? 90 : 110; // jittery clock, 100 on average
+    for (int i = 0; i < interval; ++i) {
+      if (i == 0)
+        r.send(0xF8);
+      r.tick();
+      const float p = r.output("bar_phase");
+      if (p < last && !(last > .9f && p < .1f))
+        ++back;
+      last = p;
+    }
+  }
+  CHECK(back == 0);
+}
+
+TEST_CASE("transport follow: midi stops, continues and relocates") {
+  ClockedRig r;
+  r.clock(4, 120);
+  r.send(0xFA);
+  r.clock(30, 120); // beat 1, tick 6
+  r.send(0xFC);
+  r.tick();
+  const float held = r.output("bar_phase");
+  r.clock(48, 120);
+  CHECK(r.output("running") == 0.f);
+  CHECK(r.output("bar_phase") == held);
+
+  // Song position 16 sixteenths = beat 4 = the second bar's downbeat.
+  r.send(0xF2, 16, 0);
+  r.send(0xFB);
+  std::vector<long> beats, bars;
+  const long resume = r.now;
+  r.clock(25, 120, &beats, &bars);
+  CHECK(bars == std::vector<long>{resume});
+  CHECK(beats == std::vector<long>{resume, resume + 2880});
+}
+
+TEST_CASE("transport ignores MIDI clock without follow: midi") {
+  Rig r("transport", {}, 4800);
+  r.input("bpm") = 120;
+  const uint8_t stop = 0xFC, clock = 0xF8;
+  r.module->on_midi(&stop, 1);
+  for (int i = 0; i < 480; ++i) {
+    if (i % 10 == 0)
+      r.module->on_midi(&clock, 1);
+    r.tick();
+  }
+  CHECK(r.output("running") == 1.f);
+  CHECK(r.output("bpm") == 120.f);
+}
+
+TEST_CASE("transport restart pulses when it rewinds to the top") {
+  ClockedRig r;
+  r.clock(4, 120);
+  r.tick();
+  CHECK(r.output("restart") == 0.f);
+  r.send(0xFA); // MIDI start
+  r.tick();
+  CHECK(r.output("restart") == 1.f);
+  r.tick();
+  CHECK(r.output("restart") == 0.f);
+  r.send(0xF2, 0, 0); // song position 0, as a DAW playing from the top sends
+  r.tick();
+  CHECK(r.output("restart") == 1.f);
+  r.send(0xF2, 5, 0); // elsewhere: no restart
+  r.tick();
+  CHECK(r.output("restart") == 0.f);
+  r.input("reset") = 1; // the reset input too
+  r.tick();
+  CHECK(r.output("restart") == 1.f);
+}
+
+TEST_CASE("transport follow: midi sounds a step it is located onto") {
+  ClockedRig r; // division 4: a step every 6 clocks
+  r.clock(4, 120);
+  r.send(0xF2, 3, 0); // third sixteenth of the first beat
+  r.send(0xFB);
+  r.send(0xF8);
+  r.tick();
+  CHECK(r.output("clock") == 1.f);
+  CHECK(r.output("beat") == 0.f);
+  CHECK(r.output("beat_phase") == doctest::Approx(.75));
 }

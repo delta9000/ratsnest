@@ -1,0 +1,81 @@
+# arranged song -- the worked example for docs/how-to/arrange-and-mix-a-song.md:
+# tutorial 3's first-song.trk, plus a form tracker, channel strips, sidechain
+# ducks, a reverb send and a kick-keyed master.
+clk  = transport { bpm: 120, division: 4 }
+song = tracker { file: "first-song.trk" }
+form = tracker { file: "arranged-song-form.trk" }
+clk.clock -> song.clock
+clk.bar   -> form.clock
+
+# ---- the form: each column slewed so a step becomes a fade ----
+drums_lvl = func { rise: 0.3, fall: 0.3 }
+bass_lvl  = func { rise: 0.5, fall: 0.5 }
+pad_lvl   = func { rise: 1.5, fall: 1.5 }
+verb_lvl  = func { rise: 1, fall: 1 }
+form.cva1 -> drums_lvl.in
+form.cva2 -> bass_lvl.in
+form.cva3 -> pad_lvl.in
+form.cva4 -> verb_lvl.in
+
+# ---- voices (as in tutorial 3) ----
+kick = sub { file: "../lib/kit/kick.sub" }
+song.gate3 -> kick.trig
+hat = sub { file: "../lib/kit/hat.sub", decay: 0.1 }
+song.gate4 -> hat.trig
+song.vel4  -> hat.accent
+bass = sub { file: "../lib/synth-voice.sub", cutoff: 300hz, env_amt: 1500hz,
+             decay: 0.25, sustain: 0.3, release: 0.08 }
+song.voct2 -> bass.voct
+song.gate2 -> bass.gate
+song.vel2  -> bass.vel
+pad = sub { file: "../lib/poly-pad.sub", n: 3, cutoff: 700hz,
+            attack: 0.4, release: 1.2 }
+song.voct1 -> pad.p1
+song.cva1  -> pad.p2
+song.cvb1  -> pad.p3
+song.gate1 -> pad.gate
+
+# ---- channel strips: level from the form, pan, a send ----
+kick_s = sub { file: "../lib/strip.sub", gain: 1.6 }
+kick -> kick_s.in
+drums_lvl -> kick_s.level
+hat_s = sub { file: "../lib/strip.sub", gain: 0.45, pos: 0.3 }
+hat -> hat_s.in
+drums_lvl -> hat_s.level
+bass_s = sub { file: "../lib/strip.sub", gain: 1.6 }
+bass -> bass_s.in
+bass_lvl -> bass_s.level
+pad_s = sub { file: "../lib/strip.sub", gain: 1.1, send_gain: 1 }
+pad -> pad_s.in
+pad_lvl -> pad_s.level
+verb_lvl -> pad_s.send
+
+# ---- the pump: duck the bass and pad under the kick ----
+pump_bass = sub { file: "../lib/duck.sub", depth_db: -6 }
+pump_pad  = sub { file: "../lib/duck.sub", depth_db: -2 }
+song.gate3 -> pump_bass.trig
+song.gate3 -> pump_pad.trig
+pump_bass -> bass_s.duck
+pump_pad  -> pad_s.duck
+
+# ---- a reverb on the send ----
+room = reverb { model: hall, decay: 0.7, mix: 1 }
+pad_s.fx -> room.in_l
+pad_s.fx -> room.in_r
+
+# ---- master: every strip sums into it; the kick keys the glue ----
+master = sub { file: "../lib/master-chain.sub", key_bus: 0.3 }
+kick -> master.side_l : 0.9
+kick -> master.side_r : 0.9
+kick_s.l -> master.in_l
+kick_s.r -> master.in_r
+hat_s.l  -> master.in_l
+hat_s.r  -> master.in_r
+bass_s.l -> master.in_l
+bass_s.r -> master.in_r
+pad_s.l  -> master.in_l
+pad_s.r  -> master.in_r
+room.out_l -> master.in_l : 0.5
+room.out_r -> master.in_r : 0.5
+master.l -> out.left
+master.r -> out.right

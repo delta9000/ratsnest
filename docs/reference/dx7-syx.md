@@ -1,34 +1,15 @@
-# Classic 6-op voices from SysEx (`tools/syx2patch.py`)
+# DX7 SysEx mapping (`tools/syx2patch.py`)
 
-`tools/syx2patch.py` turns voice banks for the classic 1983 six-operator FM
-instrument (the DX7 family's `.syx` files) into ordinary ratsnest subpatches
-built on the `fm` module. The output is plain text: one `.sub` per voice that
-you can read, diff, and play, so the `.patch` file stays the source of truth
-(design rule 1). The repo doesn't bundle any voice data. Bring your own banks.
+How `tools/syx2patch.py` maps six-operator FM voice data onto the `fm`
+module, and how close the result is. To convert and play a bank, see
+[Play your own DX7 voices](../how-to/import-dx7-voices.md).
 
-```sh
-python3 tools/syx2patch.py my-bank.syx -o patches/dx/my-bank   # all 32 voices
-python3 tools/syx2patch.py my-bank.syx -o out --voice 11       # just one
-mise run play -- patches/dx/my-bank/play.patch                 # MIDI keyboard
-mise run play -- patches/dx/my-bank/03-some-voice.sub          # demo riff
-```
-
-It reads the 32-voice packed bulk dump (4104 bytes), the bare 4096-byte voice
-block some librarians save, and single-voice edit-buffer dumps (163 bytes).
-A file can hold several messages. Checksum mismatches produce a warning, and
-the voices are still converted.
-
-## What you get
+## Generated files
 
 Each `NN-name.sub` has inputs `voct` (0 = A3, as `midi` emits), `gate` and
-`vel` (0..1), output `main`, and a `level` param (default 0.25, the carriers'
-straight sum times this). It also carries a `demo.*` arpeggio so the file
-plays itself. `play.patch` is an 8-voice MIDI wrapper with ±2 semitone bend;
-change its `file:` to pick a voice.
-
-```text
-v = sub { file: "patches/dx/my-bank/03-some-voice.sub", level: 0.3 }
-```
+`vel` (0..1), output `main`, and a `level` param (default 0.25, the
+carriers' straight sum times this), plus a `demo.*` arpeggio. `play.patch`
+is an 8-voice MIDI wrapper with ±2 semitone bend.
 
 ## Mapping
 
@@ -52,7 +33,7 @@ v = sub { file: "patches/dx/my-bank/03-some-voice.sub", level: 0.3 }
 | AMD × AMS | the unipolar LFO into `lvlN` (approximate, see below) |
 | Name | file name and header comment |
 
-## How faithful it is
+## Fidelity
 
 The aim is that a voice from your bank plays with its intended timbre,
 envelopes, scaling and response. It isn't a sample-exact emulation of the

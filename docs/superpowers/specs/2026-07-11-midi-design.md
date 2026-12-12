@@ -9,9 +9,9 @@ against the same conformance suite). Fulfills Phase 2's `midi` entry.
 
 | | |
 |---|---|
-| configs | `channel` 0 = omni (default) \| 1..16; `voices` 1..8 (default 1); `mode` (`last` \| `lowest`); `bend` semitones (default 2); `cc` array of up to 4 controller numbers (default `[]`) |
+| configs | `channel` 0 = omni (default) \| 1..16; `voices` 1..16 (default 1); `mode` (`last` \| `lowest`); `bend` semitones (default 2); `cc` array of up to 4 controller numbers (default `[]`) |
 | inputs | none |
-| outputs | banks `gate1..8`, `voct1..8`, `vel1..8`; `bend` (bipolar, post-range, also folded into every voct); `at` (channel pressure, 0..1); `cc1..cc4` (0..1) |
+| outputs | banks `gate1..16`, `voct1..16`, `vel1..16`; `bend` (bipolar, post-range, also folded into every voct); `at` (channel pressure, 0..1); `cc1..cc4` (0..1) |
 
 There are deliberately **no** mono convenience outputs named `gate`/`voct`/
 `vel`: those bare spellings are reserved by the voice-group bank-resolution
@@ -31,7 +31,7 @@ explicit, per design rule 4.
 - Out-of-range config values clamp in `init` (house pattern; compile-time
   range diagnostics for numeric configs are a possible later `check`
   warning, not part of this design): `cc` entries clamp to 0..127 and only
-  the first 4 are read; `voices` 1..8; `channel` 0..16; `bend` 0..24.
+  the first 4 are read; `voices` 1..16; `channel` 0..16; `bend` 0..24.
 
 ## 2. Voice handling (real note identity)
 
@@ -40,6 +40,11 @@ Unlike `alloc`'s strum semantics, midi tracks which key each voice sounds:
 - Note-on claims a free voice (round-robin over free voices); if none are
   free, **steal the oldest** sounding voice. Stealing or reclaiming inserts
   the same one-sample gate gap `alloc` guarantees, so envelopes retrigger.
+  A voice released on the frame it is reclaimed also gaps: its output never
+  went low. In mono, a press after every key let go on the same frame gaps.
+- CC 123 All Notes Off (and 124..127, which imply it) releases every key as
+  note-offs would, so a held pedal still sustains; CC 120 All Sound Off
+  drops every gate immediately.
 - Note-off (or sustain-pedal release for deferred offs) drops that note's
   gate; voct and vel hold, so release tails keep pitch — same hold rule as
   `alloc`.
@@ -112,4 +117,5 @@ and it is kept dumb):
 
 - MIDI clock/transport sync (a future `midiclock` module; `clock` stays
   master otherwise), MPE, NRPN/14-bit CC, program change, MIDI out.
-- MIDI-file input for offline renders.
+- ~~MIDI-file input for offline renders.~~ Done 2026-11-28: `render --midi
+  file.mid` (src/io/smf.cpp), sample-accurate, format 0/1 with tempo map.

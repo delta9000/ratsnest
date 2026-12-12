@@ -5,3 +5,4 @@ compile_commands.json
 .worktrees/
 *.flac
 __pycache__/
+patches/mine/

@@ -1,0 +1,17 @@
+# drone -- the end state of docs/tutorials/01-first-sound.md:
+# two detuned saws through a breathing low-pass, a sine sub, and a reverb
+osc1 = vco { freq: 110hz, wave: saw }
+osc2 = vco { freq: 110.7hz, wave: saw }
+sub  = vco { freq: 55hz, wave: sine }
+filt = svf { cutoff: 400hz, res: 0.3 }
+breath = lfo { freq: 0.1hz }
+space = reverb { decay: 0.8, mix: 0.35 }
+
+osc1 -> filt.in : 0.5
+osc2 -> filt.in : 0.5
+breath -> filt.cutoff : 300
+filt.lp -> space.in_l : 0.4
+filt.lp -> space.in_r : 0.4
+sub -> out.in : 0.15
+space.out_l -> out.left
+space.out_r -> out.right

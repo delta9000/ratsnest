@@ -124,9 +124,4 @@ float BandlimitedOsc::saw(float phase, float frequency, float sample_rate) const
   return read(saw_, phase, band(frequency, sample_rate));
 }
 
-float BandlimitedOsc::triangle(float phase, float frequency,
-                               float sample_rate) const {
-  return read(triangle_, phase, band(frequency, sample_rate));
-}
-
 }  // namespace ms::dsp

@@ -10,8 +10,9 @@ Hand-written C++ DSP underneath, PipeWire out, hot-reload on save so editing a
 patch feels like turning a knob. A graphical node canvas arrives later as
 another *view* of the same file — never as the source of truth.
 
-What it is not: a DAW, a plugin host, a livecoding performance language, or a
-module marketplace. It is a personal instrument whose patches are readable,
+What it is not: a DAW, a host for plugin GUIs or plugin state, a livecoding
+performance language, or a module marketplace. (CLAP plugins load headless as
+the `plugin` module, driven entirely from the patch; docs/reference/clap.md.) It is a personal instrument whose patches are readable,
 diffable, versionable, and shareable as plain text.
 
 Primary use cases, in build order: generative drone/ambient, MIDI keyboard
@@ -58,6 +59,8 @@ comment   = "#" … end-of-line ;
 ```
 
 - **Units** are optional sugar over floats: `hz`, `khz`, `ms`, `s`, `bpm`.
+  An input may declare what it measures; a literal of another kind is a
+  compile error (docs/reference/modules.md).
 - **Value kinds:** scalar (`0.4`, `800hz`), enum (`saw`, `minor`), string
   (`"reel1.wav"`), array (`[0, 3, 5, 7, 10]`, `[x, x, _, x]` for gate
   patterns). Arrays serve sequencers, scales, and mixer channel params.
@@ -167,11 +170,11 @@ Build order note: `svf` before `ladder` (much easier; instant gratification),
 
 | Module | Role | Notes |
 |---|---|---|
-| `midi` | note/CC → CV | cfg `channel`(0=omni) `voices`(1..8) `mode`(last\|lowest) `bend`(semitones) `cc`(≤4 controller numbers); outs banks `gate1..8` `voct1..8` `vel1..8`, plus `bend` `at` `cc1..cc4`. No mono `gate`/`voct`/`vel` outs — those bare names are reserved by the voice-group bank-resolution rule (§6); a mono synth is `voices: 1` and `mid.gate1`. PipeWire MIDI |
+| `midi` | note/CC → CV | cfg `channel`(0=omni) `voices`(1..16) `mode`(last\|lowest) `bend`(semitones) `cc`(≤4 controller numbers); outs banks `gate1..16` `voct1..16` `vel1..16`, plus `bend` `at` `cc1..cc4`. No mono `gate`/`voct`/`vel` outs — those bare names are reserved by the voice-group bank-resolution rule (§6); a mono synth is `voices: 1` and `mid.gate1`. PipeWire MIDI |
 | `adsr` | keyboard envelope | ins `gate` `attack` `decay` `sustain`(0..1, live) `release` · out (0..1); `curve` (lin\|exp\|log\|quad; exp is a true RC, stage time = T60); release from current level, retrigger from current level |
 | `delay` | tape-style feedback delay, 10 s max | ins `in` `time`(s) `pitch`(v_oct: t·2^−p) `feedback`(0..1.2, tanh loop) `mix` `tone`(Hz) `slew`(s) · out. Clock-sync stays patchable (clock→seconds module later) |
 | `reverb` | Dattorro 1997 plate | ins `in_l` `in_r` `decay` `damp` `mix` `freeze`(gate) · outs `out_l` `out_r`; cfg `predelay`(s) `bandwidth` `mod_rate` `mod_depth`. FDN variant is a Phase 5+ sibling |
-| `alloc` | voice allocator | cfg `n`(1..8, default 4) `mode`(rr\|unison); ins `gate` `voct` `vel`; outs `gate1..8` `voct1..8` `vel1..8` `spread1..8`. Distributes a mono note stream across indexed banks for `voice` groups; see `2026-07-11-voice-alloc-design.md` |
+| `alloc` | voice allocator | cfg `n`(1..16, default 4) `mode`(rr\|unison); ins `gate` `voct` `vel`; outs `gate1..16` `voct1..16` `vel1..16` `spread1..16`. Distributes a mono note stream across indexed banks for `voice` groups; see `2026-07-11-voice-alloc-design.md` |
 
 ### Phase 3 — the sequencer wing (+9)
 
@@ -196,7 +199,7 @@ Drums need no module: trigger → `lpg.strike` (kick), `noise`+`svf.hp`+fast
 (implemented 2026-07-14; design `2026-07-14-phase4-io-modules-design.md`. The
 three I/O members share a hand-written WAV codec in `ms::io` — no new
 dependency — and `extin` adds a `wants_audio_in` engine hook mirroring the MIDI
-bridge. See `docs/modules.md` for behavior.)
+bridge. See `docs/reference/modules.md` for behavior.)
 
 | Module | Role | Notes |
 |---|---|---|
@@ -295,10 +298,21 @@ swap; old graph freed on the main thread.
 ```
 ratsnest play   drone.patch          # watch + play + meters
 ratsnest render drone.patch -d 30s -o take.wav   # offline, faster than RT
-ratsnest render drone.patch -d 300s --stats 8s   # + peak/RMS/DC level timeline
+ratsnest render drone.patch -d 300s --stats 8s   # + peak/true peak/LUFS/LRA/RMS/DC, timeline
 ratsnest render song.patch -o t.wav --tap kick   # + t.kick.wav and its own timeline
 ratsnest check  drone.patch          # parse/validate — editor lint
 ratsnest describe [module_type]      # JSON interfaces from the runtime registry
+```
+
+`ratsnest.clap` (docs/reference/clap.md) is the same RtRunner + Controller inside a
+DAW: each `.patch` in the plugin folder is a CLAP instrument (or effect, if it
+reads `extin`), with host notes as sample-accurate MIDI and hot-reload driven
+by the host's timer. The other direction is the `plugin` module: a CLAP
+plugin loaded headless, its params driven by p1..p8, notes from gate/voct or
+keyboard MIDI, run in 64-sample blocks.
+
+```
+ratsnest plugins [file]              # installed CLAP plugins; a file's ids and params
 ```
 
 ### 7.5 Error handling
@@ -325,7 +339,8 @@ ratsnest describe [module_type]      # JSON interfaces from the runtime registry
 
 ## 9. Tooling & layout
 
-C++20 · CMake · doctest · deps: PipeWire + doctest only · mise tasks wrapping
+C++20 · CMake · doctest · deps: PipeWire + doctest + the header-only CLAP ABI
+(the `plugin` module and ratsnest.clap; docs/reference/clap.md) · mise tasks wrapping
 configure/build/test/run.
 
 ```

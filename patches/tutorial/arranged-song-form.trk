@@ -1,0 +1,19 @@
+# arranged-song-form.trk -- one row per bar, one column per part's level.
+# 5 sections of 4 bars, matching first-song.trk's order: intro, verse, verse,
+# verse^5, verse.
+track drums cva    # 1
+track bass  cva    # 2
+track pad   cva    # 3
+track verb  cva    # 4: reverb send
+
+pattern form 5x4
+#      drums | bass | pad  | verb
+1:00 | 0     | 0    | .8   | .6       # intro: pad alone, wet
+2:00 | .9    | .8   | .6   | .3       # verse
+3:00 | 1     | .9   | .5   | .25      # verse 2
+3:03 | .     | .    | .5>  | .25>     # ramp into the key change
+4:00 | 1     | .9   | .9   | .5       # key change: the pad blooms
+5:00 | 1     | .9   | .6   | .3       # last verse
+5:03 | .6    | .5   | .4   | .6       # last bar: thin out, wetter
+
+order form

@@ -60,6 +60,12 @@ std::string enum_error(const dsp::ConfigInfo& ci, const dsl::Value& v) {
          dsl::did_you_mean(v.str, vals);
 }
 
+// `freq: 2s` would otherwise run at 2 Hz: hz, s and bpm only mark a number.
+std::string unit_error(const std::string& input, Unit got, Unit want) {
+  return "input '" + input + "' expects " + unit_name(want) + " or a bare number, not " +
+         unit_name(got);
+}
+
 bool finite_num(const dsl::Value& v) {
   return v.kind == dsl::Value::Kind::Num && std::isfinite(v.num);
 }
@@ -68,8 +74,11 @@ std::string config_error(const dsp::ConfigInfo& ci, const dsl::Value& v) {
   using K = dsl::Value::Kind;
   using C = dsp::ConfigKind;
   if (ci.enum_vals) return enum_error(ci, v);
-  if (ci.kind == C::Text)
-    return v.kind == K::Str || v.kind == K::Ident ? "" : "expects text";
+  auto text = [](const dsl::Value& x) { return x.kind == K::Str || x.kind == K::Ident; };
+  if (ci.kind == C::Text) return text(v) ? "" : "expects text";
+  if (ci.kind == C::Texts)
+    return v.kind == K::Array && std::all_of(v.items.begin(), v.items.end(), text)
+        ? "" : "expects an array of names";
   if (ci.kind == C::Numbers) {
     if (v.kind == K::Array && std::all_of(v.items.begin(), v.items.end(), finite_num)) return {};
     return "expects an array of finite numbers (note names use uppercase, e.g. D2v)";
@@ -77,55 +86,82 @@ std::string config_error(const dsp::ConfigInfo& ci, const dsl::Value& v) {
   return finite_num(v) ? "" : "expects a finite number";
 }
 
-// Remove DFS back edges from the scheduling dependencies only. Their cables
-// still read the previous sample. An edge to a downstream consumer can never
-// be a back edge. Use an explicit stack for deep user patches.
-void mark_feedback(std::vector<std::vector<int>>& consumers) {
-  enum Visit { fresh, active, done };
-  std::vector<Visit> state(consumers.size(), fresh);
-  struct Cursor { size_t node, next; };
+// Find strongly connected components in source-to-sink order (Kosaraju).
+// Use explicit stacks so a deeply connected user patch cannot exhaust the
+// call stack. Only edges within a component may need a sample of delay.
+using Edges = std::vector<std::vector<int>>;
+
+std::vector<std::vector<int>> components(const Edges& outputs, const Edges& inputs) {
+  std::vector<bool> seen(outputs.size());
+  std::vector<int> finish;
+  struct Cursor { int node; size_t next; };
   std::vector<Cursor> stack;
-  for (size_t root = 0; root < consumers.size(); ++root) {
-    if (state[root] != fresh) continue;
-    state[root] = active;
-    stack.push_back({root, 0});
+  for (size_t root = 0; root < outputs.size(); ++root) {
+    if (seen[root]) continue;
+    seen[root] = true;
+    stack.push_back({static_cast<int>(root), 0});
     while (!stack.empty()) {
-      Cursor& c = stack.back();
-      if (c.next == consumers[c.node].size()) {
-        state[c.node] = done;
+      auto& c = stack.back();
+      const auto& edges = outputs[static_cast<size_t>(c.node)];
+      if (c.next == edges.size()) {
+        finish.push_back(c.node);
         stack.pop_back();
         continue;
       }
-      int& edge = consumers[c.node][c.next++];
-      const auto dst = static_cast<size_t>(edge);
-      if (state[dst] == active) edge = -1;
-      if (state[dst] == fresh) {
-        state[dst] = active;
-        stack.push_back({dst, 0});
+      const int next = edges[c.next++];
+      if (!seen[static_cast<size_t>(next)]) {
+        seen[static_cast<size_t>(next)] = true;
+        stack.push_back({next, 0});
       }
     }
   }
+
+  std::vector<std::vector<int>> groups;
+  for (auto i = finish.rbegin(); i != finish.rend(); ++i) {
+    if (!seen[static_cast<size_t>(*i)]) continue;
+    auto& group = groups.emplace_back();
+    group.push_back(*i);
+    seen[static_cast<size_t>(*i)] = false;
+    for (size_t j = 0; j < group.size(); ++j) {
+      for (int src : inputs[static_cast<size_t>(group[j])]) {
+        if (!seen[static_cast<size_t>(src)]) continue;
+        seen[static_cast<size_t>(src)] = false;
+        group.push_back(src);
+      }
+    }
+    std::sort(group.begin(), group.end());
+  }
+  return groups;
 }
 
+// Keep the original declaration-order cycle break within each feedback
+// group. A downstream branch must never run before its feedback source.
 std::vector<int> topo_order(size_t n, const std::vector<Cable>& cables) {
-  std::vector<std::vector<int>> consumers(n);
-  for (const auto& c : cables) consumers[static_cast<size_t>(c.src_mod)].push_back(c.dst_mod);
-  mark_feedback(consumers);
-  std::vector<int> indegree(n, 0);
-  for (auto& edges : consumers) {
-    std::erase(edges, -1);
-    for (int dst : edges) ++indegree[static_cast<size_t>(dst)];
+  Edges outputs(n), inputs(n);
+  std::vector<int> degree(n);
+  for (const auto& c : cables) {
+    if (c.src_mod == c.dst_mod) continue;
+    outputs[static_cast<size_t>(c.src_mod)].push_back(c.dst_mod);
+    inputs[static_cast<size_t>(c.dst_mod)].push_back(c.src_mod);
+    ++degree[static_cast<size_t>(c.dst_mod)];
   }
-  std::priority_queue<int, std::vector<int>, std::greater<>> ready;
-  for (size_t i = 0; i < n; ++i)
-    if (indegree[i] == 0) ready.push(static_cast<int>(i));
   std::vector<int> order;
-  while (!ready.empty()) {
-    const int pick = ready.top();
-    ready.pop();
-    order.push_back(pick);
-    for (int dst : consumers[static_cast<size_t>(pick)])
-      if (--indegree[static_cast<size_t>(dst)] == 0) ready.push(dst);
+  for (const auto& group : components(outputs, inputs)) {
+    std::priority_queue<int, std::vector<int>, std::greater<>> ready;
+    // Every node of a nontrivial component starts with an internal
+    // dependency. Force the earliest remaining declaration when stalled.
+    for (int first : group) {
+      if (degree[static_cast<size_t>(first)] < 0) continue;
+      ready.push(first);
+      while (!ready.empty()) {
+        const int node = ready.top();
+        ready.pop();
+        order.push_back(node);
+        degree[static_cast<size_t>(node)] = -1;
+        for (int next : outputs[static_cast<size_t>(node)])
+          if (--degree[static_cast<size_t>(next)] == 0) ready.push(next);
+      }
+    }
   }
   return order;
 }
@@ -200,6 +236,9 @@ class Compiler {
                    // `a4` lexes as a name: notes are the uppercase spelling.
                    (p.value.kind == dsl::Value::Kind::Ident ? " (note names are uppercase, e.g. A4)" : ""),
                    m.file);
+      const Unit want = info.inputs[static_cast<size_t>(slot)].unit;
+      if (!unit_fits(p.value.unit, want))
+        return err(p.line, p.col, unit_error(p.name, p.value.unit, want), m.file);
       n.input_base[static_cast<size_t>(slot)] = static_cast<float>(p.value.num);
       return;
     }
@@ -241,6 +280,9 @@ class Compiler {
                  " (inputs: " + dsl::join(inputs) + ")", c.file);
     }
     if (c.src.is_literal) {
+      const Unit want = dn.info->inputs[static_cast<size_t>(dslot)].unit;
+      if (!unit_fits(c.src.unit, want))
+        return err(c.src.line, c.src.col, unit_error(dport, c.src.unit, want), c.file);
       dn.input_base[static_cast<size_t>(dslot)] += static_cast<float>(c.src.literal * c.depth);
       return;
     }

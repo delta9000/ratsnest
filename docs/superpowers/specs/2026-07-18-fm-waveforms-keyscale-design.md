@@ -206,7 +206,7 @@ asserts presence, so its checks keep passing.
 
 ## 8. Docs in the same diff
 
-- `docs/modules.md` `## fm`: document `waves` (the five names + the code
+- `docs/reference/modules.md` `## fm`: document `waves` (the five names + the code
   mapping for readers who prefer it, and the sine-fallback), `key_break`,
   `key_level`, `key_rate`, and note the latch-at-gate-rise semantics.
 - `docs/attribution.md`: the expanded provenance clause (§7).

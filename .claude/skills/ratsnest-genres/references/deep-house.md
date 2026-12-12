@@ -74,7 +74,7 @@ bar -> ch_v3.clock
 ```
 
 Note names are absolute pitches around `A3v = 0.0`, so every oscillator reading
-them needs an A-based `freq` base (220/110/440). See `docs/patch-craft.md`.
+them needs an A-based `freq` base (220/110/440). See `docs/explanation/patch-craft.md`.
 
 ### 2. The chord is played off the beat and glides between changes
 

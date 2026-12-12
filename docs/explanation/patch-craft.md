@@ -3,7 +3,8 @@
 Agent-facing lessons derived by building and verifying arranged tracks
 (`mainstage`, `afterglow`, `fathom`). These are the things that cost a probe
 render, a failed check, or a quiet master to learn — not the things
-`docs/modules.md` already documents. Read `docs/modules.md` first; read this
+the reference documents. Read [Patch syntax](../reference/patch-syntax.md)
+and [Modules](../reference/modules.md) first; read this
 before writing a song-length or mastered patch.
 
 ## Measure the render; audition the music
@@ -120,8 +121,8 @@ These settings are starting points, not neutral defaults:
   `width`/`makeup` are inputs for lanes. Their kick-keyed compressor does
   nothing in a kick-less section but still applies makeup (a breakdown came
   back 1 dB under its chorus); the default parallel clipper overshoots its
-  threshold by 2.4–3.4 dB; the limiter is sample-peak unless `true_peak: on`
-  (+1.6–2.3 dB between samples otherwise). Numbers and fixes:
+  threshold by 2.4–3.4 dB; the limiter catches it, and holds true peak (the
+  default `true_peak: on`; with `off` it overshoots +1.6–2.3 dB between samples). Numbers and fixes:
   `ratsnest-composition/references/mastering.md`.
 
 ## A song's voices and mix: synth-voice, strip, duck
@@ -328,7 +329,9 @@ not in the patch — verify with `ffmpeg astats` on the first/last seconds.
 
 ## Score-length patches: the form lane and the switch trap
 
-Learned building `patches/symphony/` (four movements, fifteen mono parts):
+Learned building a four-movement orchestral piece with fifteen mono parts
+(since removed from the repo; for a new score-length piece, the tracker
+replaces most of this, see "Writing a song with tracker" below):
 
 - **The form is a `stepseq` whose `lens` are bars.** Clock it by the bar
   divider; its `trig` fires once at every section start. Clock every role
@@ -357,7 +360,7 @@ Learned building `patches/symphony/` (four movements, fifteen mono parts):
 ## Writing a song with tracker
 
 For anything with a form, write the score as `.trk` files and keep the patch
-about sound (`docs/modules.md` `tracker`; worked port:
+about sound ([Tracker file format](../reference/tracker-format.md); worked port:
 `patches/mainstage-trk.patch`, which nulls against `mainstage.patch` to
 about −80 dB per block). Three songs in `patches/tracker/` show the composing
 features: `whole-step` (chord tones from one harmony track, `chorus^2` for the
@@ -429,7 +432,7 @@ counter-line in chord degrees through `quant`):
   `^N` moves a whole key change. `len 1` on a drum or pluck track and
   `lane hat x.x. 9x5x` write rhythm without an `off` row per hit; a trailing
   `>` ramps a level across a build. `pattern verse 4x16` lets labels read
-  `3:06`. The full list is `docs/modules.md` `tracker`, "Composing".
+  `3:06`. The full list is [Tracker file format](../reference/tracker-format.md#composing-features).
 
 - **No wrap hazard.** Without `|:` the song ends after its last row (gates
   fall, `end` goes high), so the guard-step arithmetic of the arrangement
@@ -439,6 +442,11 @@ counter-line in chord degrees through `quant`):
   good version keeps playing.
 
 ## Small gotchas
+
+- `reverb` fed a mono source returns its lows decorrelated to the point of
+  anti-phase: L/R correlation below 200 Hz measured −0.44 on an ambient
+  mix (`patches/headless/two-strings-stiff`), so the low end thins in mono.
+  High-pass the return (`svf` at ~250 Hz, `hp` out) before its strip.
 
 - `quant`'s pitch output is `out`, not `cv` (stepseq has `cv`; quant does
   not).

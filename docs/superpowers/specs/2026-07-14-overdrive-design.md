@@ -182,7 +182,7 @@ which blend a highpass + lowpass for the mid-scoop.
 
 ## 8. Docs in the same diff
 
-- `docs/modules.md`: `## overdrive` entry + Tone/dynamics palette row.
+- `docs/reference/modules.md`: `## overdrive` entry + Tone/dynamics palette row.
 - **Guitar-pedal recipes** (completes the "mine the pedals" ask — the free,
   already-composable effects, documented rather than coded):
   - Tremolo: `lfo -> vca.cv`.

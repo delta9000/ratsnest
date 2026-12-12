@@ -44,9 +44,9 @@ Order matters: DC first (so nothing downstream sees offset), EQ before dynamics
 (so the compressor isn't triggered by mud you were going to cut anyway), width
 after compression (so the compressor stays stereo-linked on the real signal),
 clipper before limiter (the clipper shaves peaks so the limiter barely works).
-For a release master add `true_peak: on` to the limiter: sample-peak limiting
-lets dense mixes overshoot by 1.6–2.3 dB between samples (see `limiter` in
-`docs/modules.md`).
+The limiter detects true peaks by default; `true_peak: off` (sample-peak
+limiting) lets dense mixes overshoot by 1.6–2.3 dB between samples (see
+`limiter` in `docs/reference/modules.md`).
 
 ## The calibration numbers
 
@@ -95,10 +95,9 @@ does that you have to plan around:
   the clip is parallel: the dry 68 % passes unclipped, so the clipper's
   output overshoots its −2.5 dB threshold by 2.4–3.4 dB. It rounds peaks; the
   limiter sets the ceiling. `clip_blend: 1` makes it a real (serial) clipper.
-- **The limiter is sample-peak unless told otherwise.** With the default
+- **The limiter holds true peak** (default `true_peak: on`). With
   `true_peak: off`, inter-sample peaks exceed `ceiling` by 1.6–2.3 dB on a
-  loud master (whole-step: −0.4 dBFS sample peak, +1.7 dBTP). Set
-  `true_peak: on`, or keep the ceiling at −2.5 dBFS or lower, for a release.
+  loud master (whole-step read −0.4 dBFS sample peak, +1.7 dBTP that way).
 
 `patches/lib/club-master.sub` is the club preset: glue at −18 dB 3:1 keyed
 by kick plus 35 % bus, serial soft clip at `drive` 12.5 dB, makeup 10.5 dB
@@ -107,6 +106,26 @@ by kick plus 35 % bus, serial soft clip at `drive` 12.5 dB, makeup 10.5 dB
 RMS (crest ~7 dB: loud, as club masters are). `drive: 13` with `makeup` 11
 reaches −8.0. At that density a kick-less break sits only ~2.3 dB under the
 drop, so mix breaks lower still.
+
+## Colour before the clipper
+
+`saturate` is level-compensated bus saturation: `drive` adds density and
+harmonics without raising the level, `bias` adds even harmonics. A light
+`saturate { drive: 3, bias: 0.2 }` between the glue compressor and the
+clipper rounds what the clipper would otherwise shave, so the clipper's
+`drive` can come down. For a darker top without a shelf, `eq { lp_freq:
+16000 }`; for a resonant low-end bump, `low_q: 2` on a gentle `low_gain`.
+
+## When one band misbehaves
+
+The chain above treats the mix as one signal. When only the low end pumps
+or only the top is harsh, split it: `crossover` (three Linkwitz-Riley bands
+that sum flat) with a `compressor` per band is multiband compression, and a
+`follow` on a band-passed key riding an `eq` gain is a dynamic EQ (both are
+recipes in `docs/how-to/recipes.md`). Fix drums before the bus, not on it:
+`transient { attack: 4 }` gives a soft kit snap back without raising the
+peak-to-loudness ratio the limiter has to absorb for long, and `gate`
+cleans room and bleed tails that the glue compressor would otherwise lift.
 
 ## The self-own that costs 2 dB
 
@@ -142,11 +161,11 @@ Check, in order:
 4. **Section RMS steps** land at the seconds your block table predicts.
 5. **No dead air** after the fade, and no return of the intro (grid wrap).
 
-For LUFS, and to confirm the true peak, measure outside the patch with `ffmpeg`:
-
-```bash
-ffmpeg -i take.wav -af ebur128=peak=true -f null -
-```
+`render --stats` prints the integrated LUFS, loudness range and true peak
+(dBTP) on its first two lines, and LUFS per window in the timeline; it matches
+`ffmpeg -af ebur128=peak=true` to 0.1 LU. Calibrate `makeup` against those
+numbers instead of rendering twice. For a 16-bit delivery, render with
+`--bits 16` (TPDF-dithered) rather than letting an encoder truncate the float.
 
 ## When not to master
 

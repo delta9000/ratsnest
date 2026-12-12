@@ -100,7 +100,7 @@ clamp at `init()`. State to migrate on hot reload: the per-stage allpass state
 
 ## 4. `flanger` — recipe (docs, not a module)
 
-Documented in `docs/modules.md` Recipes:
+Documented in `docs/reference/modules.md` Recipes:
 
 ```text
 # flanger — short modulated delay with feedback.
@@ -150,7 +150,7 @@ standard-allpass, implemented locally, no third-party code). No changes to
 
 ## 7. Docs in the same diff
 
-- `docs/modules.md`: `## chorus` and `## phaser` sections; the `flanger` recipe
+- `docs/reference/modules.md`: `## chorus` and `## phaser` sections; the `flanger` recipe
   in the Recipes section; both modules added to the Effects/I-O palette row.
 - `docs/attribution.md`: the §6 note.
 - `patches/`: a demo patch exercising both (e.g. an `fm`/`vco` source →
@@ -179,6 +179,6 @@ standard-allpass, implemented locally, no third-party code). No changes to
 
 - `chorus` (stereo, multi-voice) and `phaser` (mono, swept allpass with `stages`
   and `spread`) registered, tested, documented.
-- `flanger` recipe in `docs/modules.md` with its honest limits.
+- `flanger` recipe in `docs/reference/modules.md` with its honest limits.
 - Demo patch renders non-silent and bounded; all three gates green; docs and
   attribution in the diff.
