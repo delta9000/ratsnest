@@ -74,4 +74,4 @@ high for the first half of each second. The `voice` tap should peak near
 `--tap score` reads `score.voct1`, the pitch control. A3 is exactly zero
 on that output even while the oscillator is sounding at 220 Hz.
 
-For more tracks, patterns and order lists, see the [tracker reference](modules.md#tracker).
+For more tracks, patterns and order lists, see the [tracker reference](reference/modules.md#tracker).
