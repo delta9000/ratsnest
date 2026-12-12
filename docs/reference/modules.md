@@ -89,6 +89,62 @@ Sync resets all accumulators; configured offsets still apply. On reload,
 phase follows array position; new positions start at zero. A stopped bank
 (`freq: 0`) can produce DC according to its phases.
 
+## `talbot`
+
+One bank of 48 harmonics supplies both a rhythm and a pitched sound. Strike
+once, spread the pulse into copies, turn the phase of one copy, then return
+the spread to zero. The phase edit survives and changes how the copies add.
+
+```text
+t = transport { bpm: 120 }
+d = stepseq { steps: [0, .25, 0, .25] }
+t.bar -> d.clock
+r = talbot { strike: 1, freq: 110hz }
+t.bar_phase -> r.phase
+d -> r.spread
+pluck = lpg { decay: .16 }
+r.tone -> pluck.in
+r.power -> pluck.cv : 2
+pluck -> out.in : .6
+```
+
+- `phase` (0) selects a point on the rhythmic cycle. Use `transport.bar_phase`
+  to scan once per bar. `spread` (0) changes the phase of harmonic *k* by
+  *k² × spread* cycles. Both inputs wrap at one cycle. They change the
+  readout continuously and leave the stored amplitudes alone.
+- A rising `strike` (0) replaces the bank with a single unit pulse at the
+  **current phase and spread**. The bank starts empty. `strike: 1` fires
+  once on load. Starting at zero spread, try .25 for two pulses, .333333333
+  for three, .125 for four or .5 to shift halfway round the cycle.
+- A rising `turn` (0) rotates the complex amplitude at the current point by
+  `angle` (.5) cycles, sampled on the edge. A simultaneous strike happens
+  first. The other 47 points spaced 1/48 cycle apart at that spread are
+  unchanged. Between those points the waves interfere. Undo a turn at the
+  same phase and spread with the negative angle, newest edit first.
+- Default output `power` is `real² + imag²` (0..1). `real` and `imag` are
+  bipolar. After a strike, power summed over 48 equally spaced points at
+  fixed spread is one, up to rounding. For exact gates sample power on a
+  clock. Continuous scans have narrow peaks and smaller sidelobes.
+- `tone` reads the same dispersed bank at an independent oscillator phase.
+  `freq` (220 Hz, clamped to 0..sample rate) times 2^`v_oct` (0, ±24)
+  sets the harmonic spacing. Each sine has weight 0.25/k and fades from
+  .45 to .5 times sample rate. At zero Hz the oscillator holds and can
+  output DC. The audio can exceed ±1. Sharp edits can click and fast
+  modulation can alias. The power sum says nothing about perceived volume.
+
+The bank, oscillator phase and trigger history survive reload. No configs.
+See [the listening experiment and equations](../research/talbot.md), or run
+`patches/etudes/talbot.patch` to hear the edit at a fixed 110 Hz.
+
+The [Talbot and Tonnetz subpatch](../../patches/lib/talbot-net.sub) uses
+two banks. Feed `clock`, `bar` and `phase` from `transport.clock`, `.bar`
+and `.bar_phase` with `beats: 3, division: 4`. Begin with `edge` zero.
+On later bars choose 0 for relative, 1 for leading-tone exchange or −3 for
+parallel. `low` gates the pentatonic notes, `high` gates the triad, `shared`
+selects common chord tones and `motion` gives signed impulses for changes.
+Set `record` to zero for a whole bar to hear the stored pattern at `focus`.
+See [Fifth Mirror](../../patches/fifth-mirror.patch) for an example.
+
 ## `lfo`
 
 `lfo { freq: 1hz, wave: sine, phase: 0 }` — inputs `freq`, rising-edge `reset`,

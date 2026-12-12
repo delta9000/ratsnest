@@ -1,0 +1,42 @@
+# Borrowed Downbeat · 22 seconds · one strike, 110 Hz throughout
+# ./build/ratsnest render patches/etudes/talbot.patch -d 22s -o downbeat.wav \
+#     --stats 2s --tap power=ring.power --tap tone=ring.tone
+#
+# The high tick marks beat one. Listen for the low pluck.
+#  0s  One beat. Split at 2s and refocus at 4s without an edit.
+#  6s  Same split, flip the first half. At 8s the tick stands alone.
+#      The pluck has moved to beat three (9s).
+# 12s  Two plucks, odd harmonics only. At 16s the same two plucks
+#      have only even harmonics. The pitch input hasn't moved.
+# 20s  Back to the opening. The four edits sum to zero.
+
+t = transport { bpm: 120 }
+planes = stepseq { steps: [0,.25,0,.25,0,.25,0,.25,0,.25,0] }
+edits  = stepseq { steps: [0,0,0,.5,0,-.25,0,-.5,0,.25,0],
+                   gates: [0,0,0,1, 0, 1,  0, 1, 0, 1, 0] }
+t.bar -> planes.clock
+t.bar -> edits.clock
+
+ring = talbot { strike: 1, freq: 110hz, angle: 0 }
+t.bar_phase -> ring.phase
+planes -> ring.spread
+edits.trig -> ring.turn
+edits -> ring.angle
+
+# Sample the power on sixteenths. Every hit comes from this comparison.
+hit = logic { op: and, threshold: .1 }
+t.clock -> hit.a
+ring.power -> hit.b
+pluck = lpg { damp: .32, decay: .22 }
+ring.tone -> pluck.in
+hit -> pluck.strike
+pluck -> out.in : .85
+
+# Quiet, fixed reference, independent of the experiment.
+pip = vco { freq: 1760hz }
+tick = func { rise: 1ms, fall: 60ms, curve: exp }
+t.bar -> tick.trig
+mark = vca { gain: 0 }
+pip -> mark.in
+tick -> mark.cv
+mark -> out.in : .065

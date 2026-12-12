@@ -29,10 +29,23 @@ endif()
 file(GLOB_RECURSE MSCORE_SOURCES CONFIGURE_DEPENDS src/*.cpp)
 list(REMOVE_ITEM MSCORE_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp)
 list(FILTER MSCORE_SOURCES EXCLUDE REGEX "/src/plugin/")
+if(EMSCRIPTEN)
+  list(FILTER MSCORE_SOURCES EXCLUDE REGEX "/(dsp/clap_host|dsp/modules/plugin|engine/(audio_in|controller|midi_in|pipewire_out|rt_runner)|io/watcher)[.]cpp$")
+endif()
 add_library(mscore STATIC ${MSCORE_SOURCES})
 target_include_directories(mscore PUBLIC src)
 # The plugin links mscore into a shared object.
 set_target_properties(mscore PROPERTIES POSITION_INDEPENDENT_CODE ${RATSNEST_CLAP})
+
+if(EMSCRIPTEN)
+  add_executable(compiler web/render.cpp)
+  target_link_libraries(compiler PRIVATE mscore)
+  set_target_properties(compiler PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/site" SUFFIX ".js")
+  target_link_options(compiler PRIVATE --no-entry -sMODULARIZE -sEXPORT_NAME=createCompiler
+    -sEXPORTED_FUNCTIONS=_render,_diagnostic -sEXPORTED_RUNTIME_METHODS=ccall,FS
+    -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=536870912 -sSTACK_SIZE=2097152)
+  return()
+endif()
 
 find_package(PkgConfig REQUIRED)
 # 1.6: the MIDI input calls spa_ump_to_midi with conversion state, which

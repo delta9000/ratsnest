@@ -1,0 +1,82 @@
+# The Other Staircase · 72 s · 100 bpm · one strike at A1
+# ./build/ratsnest render patches/other-staircase.patch -d 72s -o staircase.wav
+#
+# The pulse count and the lowest harmonic climb together.
+# Up by twos, then a three. Down by twos, then a three.
+# A octaves on the way up, pure fifths above A on the way back.
+#
+#    0.0  4.8  12  19.2  26.4  31.2  36  40.8  48  55.2  62.4 s
+#      1    2   4     8    16    48  24    12   6     3     1
+# At 48 the pulses meet. A single high sine hangs there for a bar.
+# The last low note at 62.4s releases into the room. Fade out by 72s.
+
+t = transport { bpm: 100, division: 12 }
+score = tracker { file: "other-staircase.trk" }
+t.bar -> score.clock
+
+# The Euclidean pulses turn phases in the bank. None trigger a voice.
+pen = euclid { steps: 48, hits: 0 }
+t.clock -> pen.clock
+t.bar -> pen.reset
+score.cva1 -> pen.hits
+
+# Four octaves of a chromatic quantizer give 48 exact addresses per
+# bar. Rounding the clocked ramp keeps sub-sample timing errors out
+# of the phase edits. This controls position only, never pitch.
+grid = quant { mode: clock, scale: [] }
+t.bar_phase -> grid.in : 4
+t.clock -> grid.clock
+ring = talbot { strike: 1, freq: 55hz, angle: 0 }
+grid -> ring.phase : .25
+score.cvb1 -> ring.spread
+pen.trig -> ring.turn
+score.cvd1 -> ring.angle
+
+# Read the power on 48 equally spaced points. Adjacent lit points
+# join into a single gate. At the summit the gate never closes.
+lit = logic { op: and, threshold: .014 }
+ring.power -> lit.a
+score.cva2 -> lit.b         # stop exciting the room during the tail
+env = func { rise: 6ms, fall: 0 }
+lit -> env.in
+score.cvb2 -> env.fall
+wood = svf { cutoff: 430hz, res: .24 }
+ring.tone -> wood.in
+env -> wood.cutoff : 3400
+bow = vca { gain: 0 }
+wood.lp -> bow.in
+env -> bow.cv
+level = func { rise: .022, fall: .12 }
+score.cva2 -> level.in
+voice = vca { gain: 0 }
+bow -> voice.in
+level -> voice.cv
+
+# The low register stays centred. Behind it a pair of dark echoes
+# overlap successive rungs of the climb.
+air = svf { cutoff: 185hz }
+voice -> air.in
+send = vca { gain: 0 }
+air.hp -> send.in
+score.cvd2 -> send.cv
+west = delay { time: 450ms, feedback: .52, mix: 1, tone: 2600 }
+east = delay { time: 750ms, feedback: .47, mix: 1, tone: 1900 }
+send -> west.in
+send -> east.in
+hall = reverb { mix: 1, predelay: .035, decay: .84, damp: .39 }
+air.hp -> hall.in_l : .44
+air.hp -> hall.in_r : .44
+west -> hall.in_l : .52
+east -> hall.in_r : .52
+
+master = sub { file: "lib/master-chain.sub", key_bus: 1, clip_drive: 1,
+               true_peak: on, ceiling: -1.2 }
+voice -> master.in_l
+voice -> master.in_r
+west -> master.in_l
+east -> master.in_r
+hall.out_l -> master.in_l
+hall.out_r -> master.in_r
+9 -> master.makeup
+master.l -> out.left
+master.r -> out.right

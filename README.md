@@ -1,12 +1,17 @@
 # ratsnest
 
-A software modular synthesizer for Linux where **the patch is a plain-text
-file**. Hand-written C++20 DSP, PipeWire audio out, hot-reload on save.
+**A language that compiles to music.**
 
-It's a personal instrument, not a DAW, plugin GUI host, livecoding language, or
-marketplace. You write a `.patch` file describing modules and cables, and
-ratsnest renders it offline to a WAV or plays it live, reloading the graph
-every time you save, so the sound updates as you edit.
+[Open the browser compiler](https://delta9000.github.io/ratsnest/) · [Build it locally](web/README.md)
+
+Write the instrument, the score and the mix in plain text. In
+[The Other Staircase](patches/other-staircase.patch), one strike stays
+tuned to 55 Hz. As the pulses multiply, the lowest surviving harmonic
+climbs. The same operation shapes the rhythm, the sound and the arc of
+the piece.
+
+Compile to a stereo WAV in the browser or with the C++20 engine on Linux.
+With PipeWire you can also play live and edit the patch as it runs.
 
 ```text
 osc1 = vco { freq: 110hz, wave: saw }
