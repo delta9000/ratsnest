@@ -323,6 +323,28 @@ license text follows.
    limitations under the License.
 ```
 
+## hiir — WTFPL v2
+
+Applies to `tools/design_halfband.py` (the half-band coefficient formula)
+and the coefficients it generated in `src/dsp/oversample.h`.
+
+hiir, by Laurent de Soras, 2005-2020, is distributed under the Do What The
+Fuck You Want To Public License, Version 2:
+
+            DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE
+                    Version 2, December 2004
+
+ Copyright (C) 2004 Sam Hocevar <sam@hocevar.net>
+
+ Everyone is permitted to copy and distribute verbatim or modified
+ copies of this license document, and changing it is allowed as long
+ as the name is changed.
+
+            DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE
+   TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
+
+  0. You just DO WHAT THE FUCK YOU WANT TO.
+
 ## PipeWire — MIT
 
 PipeWire is an external runtime/link dependency and is not vendored.
@@ -356,11 +378,38 @@ The above is the version of the MIT "Expat" License used by X.org:
 
 ## doctest — MIT
 
-doctest v2.4.11 is fetched at test-build time and is not vendored.
+doctest v2.4.12 is fetched at test-build time and is not vendored.
 
 The MIT License (MIT)
 
 Copyright (c) 2016-2023 Viktor Kirilov
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## CLAP — MIT
+
+Applies to `ratsnest`, `ratsnest.clap` and the `plugin` module, built against
+the CLAP 1.2.9 headers (fetched at build time, not vendored).
+
+MIT License
+
+Copyright (c) 2021 Alexandre BIQUE
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

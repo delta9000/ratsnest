@@ -19,7 +19,7 @@
 #   block 11   5:35  the room alone; no new events after this
 #   ends OPEN at 7:00 -- still sounding. assemble.sh applies
 #   `afade=t=out:st=3570:d=30`, so the hour fades over something moving
-#   rather than cutting a phrase (docs/patch-craft.md, "fades belong in post").
+#   rather than cutting a phrase (docs/explanation/patch-craft.md, "fades belong in post").
 #
 #   ratsnest render patches/longwave/5-coda.patch -d 420s --stats 30s
 #

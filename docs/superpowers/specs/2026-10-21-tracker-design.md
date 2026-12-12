@@ -4,7 +4,7 @@
 §4 (signal conventions) and §6 (hot reload) of `2026-07-10-ratsnest-design.md`.
 Motivation: score-length patches are hand-built from a dozen `stepseq` lanes,
 a bar-divider tree and `switch` tricks (`patches/mainstage.patch`,
-`patches/longwave/`, `docs/patch-craft.md` "Score-length patches"). The notes
+`patches/longwave/`, `docs/explanation/patch-craft.md` "Score-length patches"). The notes
 of a song live in horizontal arrays nobody can read down; the arrangement is
 spread over parallel lanes whose columns must be counted by hand.
 

@@ -63,7 +63,7 @@ In rough order of how often each is the answer:
 | a note name on a `freq:` base that isn't 220 Hz | 55 Hz base = two octaves down, inaudible, and `--stats` reads *identical* |
 | `follow.env` scaled by a depth near 1 | env off a reverb tail peaks near 0.12, not 1.0 |
 | `grains` at the start of a render | the buffer starts zeroed and the read head trails the write head, so it is silent for **`position × secs`** seconds (measured: 0.5 × 4 s = 2 s). `position: 0` starts instantly |
-| `midi` / `extin` under `render` | live-only. Offline they emit defaults/silence by design |
+| `midi` / `extin` under `render` | `midi` is silent unless you pass `--midi file.mid`; `extin` is always silent offline |
 | a struck resonator that is never struck | `modal`/`string` do nothing without `strike` or audio on `in` |
 
 ## Too loud, clipping, distorting
@@ -102,7 +102,7 @@ the first, the loop gain is above unity and time is the only variable.
 
 `--stats` is a level meter. It cannot see timbre, so a drone that fails to
 darken looks identical to one that works. Use the band-split check in
-`docs/patch-craft.md` and compare head against tail.
+`docs/explanation/patch-craft.md` and compare head against tail.
 
 Other structural checks:
 

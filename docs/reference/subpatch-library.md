@@ -1,0 +1,439 @@
+# Subpatch library
+
+The reusable voices, buses and helpers shipped in `patches/lib/`. Each is an
+ordinary `.sub` file: instantiate it with `name = sub { file: "lib/x.sub",
+param: value }` (the path is relative to the file that declares it), cable
+into its inputs and out of its outputs, and override any param by name.
+Params are compile-time values; inputs are signals that sum like any other
+input (a value in parentheses is the input's default when nothing is
+cabled). The first output listed is what a bare instance name reads.
+
+Every file also auditions itself: `mise run play -- patches/lib/kick.sub`
+runs its `demo.*` section. The header comment of each file has more detail
+and its own usage notes. Syntax: [Subpatches](patch-syntax.md#subpatches).
+Worked uses: [Recipes](../how-to/recipes.md) and
+[Arrange and mix a song](../how-to/arrange-and-mix-a-song.md).
+`tests/test_docs.cpp` fails if a `.sub` in `patches/lib/` is missing here or
+declares a param, input or output this page does not name.
+
+The kit voices in `lib/kit/` share one contract: `trig` fires a hit,
+`accent` (0..1, latched per hit) sets its strength, and cymbals and hats take
+`choke`.
+
+## `lib/bass.sub`
+
+FM bass voice with low-pass filter and tubescreamer-style overdrive. 2-op FM (dual) into a ladder filter for warmth, then overdrive for grit.
+
+**Inputs:** `trig`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `pitch` | `G1` | fundamental |
+| `decay` | `0.22s` | envelope decay |
+
+
+## `lib/club-master.sub`
+
+master-chain.sub preset for club loudness (about -9 to -8 LUFS integrated on a full techno mix), true-peak safe.
+
+**Inputs:** `in_l`, `in_r`, `side_l`, `side_r`, `width` (1.0), `makeup` (10.5)
+
+**Outputs:** `l`, `r`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `ceiling` | `-1.0` | dBTP |
+| `drive` | `12.5` | clipper drive, dB: the loudness knob |
+| `key_bus` | `0.35` |  |
+
+
+## `lib/duck.sub`
+
+sidechain pump as a RELATIVE gain: a kick trigger dips the gain to `depth_db` and it recovers over `release`. Feed `gain` to a strip's `duck` (or any vca `cv` with `gain: 0`), so the depth stays `depth_db` whatever level the part's lane sets -- unlike cabling a negative envelope onto `mix.lvlN`, which subtracts an absolute amount and ducks a quiet section deeper than a loud one (or mutes it outright).
+
+**Inputs:** `trig`, `amount` (1)
+
+**Outputs:** `gain`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `depth_db` | `-6` | dip at full amount, dB (negative) |
+| `attack` | `0.004` | seconds into the dip |
+| `release` | `0.25` | seconds back to unity |
+| `curve` | `lin` | func curve: lin, exp, log, quad |
+
+
+## `lib/frozen-cloud.sub`
+
+Clouds freeze locked to one chord. Records a mono drone bed into a 2.5 s grains buffer; freeze=high locks a kosmische pad. Source must be single-pitch (no moving melody), buffer < arrangement block so no chord smear, position at newest edge, pitch=0.
+
+**Inputs:** `in`, `freeze`, `lvl` (1)
+
+**Outputs:** `main`, `dry`, `hall`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `secs` | `2.5` |  |
+| `seed` | `7` |  |
+
+
+## `lib/hat.sub`
+
+filtered-noise hi-hat with configurable pitch and decay. Short tuned noise burst through a bandpass filter.
+
+**Inputs:** `trig`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `pitch` | `8khz` | filter centre |
+| `decay` | `0.05s` | envelope length |
+| `color` | `0.15` | resonance / sharpness |
+
+
+## `lib/kick.sub`
+
+the kick from kick-solo.patch as a reusable voice. Sine thud with a fast pitch collapse, plus a filtered-noise beater click.
+
+**Inputs:** `trig`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `tune` | `50hz` | body pitch |
+| `decay` | `0.095s` | body length |
+| `click` | `0.32` | beater click level |
+
+
+## `lib/mallet.sub`
+
+a struck triangle with a decay envelope.
+
+**Inputs:** `trig`, `cv` (0)
+
+**Outputs:** `main`, `aux`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `tune` | `A2` | compile-time value, not a signal |
+| `decay` | `0.4s` |  |
+
+
+## `lib/master-chain.sub`
+
+the mastering bus, as one instance: DC block -> parametric EQ -> kick-sidechain glue compressor -> stereo width -> soft clip -> brickwall limit.
+
+**Inputs:** `in_l`, `in_r`, `side_l`, `side_r`, `width` (1.15), `makeup` (3.0)
+
+**Outputs:** `l`, `r`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `hp_freq` | `28` |  |
+| `low_freq` | `100` |  |
+| `low_gain` | `-0.5` |  |
+| `mid1_freq` | `380` |  |
+| `mid1_gain` | `-1.2` |  |
+| `mid1_q` | `0.9` |  |
+| `mid2_freq` | `3400` |  |
+| `mid2_gain` | `0.7` |  |
+| `mid2_q` | `0.8` |  |
+| `high_freq` | `10000` |  |
+| `high_gain` | `0.8` |  |
+| `comp_thr` | `-16` |  |
+| `comp_ratio` | `2.4` |  |
+| `comp_blend` | `0.85` |  |
+| `key_bus` | `0` | share of the bus in the comp key |
+| `clip_drive` | `6.5` |  |
+| `clip_blend` | `0.32` |  |
+| `ceiling` | `-0.4` |  |
+| `true_peak` | `on` | limiter detector: off = sample peaks only |
+
+
+## `lib/poly-pad.sub`
+
+a chord pad: one `synth-voice.sub` per chord tone, stamped by a voice group from a `chord` bank. Define the tone once; the chord plays it per note (the ZEN-Core "tone" idea). Replaces a hand-instantiated voice template per chord tone (about eleven lines each).
+
+**Inputs:** `p1`, `p2`, `p3`, `p4`, `p5`, `p6`, `p7`, `p8`, `gate`, `vel` (1), `level` (1), `cut`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `n` | `4` |  |
+| `strum` | `0` |  |
+| `wave1` | `saw` |  |
+| `wave2` | `saw` |  |
+| `blend` | `0.5` |  |
+| `osc_lvl` | `0.25` | per voice: four sum near one synth-voice |
+| `detune` | `0.004` |  |
+| `cutoff` | `900hz` |  |
+| `res` | `0.25` |  |
+| `slope` | `0` |  |
+| `track` | `0.5` |  |
+| `env_amt` | `0hz` |  |
+| `hp` | `5hz` |  |
+| `attack` | `0.3` |  |
+| `decay` | `1` |  |
+| `sustain` | `0.8` |  |
+| `release` | `1.5` |  |
+| `curve` | `lin` |  |
+
+
+## `lib/reese.sub`
+
+split bass: a pure sine sub that never moves, and a detuned saw pair above it that does all the modulating.
+
+**Inputs:** `voct`, `level`, `cut_mod`
+
+**Outputs:** `main`, `sub_out`, `saw_out`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `sub_freq` | `110hz` |  |
+| `saw_freq` | `220hz` |  |
+| `detune` | `0.006` |  |
+| `saw_cut` | `240` |  |
+| `saw_res` | `0.16` |  |
+| `saw_drive` | `0.7` |  |
+| `sub_cut` | `120` |  |
+| `motion_hz` | `0.07hz` |  |
+
+
+## `lib/strip.sub`
+
+a mixer channel strip: fader x duck, equal-power pan, and a post-fader, post-duck effects send. Strips sum straight into a bus (a sub input or `out` takes any number of cables), so a song needs no `mix` and its eight-slot limit: a stereo source is one strip, not two slots.
+
+**Inputs:** `in`, `in_l`, `in_r`, `level` (1), `duck` (1), `pan`, `send` (1)
+
+**Outputs:** `l`, `r`, `fx`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `gain` | `1` | fader trim, multiplies `level` |
+| `pos` | `0` | static pan/balance, -1 left .. 1 right |
+| `width` | `1` | stereo width of a stereo input |
+| `send_gain` | `0` | fx send amount at `send` = 1 |
+
+
+## `lib/sym-drone.sub`
+
+dual sympathetic Karplus strings + slow phaser. Root + fifth, coupled at 0.08, long tails: the kosmische floor. Single pitch in, so frozen grains derived from it stay in tune.
+
+**Inputs:** `trig`, `root` (0), `fifth` (0.58333), `phmix` (0.35)
+
+**Outputs:** `main`, `aux`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `tune` | `E2` |  |
+| `damp` | `0.84` |  |
+| `damp2` | `0.88` |  |
+| `pos` | `0.28` |  |
+| `pos2` | `0.35` |  |
+| `prate` | `0.18` |  |
+| `pdepth` | `0.45` |  |
+| `pfb` | `0.15` |  |
+
+
+## `lib/synth-voice.sub`
+
+a complete subtractive voice: two oscillators and a sine sub, a 12/24 dB low-pass with envelope and key tracking, an ADSR, and the velocity and level multiplies already done. One instance plus three or four cables replaces the hand-built osc -> filter -> env -> `math` velocity -> vca -> level vca chain (about nine nodes and twenty lines per voice).
+
+**Inputs:** `voct`, `gate`, `vel` (1), `level` (1), `cut`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `wave1` | `saw` | vco wave: sine, tri, saw, pulse |
+| `wave2` | `pulse` |  |
+| `blend` | `0.35` | 0 = osc1 only, 1 = osc2 only |
+| `osc_lvl` | `1` | oscillators into the filter (drives the ladder) |
+| `detune` | `0.004` | osc2 offset, v/oct (0.004 = ~5 cents) |
+| `oct2` | `0` | osc2 offset, octaves |
+| `pw` | `0.5` | pulse width, both oscillators |
+| `sublvl` | `0` | sine sub level (bypasses the low-pass) |
+| `sub_oct` | `-1` | sine sub offset, octaves |
+| `cutoff` | `1200hz` | low-pass floor, Hz |
+| `res` | `0.25` |  |
+| `drive` | `0` | ladder input drive 0..4 (0 = clean) |
+| `slope` | `1` | 0 = 12 dB svf, 1 = 24 dB ladder |
+| `track` | `0.5` | cutoff key tracking, oct/oct |
+| `env_amt` | `2500hz` | cutoff added at full env x vel, Hz |
+| `attack` | `0.01` |  |
+| `decay` | `0.4` |  |
+| `sustain` | `0.7` |  |
+| `release` | `0.2` |  |
+| `curve` | `exp` | adsr curve: lin, exp, log, quad |
+| `hp` | `5hz` | high-pass after the filter, Hz (5 = off) |
+| `glide` | `0` | portamento, seconds per octave |
+| `vib` | `0` | vibrato depth, v/oct (0.004 = subtle) |
+| `vib_rate` | `5.3hz` |  |
+
+
+## `lib/tape-echo.sub`
+
+the dub room: two tempo-synced tape echoes (dotted eighth and dotted quarter), a phase sweep on the long return, and a Dattorro plate fed from both. Mono in, stereo out.
+
+**Inputs:** `in`, `bpm` (126), `fb_mod`, `decay_mod`
+
+**Outputs:** `l`, `r`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `beats_a` | `0.75` | dotted eighth |
+| `beats_b` | `1.5` | dotted quarter |
+| `fb_a` | `0.62` |  |
+| `fb_b` | `0.55` |  |
+| `tone_a` | `1600` |  |
+| `tone_b` | `1100` |  |
+| `verb_decay` | `0.86` |  |
+| `verb_damp` | `0.44` |  |
+| `verb_send` | `0.6` |  |
+
+
+## `lib/kit/clap.sub`
+
+multi-burst noise clap. Not physical modeling; the kit roster needs it. NOTE: decay is SECONDS here (tail envelope), unlike the modal voices' 0..1 ring amount.
+
+**Inputs:** `trig`, `accent` (0.7)
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `tune` | `1.1khz` | bandpass centre |
+| `decay` | `0.15s` | tail length, seconds |
+
+
+## `lib/kit/crash.sub`
+
+crash cymbal: the kit/hat.sub construction at cymbal scale. A 40-mode metal bank (the 808-hash ratio set, docs/attribution.md) tuned low and a band-passed noise wash, both CONTINUOUSLY DRIVEN by two-stage enveloped noise (a driven resonator gives coloured noise, not a clean ring): an 80 ms stick splash on top of a long exponential wash. Kit voice contract: `trig` fires, `accent` (0..1, latched per hit) sets level and brightness, `choke` grabs it (a hand on the cymbal).
+
+**Inputs:** `trig`, `accent` (0.7), `choke`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `tune` | `250hz` | metal base: lower = bigger, darker |
+| `decay` | `1.0s` | -20 dB time of the tail, seconds |
+| `tone` | `7khz` | wash band-pass centre |
+
+
+## `lib/kit/hat.sub`
+
+struck-metal hat, calibrated against real hat samples (acoustic + TR-808, see 2026-07-18-drumkit-design.md §4): a real closed hat is a 150-800 ms broadband noise wash (spectral flatness 0.2-0.55 over 2-16 kHz) with mild metallic peaks and uniform per-band decay — not a ringing mode cluster. So the 40-mode 808-hash bank is CONTINUOUSLY DRIVEN by two-stage-enveloped noise (a driven resonator outputs colored noise, never a clean ring) and mixed under a bandpassed wash of the same driver. Measured here: flatness 0.24, tail 240 ms, centroid 4.6 kHz, peak/median 11 — all inside the sampled-hat envelope. One file, both hats: short decay for closed, long for open, closed trig into the open's choke. Ratios: docs/attribution.md (808 bases x odd multiples 1..13).
+
+**Inputs:** `trig`, `accent` (0.7), `choke`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `tune` | `450hz` | hash base |
+| `decay` | `0.25` | tail seconds AND 0..1 modal ring |
+| `tone` | `6.5khz` | wash bandpass centre |
+
+
+## `lib/kit/hat_model.sub`
+
+ring-modulated hi-hat (brighter, TR-808/electronic flavour; complements the darker, acoustic-leaning hat.sub).
+
+**Inputs:** `trig`, `accent` (0.7), `choke`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `tune` | `0.0` | pitch, v/oct shift on all carriers |
+| `decay` | `0.3s` | tail length, seconds |
+| `tone` | `7khz` | brightness: non-resonant lowpass ceiling |
+
+
+## `lib/kit/kick.sub`
+
+physically-modeled kick: membrane modal bank + pitch collapse. Mode ratios are the ideal circular-membrane Bessel zeros (Fletcher & Rossing; docs/attribution.md). Kit voice contract: trig + accent in, accent latched at the hit drives level (0.5 + 0.5*acc) and brightness.
+
+**Inputs:** `trig`, `accent` (0.7)
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `tune` | `48hz` | fundamental |
+| `decay` | `0.45` | 0..1 ring amount onto modal.damping |
+| `bend` | `2.5` | pitch-collapse depth, octaves |
+
+
+## `lib/kit/rim.sub`
+
+woody rimshot clonk: a sparse three-mode bank, bright hard strike through a fast VCA crack. Sparse-cluster placement per the metal ratio approach (docs/attribution.md); kit voice contract.
+
+**Inputs:** `trig`, `accent` (0.7)
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `tune` | `480hz` |  |
+| `decay` | `0.3` | 0..1 ring amount onto modal.damping |
+
+
+## `lib/kit/snare.sub`
+
+membrane body + wire buzz coupled through a follower: the noise VCA is driven by how hard the head is still vibrating, which is what makes a snare read as a snare. Bessel membrane ratios (Fletcher & Rossing; docs/attribution.md); kit voice contract (trig/accent/tune/decay).
+
+**Inputs:** `trig`, `accent` (0.7)
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `tune` | `190hz` | batter head fundamental |
+| `decay` | `0.35` | 0..1 ring amount onto modal.damping |
+| `snap` | `0.5` | wires + attack snap vs body |
+
+
+## `lib/kit/tom.sub`
+
+physically-modeled tom: the kick.sub membrane tuned up, gentler pitch bend (skin tension), struck off-center. Same Bessel ratios (Fletcher & Rossing; docs/attribution.md) and kit voice contract.
+
+**Inputs:** `trig`, `accent` (0.7)
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `tune` | `140hz` | fundamental; instance per tom |
+| `decay` | `0.6` | 0..1 ring amount onto modal.damping |
+| `bend` | `0.3` | skin-tension bloop, octaves |
+
+

@@ -4,7 +4,7 @@ Write one bar with two A3 notes. The first is quiet, the second accented.
 The score (`.trk`) says when the notes play. The patch (`.patch`) supplies
 the clock and makes the sound.
 
-After the [quickstart build](../README.md#prerequisites), run the commands
+After the [quickstart build](../README.md#quickstart), run the commands
 below from the repository root. Create a directory for the two files.
 
 ```sh

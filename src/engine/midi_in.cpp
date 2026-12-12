@@ -18,6 +18,7 @@
 
 #include "dsp/module.h"
 #include "engine/rt_runner.h"
+#include "engine/pw_buffers.h"
 
 // --- Step 1: payload format, verified on the build machine ---------------
 // `grep -rn "SPA_CONTROL_UMP\|SPA_CONTROL_Midi" /usr/include/spa/` (headers
@@ -34,29 +35,6 @@
 // events via spa/control/ump-utils.h's spa_ump_to_midi (ships in this SDK).
 
 namespace ms::engine {
-
-namespace {
-
-// Channel-voice / system message length in bytes given a status byte, or 0
-// if unsupported (sysex and friends -- not handled; see module.h's
-// MidiEvent comment: only 1..3-byte channel-voice events are carried).
-size_t midi_message_length(uint8_t status) {
-  switch (status & 0xf0) {
-    case 0x80: case 0x90: case 0xa0: case 0xb0: case 0xe0: return 3;
-    case 0xc0: case 0xd0: return 2;
-    default: break;
-  }
-  switch (status) {
-    case 0xf1: case 0xf3: return 2;
-    case 0xf2: return 3;
-    case 0xf6: return 1;
-    default:
-      if (status >= 0xf8) return 1;  // system realtime: single byte
-      return 0;                      // sysex (0xf0) and anything else: unsupported
-  }
-}
-
-}  // namespace
 
 struct MidiIn::Impl {
   RtRunner* runner = nullptr;
@@ -77,77 +55,19 @@ struct MidiIn::Impl {
   // the per-message output of spa_ump_to_midi -- neither is guaranteed to
   // already be running-status-free, so this is the single normalization
   // point (module.h: "running status is expanded by the producer").
-  void push_raw(const uint8_t* data, size_t len, uint64_t at_ns) {
-    size_t i = 0;
-    uint8_t running = 0;
-    while (i < len) {
-      uint8_t b0 = data[i];
-      uint8_t status;
-      size_t data_start;
-      if ((b0 & 0x80) != 0) {
-        status = b0;
-        data_start = i + 1;
-        running = status < 0xf0 ? status : 0;  // system messages clear running status
-      } else {
-        status = running;
-        data_start = i;
-        if (status == 0) { ++i; continue; }  // stray data byte, no running-status context
-      }
-      const size_t msg_len = midi_message_length(status);
-      if (msg_len == 0) return;  // unsupported (e.g. sysex): drop the remainder, never block
-      if (data_start + (msg_len - 1) > len) return;  // incomplete tail: drop
-      dsp::MidiEvent e{};
-      e.data[0] = status;
-      for (size_t k = 1; k < msg_len; ++k) e.data[k] = data[data_start + k - 1];
-      e.len = static_cast<uint8_t>(msg_len);
-      runner->push_midi(e, at_ns);  // drop-on-full; never blocks (RT rule 3)
-      i = data_start + (msg_len - 1);
-    }
-  }
-
-  // When an event at frame `offset` of this cycle should sound: one cycle
-  // later, at the same offset. The audio stream has usually rendered this
-  // cycle already, so the next one is the earliest every event can make;
-  // the fixed delay keeps the spacing the notes were played with.
-  static uint64_t at_ns(const spa_io_position* p, uint32_t offset) {
-    if (p == nullptr || p->clock.rate.denom == 0) return 0;  // unknown: next block
-    const double ns_per_frame = 1e9 * p->clock.rate.num / p->clock.rate.denom;
-    return p->clock.nsec +
-           static_cast<uint64_t>(static_cast<double>(offset + p->clock.duration) * ns_per_frame);
-  }
-
-  void handle_control(const spa_pod_control* c, const spa_io_position* p) {
-    const uint64_t at = at_ns(p, c->offset);
-    if (c->type == SPA_CONTROL_Midi) {
-      const auto* bytes = static_cast<const uint8_t*>(SPA_POD_BODY(&c->value));
-      push_raw(bytes, SPA_POD_BODY_SIZE(&c->value), at);
-    } else if (c->type == SPA_CONTROL_UMP) {
-      const auto* words = static_cast<const uint32_t*>(SPA_POD_BODY(&c->value));
-      size_t remaining = SPA_POD_BODY_SIZE(&c->value);
-      while (remaining >= 4) {
-        uint8_t midi_buf[8];
-        int n = spa_ump_to_midi(&words, &remaining, midi_buf, sizeof(midi_buf), &ump_state);
-        if (n < 0) break;       // malformed/oversized packet: drop the rest
-        if (n > 0) push_raw(midi_buf, static_cast<size_t>(n), at);
-      }
-    }
-    // Other control types (Properties, OSC) are not MIDI: ignored.
-  }
-
   static void on_process(void* userdata, spa_io_position* position) {
     auto* self = static_cast<Impl*>(userdata);
     pw_buffer* b = pw_filter_dequeue_buffer(self->port);
     if (b == nullptr) return;
     spa_buffer* buf = b->buffer;
     if (buf->n_datas >= 1 && buf->datas[0].data != nullptr) {
-      spa_data& d = buf->datas[0];
-      const auto* pod = static_cast<const spa_pod*>(
-          spa_pod_from_data(d.data, d.maxsize, d.chunk->offset, d.chunk->size));
-      if (pod != nullptr && spa_pod_is_sequence(pod) != 0) {
-        const auto* seq = reinterpret_cast<const spa_pod_sequence*>(pod);
-        const spa_pod_control* c;
-        SPA_POD_SEQUENCE_FOREACH(seq, c) self->handle_control(c, position);
-      }
+      const spa_data& d = buf->datas[0];
+      pw::midi_from_pod(
+          static_cast<const spa_pod*>(
+              spa_pod_from_data(d.data, d.maxsize, d.chunk->offset, d.chunk->size)),
+          position, self->ump_state, [self](const dsp::MidiEvent& e, uint64_t at) {
+            self->runner->push_midi(e, at);  // drop-on-full; never blocks (RT rule 3)
+          });
     }
     pw_filter_queue_buffer(self->port, b);
   }

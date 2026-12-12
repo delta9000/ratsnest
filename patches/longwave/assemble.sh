@@ -34,7 +34,7 @@ MOVEMENTS=(
 
 # --- guard: a time-compressed probe divisor must never reach the assembly ---
 # Probing the form means dividing the arrangement clock by 10-15x (see
-# docs/patch-craft.md). That is a one-character edit and it silently ruins an
+# docs/explanation/patch-craft.md). That is a one-character edit and it silently ruins an
 # hour, so refuse to assemble unless every movement is back to 128 (8 bars)
 # and running its committed arrangement tempo.
 for m in "${MOVEMENTS[@]}"; do

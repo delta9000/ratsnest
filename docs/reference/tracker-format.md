@@ -1,0 +1,154 @@
+# Tracker file format (`.trk`)
+
+A `.trk` file is a song as plain text: tracks, named patterns of rows, and
+an order list. The [`tracker`](modules.md#tracker) module reads it and turns
+each track into ordinary signals (`voctN`, `gateN`, `velN`, `cvaN`, `cvbN`,
+`cvdN`). Everything here is resolved when the file loads; the module's ports
+never change. A first song, step by step: [Write a song with the
+tracker](../tutorials/03-a-song-with-the-tracker.md).
+
+## Example
+
+```text
+# song.trk -- one row per sixteenth
+track kick  note            # 1: gate1
+track bass  note vel        # 2: voct2 gate2 vel2
+track harm  note cva cvb    # 3: root, third, fifth as v/oct
+
+pattern beat 16 kick        # one bar, loops under longer patterns
+00 | x
+04 | x
+08 | x
+12 | x
+
+pattern verse 64 bass harm  # four bars; step length comes from here
+00 | D2  .9     | D3  F4  A3
+08 | off        | .
+16 | Bb1        | Bb2 D4  F3
+32 | F2         | F3  A4  C4
+48 | C2         | C3  E4  G3
+62 | ~D2                         # slur: new pitch, no re-attack
+
+order verse*2               # sections accumulate, one per line
+order |: verse+beat*3       # '|:' = loop point; without one the song ends
+```
+
+## Declarations
+
+- `track <name> <fields>` declares tracks 1..16 in order, with the fields its
+  cells hold (`note`, `vel`, `cva`, `cvb`, `cvd`), written in that order.
+  `note cva cvb cvd` carries a four-note chord on one track.
+- `pattern <name> <rows> [tracks]` (1..1024 rows) over the listed tracks
+  (default all). Rows are `[n] | cell | cell`; a row number is optional
+  (decimal, increasing) and rows never written are empty, so patterns can be
+  sparse. Cells hold whitespace-separated field tokens; trailing ones may be
+  omitted; `#` after a space starts a comment.
+- Note tokens: `C4`, `Cs4`, `Bb3` (the DSL's spelling, always v/oct with
+  A3 = 0) or a number = new note; `x` = new note at the held pitch; `~D4` =
+  slur (pitch change, no re-attack); `off`/`===` = note off; `.`/`...`/`-`/
+  `---` = empty. Values fill the track's fields in declared order, so a
+  `note vel` cell is `C4 .8`, never `.8 C4`. `vel` is a number in 0..1 (1
+  until first written); `cva`/`cvb`/`cvd` take numbers or note names (0
+  until written). Note names are uppercase.
+  **Every value holds until changed.**
+- `order` entries: `name`, `a+b` (layers: the first sets the step length,
+  the others loop inside it and may not be longer, which is an error rather
+  than a silent cut: list the longest layer first; tracks must not overlap),
+  `entry*N` repeats
+  (`*N` binds to the whole layer group: `a+b*3` is `(a+b)` three times, and
+  each repeat is its own `step`), and
+  `|:` the loop point. Capped at 65536 rows.
+
+## Composing features
+
+All resolved when the file loads; the ports never change.
+
+- **Transpose** a layer in the order list: `order verse verse^5 bass^-2+beat`
+  (semitones, ±48). It moves the note field and any `cva`/`cvb`/`cvd` value
+  written as a note name; numeric levels stay put.
+- **Note length:** `track hat note len 1` (every note sounds one row), or per
+  cell `C4:3`, `x:2`, `~D4:4`. The gate drops L rows later unless another
+  note, slur or `off` on that track comes first; counted in song rows, so a
+  looping layer's note can ring into the next step. No `len` holds.
+- **Chord tones:** `track arp note vel from harm` (an earlier track with
+  `note`, optionally `cva`/`cvb`/`cvd`). In `arp`'s cells `t1`, `t2`, `t3`,
+  `t4` are harm's resolved note, cva, cvb, cvd on that song row (after harm's
+  `^N`), with an optional semitone offset and length: `| t1+12 .8`,
+  `| ~t4-12:2`. They work in the note field (a note; `~t2` slurs) and in
+  `cva`/`cvb`/`cvd`. One 16-row riff
+  then loops under every chord: `order chords+arp`.
+- **Overlays:** in a layer group, `name@R` plays once from row R of the step
+  (not looping), and its non-empty events replace the earlier layers' on
+  the same tracks: `order verse+beat+fill@48`. Only overlays may share
+  tracks; the first layer cannot be one.
+- **Free-running layers (polymeter):** in a layer group, `name~` loops on
+  the song's row count instead of restarting each step, so its phase carries
+  across steps and sections (it may outlast the step; it may not share
+  tracks, be the first layer, or be an `@` overlay). `~` because it already
+  means "carries on" (a slur). A 7-row figure over 16-row bars:
+
+  ```text
+  pattern bar 16 kick         # the one-bar groove, restarted every step
+  pattern seven 7 bell        # 7 rows: realigns with the bar every 7 bars
+  section verse bar+seven~    # put it in every step that should hear it
+  order verse*7 verse^5*7
+  ```
+
+  `~` marks a pattern, never a section use (`order verse~` is an error:
+  mark the patterns inside the section). A song that loops (`|:`) must
+  loop a multiple of every free layer's length in the looped part, since
+  the wrap would otherwise jump its phase; the check names the layer and
+  both lengths.
+- **Drum lanes:** inside a pattern, `lane kick x... x... x..x x.0.` writes
+  one row per character from row 0 (spaces ignored): `.` empty, `x` hit,
+  `1`–`9` hit at vel n/9 (if the track has `vel`), `0` off. Lanes and row
+  lines mix; writing the same cell twice is an error.
+- **Bars:** `pattern verse 4x16 bass harm` is four bars of 16 rows (64).
+  Its row labels, and `@R` overlays over it, may then be `bar:row`, bar
+  from 1 and row from 0: `3:06` is row 38. Plain numbers still work.
+- **Sections:** `section verse mel+pad+bass+beat` names one layer group
+  (with `^N` and `@R` as usual); then `order verse*2 chorus verse^2+fill@48`.
+  A section's `^N` moves every written pitch in it once: chord tones already
+  follow their transposed source, so it skips them (a layer's own `^N`
+  still applies). Sections share the pattern namespace and hold patterns,
+  not other sections.
+- **Sub-row timing:** suffixes on a note token, in any order with `:L`.
+  `C4@.25` lands the row's change (pitch, gate, values) a quarter of a
+  clock period late (flams, laid-back hits, per-note swing; 0 up to but not
+  1), and `off@.5` cuts a note mid-row. `x*3` ratchets: three hits spread
+  evenly over the rest of the row (1..16). `x?.5` sounds half the time; a
+  miss keeps the gate low until the track's next note or `x`. The draws come
+  from config `seed` (default 1), so renders repeat; rising `reset` rewinds
+  them, while a looping song draws fresh each pass. `*N`/`?P` go on notes
+  and `x`, not slurs or `off`. Fractions are of a row's length as measured
+  off the clock (the row two back, which is the row's own length on a
+  straight grid and under `transport` swing), so they follow tempo; the
+  first two rows after load land on their edge.
+
+  ```text
+  pattern roll 16 snare hat
+  00 | x        | x
+  02 | .        | x?.6         # ghost hats, different every pass
+  04 | x@.15    | x*2          # a laid-back snare; a hat ratchet
+  12 | x*4      | x*3@.5       # a snare roll into the next bar
+  ```
+
+  Worked: `patches/tracker/rollcall.patch`.
+- **Ramps:** a trailing `>` on a `vel`/`cva`/`cvb`/`cvd` value (`.2>`, `A3>`)
+  glides linearly, one step per row, to the next value written in that field
+  later in the same pattern (an error if none follows). Still stepped per
+  row: slew with `func` for a smooth fade.
+
+## Timing
+
+Row 0 sounds on the first edge (t = 0 under a `clock`/`div` chain;
+before it gates are low). A re-articulated note drops its gate for the edge
+sample only, so gates work with any clock duty, one-sample pulses included;
+slurs keep the gate high; `off` drops it on its row. Without `|:` the edge
+after the last row ends the song: gates fall, values hold, `end` stays high
+until `reset`; with it the song wraps (`end` pulses). A coincident reset and
+clock edge plays row 0 of step `start`. No pitch or level effects, tempo or
+polyphony per track: patch modules to the CVs (`func` slew for portamento,
+`lfo` for vibrato, a `cvd` column into `clock.bpm` for tempo changes). Full design:
+`docs/superpowers/specs/2026-10-21-tracker-design.md`; a worked port:
+`patches/mainstage-trk.patch`.

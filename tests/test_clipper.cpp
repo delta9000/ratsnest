@@ -95,7 +95,7 @@ TEST_CASE("clipper: impulse-measured latency and below-threshold identity") {
   // Below-threshold identity after latency
   // Feed a constant small value (0.1) -> output should settle to exactly 0.1 after latency
   ins[0] = 0.1f;
-  for (int i = 0; i < 50; ++i) {
+  for (int i = 0; i < 500; ++i) {
     m->process(ins, outs);
   }
   CHECK(outs[0] == doctest::Approx(0.1f));
@@ -108,7 +108,7 @@ TEST_CASE("clipper: hard ceiling") {
   float ins[5] = {1.0f, -1.0f, -6.0f, 0.0f, 1.0f};
   float outs[2] = {};
   
-  for (int i = 0; i < 50; ++i) {
+  for (int i = 0; i < 500; ++i) {
     m->process(ins, outs);
   }
   
@@ -236,4 +236,29 @@ TEST_CASE("clipper: silence and hostile values") {
   m->process(ins, outs);
   CHECK(std::isfinite(outs[0]));
   CHECK(std::isfinite(outs[1]));
+}
+
+TEST_CASE("clipper: a parallel blend below threshold is flat, not a comb") {
+  // master-chain.sub's shape: soft, -2.5 dB threshold, 6.5 dB drive, mix
+  // 0.32. Below threshold dry and wet are equal-ish in level, so any phase
+  // gap between them notches; a 1-sample-late dry against the old 4x wet
+  // took 27 dB out of 10 kHz.
+  double ref = 0.0;
+  for (double hz : {1000.0, 5000.0, 10000.0, 15000.0, 20000.0}) {
+    auto m = make_clipper("soft");
+    float ins[5] = {0.0f, 0.0f, -2.5f, 6.5f, 0.32f}, outs[2];
+    double re = 0.0, im = 0.0;
+    for (int n = 0; n < 48000 + 4800; ++n) {
+      const double ph = 2.0 * std::numbers::pi * hz * n / 48000.0;
+      ins[0] = 0.01f * static_cast<float>(std::sin(ph));
+      m->process(ins, outs);
+      if (n < 4800) continue;
+      re += outs[0] * std::cos(ph);
+      im += outs[0] * std::sin(ph);
+    }
+    const double db = 20.0 * std::log10(2.0 * std::hypot(re, im) / 48000.0 / 0.01);
+    if (hz == 1000.0) ref = db;
+    CAPTURE(hz);
+    CHECK(std::abs(db - ref) < 0.05);
+  }
 }

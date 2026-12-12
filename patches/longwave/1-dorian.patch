@@ -36,7 +36,7 @@
 #     on exactly the eighth -- the one below the root, where dorian's major
 #     sixth and aeolian's minor sixth live. That note IS the mode.
 #     Lydian brightens the third and seventh into a second and sixth (the
-#     quantizer ties snap down, docs/modules.md `quant`), which leaves the
+#     quantizer ties snap down, docs/reference/modules.md `quant`), which leaves the
 #     finale's version pentatonic: no avoid notes over any of its chords.
 # =========================================================================
 #
@@ -286,7 +286,7 @@ stab_amp = vca { gain: 0 }
 stab_filt -> stab_amp.in
 stab_env  -> stab_amp.cv : 1.4
 # Post-fader: sends are tapped AFTER this, so a muted stab leaves no ghost
-# ringing in the room (docs/patch-craft.md).
+# ringing in the room (docs/explanation/patch-craft.md).
 stab_out = vca { gain: 0 }
 stab_amp -> stab_out.in
 l_chord  -> stab_out.cv : 1.0
