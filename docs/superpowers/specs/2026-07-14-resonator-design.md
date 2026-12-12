@@ -199,7 +199,7 @@ there), `process()` and `copy_state_from()` never allocate.
 - Errors: config out of range clamps (session never dies); `modes` rounds to
   the nearest even value in range.
 
-## 7. Sympathetic-strings recipe (docs/modules.md)
+## 7. Sympathetic-strings recipe (docs/reference/modules.md)
 
 ```text
 main = string { seed: 2 }
@@ -225,7 +225,7 @@ Detune shimmer: duplicate a string with `0.001 -> dup.v_oct`. Chord ladders
 
 ## 8. Testing (doctest, per module file)
 
-- Registry coverage: docs/modules.md entries (the existing test enforces this).
+- Registry coverage: docs/reference/modules.md entries (the existing test enforces this).
 - Silence in, no strike → exact silence out (both modules).
 - Strike → nonzero output that decays; higher `damping` → strictly longer
   time to fall below a threshold (RT60 ordering, both modules).
@@ -247,7 +247,7 @@ Detune shimmer: duplicate a string with `0.001 -> dup.v_oct`. Chord ladders
 
 ## 9. Docs in the same diff
 
-- `docs/modules.md`: `modal` and `string` entries + sympathetic recipe.
+- `docs/reference/modules.md`: `modal` and `string` entries + sympathetic recipe.
 - Main design spec: move "physical-modeling voice (Rings-alike)" out of the
   Phase 5+ out-of-scope list, pointing here.
 - A demo patch `patches/rings.patch` exercising both modules.

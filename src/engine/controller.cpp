@@ -86,14 +86,6 @@ bool Controller::set_watch(std::string_view spec) {
   return false;
 }
 
-void Controller::clear_watch() {
-  watch_spec_.clear();
-  Command cmd;
-  cmd.kind = Command::Kind::Watch;
-  cmd.node = RtRunner::kWatchOff;
-  runner_.push(cmd);
-}
-
 bool Controller::push_watch_for_shadow() {
   if (!shadow_) return false;
   // Node names may themselves contain dots (voice members: `lead.osc`,

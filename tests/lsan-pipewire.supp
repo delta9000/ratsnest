@@ -1,0 +1,7 @@
+# LeakSanitizer suppressions for the live_smoke test (tests/live_smoke.sh).
+# PipeWire 1.6 leaks a few small allocations inside the modules it dlopens
+# while a context is created (seen on Ubuntu 26.04 in CI; 1.0 is clean),
+# even though ratsnest destroys every stream and calls pw_deinit(). Only
+# stacks through PipeWire's module loader are silenced; a leak of ours
+# still fails the test.
+leak:pw_context_load_module

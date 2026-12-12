@@ -3,7 +3,7 @@
 # fed from both. Mono in, stereo out.
 #
 # Extracted by copy from `antigravity-dub.patch`, which still carries its own
-# inline copy. The dub doctrine (docs/patch-craft.md): the dry signal stays
+# inline copy. The dub doctrine (docs/explanation/patch-craft.md): the dry signal stays
 # quiet and THIS is the instrument -- send generously, and duck the return
 # with the kick on the movement's mixer, not in here.
 #
@@ -31,7 +31,7 @@ l = output {}
 r = output {}
 
 # tempo bases are zeroed: input bases SUM, and the default 120 would add to
-# whatever the movement's clock says (docs/patch-craft.md).
+# whatever the movement's clock says (docs/explanation/patch-craft.md).
 ta = tempo { bpm: 0, beats: beats_a }
 tb = tempo { bpm: 0, beats: beats_b }
 bpm -> ta.bpm

@@ -11,7 +11,7 @@ a MIDI-keyboard wrapper. Nothing is bundled: bring your own banks.
     python3 tools/syx2patch.py my-bank.syx -o out --voice 11
     mise run play -- patches/dx/my-bank/play.patch
 
-Every voice parameter is mapped; see docs/fm-syx.md for the mapping, its
+Every voice parameter is mapped; see docs/reference/dx7-syx.md for the mapping, its
 fidelity, and the few places that are approximate (LFO amplitude depth,
 rate-scaling steps). The behavioural constants (envelope rate and level
 curves, keyboard-scaling and velocity tables, pitch-envelope and LFO
@@ -64,7 +64,7 @@ ENV_BLOCKS_PER_S = 44100.0 / 64.0
 DB_SPAN_OCT = 96.0 / 6.020599913279624     # the `t` reference distance
 STEP_DB = 6.020599913279624 / 8.0          # one output-level step, 0.75 dB
 LFO_UNIT_HZ = 25190424.0 / 2.0 ** 32
-AMS_DEPTH = [0.0, 0.25, 0.5, 1.0]          # approximate; see docs/fm-syx.md
+AMS_DEPTH = [0.0, 0.25, 0.5, 1.0]          # approximate; see docs/reference/dx7-syx.md
 REF_NOTE = 60                              # rate scaling neutral here (C4)
 
 # The 32 algorithms as modulator->carrier edges (operator numbers 1..6),
@@ -449,7 +449,7 @@ def voice_sub(v, source, index):
     body = fm_block(v)
     head = [
         f"# {name} -- 6-op FM voice {index} of {source}, converted by",
-        "# tools/syx2patch.py (docs/fm-syx.md). Regenerate rather than edit.",
+        "# tools/syx2patch.py (docs/reference/dx7-syx.md). Regenerate rather than edit.",
         f"# Algorithm {v['algo'] + 1}, feedback {v['fb']} on op {fb_op}"
         + (f" from op {fb_src}" if fb_src != fb_op else "")
         + f", transpose {v['transpose'] - 24:+d} semitones.",

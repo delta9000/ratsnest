@@ -12,6 +12,7 @@
 #include <thread>
 #include <vector>
 #include "dsl/suggest.h"
+#include "dsp/clap_host.h"
 #include "engine/controller.h"
 #include "engine/engine.h"
 #ifdef RATSNEST_PIPEWIRE
@@ -23,6 +24,8 @@
 #include "graph/graph.h"
 #include "graph/subs.h"
 #include "graph/tap.h"
+#include "io/loudness.h"
+#include "io/smf.h"
 #include "io/wav.h"
 #include "io/watcher.h"
 #include "rt/denormal.h"
@@ -33,22 +36,28 @@ int usage() {
   std::fprintf(stderr,
       "usage:\n"
       "  ratsnest check  <patch>             validate; errors print as file:line:col\n"
-      "  ratsnest render <patch> [options]   offline render to a stereo float WAV\n"
+      "  ratsnest render <patch> [options]   offline render to a stereo WAV\n"
       "      -d <dur>          length (default 10s)\n"
       "      --start <dur>     begin the take this far in (the skipped part still runs)\n"
       "      -o <file.wav>     output path (default out.wav)\n"
       "      --rate <hz>       sample rate (default 48000)\n"
-      "      --stats [<dur>]   print peak/RMS/DC and a level timeline per window (default 10s)\n"
+      "      --bits 16|24|32   16/24: dithered integer PCM; 32: float (default)\n"
+      "      --stats [<dur>]   print peak, true peak, LUFS, LRA, RMS, DC and a level\n"
+      "                        timeline per window (default 10s)\n"
       "      --tap NAME[=node[.port]]  also write <out>.NAME.wav from that endpoint (stereo\n"
       "                        if it has l/r or out_l/out_r) and print its stats; repeatable\n"
 #ifdef RATSNEST_PIPEWIRE
+      "      --midi <file.mid>  play a Standard MIDI File into the patch's midi modules\n"
       "  ratsnest play   <patch> [options]   live PipeWire output; hot-reloads on save\n"
       "      --latency <N/RATE>  e.g. 256/48000\n"
       "      --rate <hz>         sample rate (default 48000)\n"
       "      --watch <mod[.port]>  show that signal's value in the status line\n"
 #endif
       "  ratsnest describe [module_type]     module interfaces as JSON\n"
-      "durations: 90, 90s, 500ms, 2m.  Modules and patch syntax: docs/modules.md\n");
+      "  ratsnest plugins [file [Name=v...]] installed CLAP plugins; with a file, its\n"
+      "                                      plugin ids and params (for `plugin`),\n"
+      "                                      after applying any `set:`-style values\n"
+      "durations: 90, 90s, 500ms, 2m.  Docs: docs/README.md (CLI: docs/reference/cli.md)\n");
   return 2;
 }
 
@@ -62,6 +71,7 @@ const char* sep(size_t i) { return i ? "," : ""; }
 const char* config_kind(const ms::dsp::ConfigInfo& c) {
   using K = ms::dsp::ConfigKind;
   if (c.kind == K::Enums) return "enum_array";
+  if (c.kind == K::Texts) return "text_array";
   if (c.enum_vals) return "enum";
   if (c.kind == K::Numbers) return "number_array";
   return c.kind == K::Text ? "text" : "number";
@@ -120,6 +130,56 @@ int cmd_describe(int argc, char** argv) {
     std::printf("]");
   }
   std::printf("\n");
+  return 0;
+}
+
+// ---- plugins ----------------------------------------------------------------
+
+// One plugin's params, as a `plugin { params: [...] }` author needs them: the
+// name to list and the default as a normalized p-input base.
+// Any `Name=value` arguments are applied first, as `set:` would, so the
+// listing shows the names and values they lead to.
+void list_params(const clap_plugin_factory_t* f, const clap_plugin_descriptor_t* d,
+                 const std::vector<std::string>& sets) {
+  const clap_plugin_t* p = f->create_plugin(f, ms::dsp::clap::host(), d->id);
+  if (!p || !p->init(p)) {
+    std::printf("    (cannot create)\n");
+    if (p) p->destroy(p);
+    return;
+  }
+  if (const std::string err = ms::dsp::clap::apply(p, sets); !err.empty())
+    std::printf("    %s\n", err.c_str());
+  for (const auto& q : ms::dsp::clap::params(p)) {
+    const double span = q.max - q.min;
+    const std::string shown = ms::dsp::clap::text(p, q.id, q.value);
+    std::printf("    %-8u \"%s\"  %g..%g  = %g%s%s%s (p base %.3f)%s\n", q.id, q.name.c_str(),
+                q.min, q.max, q.value, shown.empty() ? "" : " [", shown.c_str(),
+                shown.empty() ? "" : "]", span > 0 ? (q.value - q.min) / span : 0.0,
+                q.stepped ? "  stepped" : "");
+  }
+  p->destroy(p);
+}
+
+int cmd_plugins(int argc, char** argv) {
+  const bool one = argc >= 3;
+  const std::vector<std::string> sets(argv + std::min(argc, 3), argv + argc);
+  std::vector<std::string> files;
+  if (one) files.push_back(ms::dsp::clap::resolve(argv[2]));
+  else files = ms::dsp::clap::installed();
+  if (one && files[0].empty()) {
+    std::fprintf(stderr, "error: no plugin '%s' on the CLAP search path\n", argv[2]);
+    return 1;
+  }
+  for (const auto& file : files) {
+    std::string err;
+    const auto* f = ms::dsp::clap::factory(file, err);
+    std::printf("%s%s%s\n", file.c_str(), err.empty() ? "" : "  error: ", err.c_str());
+    for (uint32_t i = 0, n = f ? f->get_plugin_count(f) : 0; i < n; ++i) {
+      const auto* d = f->get_plugin_descriptor(f, i);
+      std::printf("  id: \"%s\"  (%s)\n", d->id, d->name);
+      if (one) list_params(f, d, sets);
+    }
+  }
   return 0;
 }
 
@@ -196,6 +256,14 @@ bool rate_option(const char* s, double& rate) {
   return false;
 }
 
+// --bits: 16, 24 or 32.
+bool bits_option(const char* s, int& bits) {
+  bits = std::atoi(s);
+  if (bits == 16 || bits == 24 || bits == 32) return true;
+  std::fprintf(stderr, "error: --bits takes 16, 24 or 32, not '%s'\n", s);
+  return false;
+}
+
 // When argv[i] is `name` and a value follows, consumes both and returns the
 // value; otherwise returns nullptr and leaves i alone.
 const char* option(int argc, char** argv, int& i, const char* name) {
@@ -217,7 +285,9 @@ struct RenderOpts {
   std::string out_path = "out.wav";
   double stats_window = 10.0;  // also the window of each --tap's table
   bool stats = false;
+  int bits = 32;
   std::vector<ms::graph::Tap> taps;
+  std::string midi_path;  // --midi: a Standard MIDI File to play into the patch
 };
 
 bool parse_render(int argc, char** argv, RenderOpts& o) {
@@ -226,7 +296,9 @@ bool parse_render(int argc, char** argv, RenderOpts& o) {
     else if (const char* v = option(argc, argv, i, "-o")) o.out_path = v;
     else if (const char* v = option(argc, argv, i, "--start")) o.start_sec = parse_duration(v);
     else if (const char* v = option(argc, argv, i, "--rate")) { if (!rate_option(v, o.rate)) return false; }
+    else if (const char* v = option(argc, argv, i, "--bits")) { if (!bits_option(v, o.bits)) return false; }
     else if (const char* v = option(argc, argv, i, "--tap")) o.taps.push_back(ms::graph::parse_tap(v));
+    else if (const char* v = option(argc, argv, i, "--midi")) o.midi_path = v;
     else if (!std::strcmp(argv[i], "--stats")) {
       // The window length is optional: take the next word only if it is one.
       o.stats = true;
@@ -261,29 +333,53 @@ void print_stats(const std::vector<float>& l, const std::vector<float>& r,
   const size_t frames = l.size();
   const double n = 2.0 * static_cast<double>(frames);
   const Level all = measure(l, r, 0, frames);
-  std::printf("peak %6.1f dBFS   rms %6.1f dBFS   dc %+.5f\n",
-              db(all.peak), db(std::sqrt(all.sumsq / n)), all.dc / n);
+  const ms::io::Loudness lu = ms::io::measure_loudness(l.data(), r.data(), frames, o.rate);
+  std::printf("peak %6.1f dBFS   true peak %6.1f dBTP   rms %6.1f dBFS   dc %+.5f\n",
+              db(all.peak), lu.true_peak, db(std::sqrt(all.sumsq / n)), all.dc / n);
+  std::printf("loudness %6.1f LUFS integrated   range %4.1f LU\n", lu.integrated, lu.range);
   const size_t win = static_cast<size_t>(o.stats_window * o.rate);
   for (size_t start = 0; start < frames; start += win) {
     const size_t end = std::min(frames, start + win);
     const Level w = measure(l, r, start, end);
     const double wrms = db(std::sqrt(w.sumsq / (2.0 * static_cast<double>(end - start))));
     const int fill = static_cast<int>(std::clamp((wrms + 60.0) / 60.0, 0.0, 1.0) * 20.0);
-    std::printf("%7.1fs  rms %6.1f  peak %6.1f  |%s|\n",
-                o.start_sec + static_cast<double>(start) / o.rate, wrms, db(w.peak),
+    const double wlu =
+        ms::io::measure_loudness(&l[start], &r[start], end - start, o.rate).integrated;
+    std::printf("%7.1fs  rms %6.1f  peak %6.1f  lufs %6.1f  |%s|\n",
+                o.start_sec + static_cast<double>(start) / o.rate, wrms, db(w.peak), wlu,
                 meter(fill).c_str());
   }
 }
+
+// --midi: each event reaches the engine at its own frame, before that
+// frame is processed (as RtRunner delivers live MIDI at a block start).
+struct MidiFeed {
+  std::vector<ms::io::TimedMidi> events;
+  size_t next = 0;
+  double rate = 48000.0;
+  size_t frame(size_t i) const {
+    return static_cast<size_t>(std::llround(std::max(0.0, events[i].seconds) * rate));
+  }
+  // Delivers every event due at or before frame `at`.
+  void deliver(ms::engine::Engine& e, size_t at) {
+    while (next < events.size() && frame(next) <= at) e.deliver_midi_event(events[next++].e);
+  }
+  // Frames from `at` that can run before the next event, at most n.
+  size_t span(size_t at, size_t n) const {
+    return next < events.size() ? std::min(n, frame(next) - at) : n;
+  }
+};
 
 // A stateful graph has no seek: --start runs it from zero and discards the
 // skipped samples. Block size cannot change the result (Engine::process is
 // per-sample; tests/test_integration.cpp pins it), so chunk the discard
 // instead of allocating a buffer for it.
-void skip_frames(ms::engine::Engine& engine, size_t skip) {
+void skip_frames(ms::engine::Engine& engine, size_t skip, MidiFeed& midi) {
   constexpr size_t kChunk = 4096;
   std::vector<float> sl(kChunk), sr(kChunk);
   for (size_t done = 0; done < skip;) {
-    const size_t n = std::min(kChunk, skip - done);
+    midi.deliver(engine, done);
+    const size_t n = midi.span(done, std::min(kChunk, skip - done));
     engine.process(sl.data(), sr.data(), n);
     done += n;
   }
@@ -291,14 +387,15 @@ void skip_frames(ms::engine::Engine& engine, size_t skip) {
 
 // A mono take (channels 1) writes `l`; pass it as `r` too.
 bool write_take(const std::string& path, double rate, const std::vector<float>& l,
-                const std::vector<float>& r, size_t channels) {
+                const std::vector<float>& r, size_t channels, int bits) {
   std::vector<float> interleaved(l.size() * channels);
   for (size_t i = 0; i < l.size(); ++i) {
     interleaved[channels * i + channels - 1] = r[i];
     interleaved[channels * i] = l[i];
   }
-  return ms::io::write_wav_f32(path, interleaved.data(), l.size(), static_cast<int>(channels),
-                               static_cast<int>(rate));
+  const int ch = static_cast<int>(channels), hz = static_cast<int>(rate);
+  if (bits != 32) return ms::io::write_wav_pcm(path, interleaved.data(), l.size(), ch, hz, bits);
+  return ms::io::write_wav_f32(path, interleaved.data(), l.size(), ch, hz);
 }
 
 // One tapped endpoint's samples, captured beside the mix: one channel per
@@ -315,7 +412,7 @@ bool finish_taps(const RenderOpts& o, const std::vector<Take>& takes) {
     const std::string path =
         std::filesystem::path(o.out_path).replace_extension("." + t.name + ".wav").string();
     const auto& ch = takes[i].ch;
-    if (!write_take(path, o.rate, ch.front(), ch.back(), ch.size())) {
+    if (!write_take(path, o.rate, ch.front(), ch.back(), ch.size(), o.bits)) {
       std::fprintf(stderr, "error: cannot write '%s'\n", path.c_str());
       return false;
     }
@@ -331,9 +428,18 @@ bool finish_taps(const RenderOpts& o, const std::vector<Take>& takes) {
 // node's output can be read (identical either way: Engine::process is
 // per-sample, and the engine exposes only each node's latest output).
 void run_take(ms::engine::Engine& engine, const RenderOpts& o, std::vector<float>& l,
-              std::vector<float>& r, std::vector<Take>& takes) {
-  if (takes.empty()) return engine.process(l.data(), r.data(), l.size());
+              std::vector<float>& r, std::vector<Take>& takes, MidiFeed& midi, size_t skip) {
+  if (takes.empty()) {
+    for (size_t f = 0; f < l.size();) {
+      midi.deliver(engine, skip + f);
+      const size_t n = midi.span(skip + f, l.size() - f);
+      engine.process(&l[f], &r[f], n);
+      f += n;
+    }
+    return;
+  }
   for (size_t f = 0; f < l.size(); ++f) {
+    midi.deliver(engine, skip + f);
     engine.process(&l[f], &r[f], 1);
     for (size_t i = 0; i < takes.size(); ++i)
       for (size_t c = 0; c < takes[i].ch.size(); ++c)
@@ -357,18 +463,25 @@ int cmd_render(const std::string& patch, int argc, char** argv) {
   const std::string tap_err = ms::graph::add_taps(b, src, patch, o.rate, o.taps);
   if (!tap_err.empty()) { std::fprintf(stderr, "error: %s\n", tap_err.c_str()); return 1; }
   ms::engine::Engine engine(take_graph(patch, b));
+  MidiFeed midi;
+  midi.rate = o.rate;
+  if (!o.midi_path.empty()) {
+    std::string err;
+    midi.events = ms::io::read_smf(o.midi_path, err);
+    if (!err.empty()) { std::fprintf(stderr, "error: --midi %s\n", err.c_str()); return 1; }
+  }
 
   const size_t frames = static_cast<size_t>(o.seconds * o.rate);
   const size_t skip = static_cast<size_t>(o.start_sec * o.rate);
   std::vector<float> l(frames), r(frames);
   // Decaying filter tails hit denormals; match the PipeWire thread's FTZ.
   ms::rt::flush_denormals_on_this_thread();
-  skip_frames(engine, skip);
+  skip_frames(engine, skip, midi);
   std::vector<Take> takes;
   for (const ms::graph::Tap& t : o.taps)
     takes.push_back({std::vector<std::vector<float>>(t.nodes.size(), std::vector<float>(frames))});
-  run_take(engine, o, l, r, takes);
-  if (!write_take(o.out_path, o.rate, l, r, 2)) {
+  run_take(engine, o, l, r, takes, midi, skip);
+  if (!write_take(o.out_path, o.rate, l, r, 2, o.bits)) {
     std::fprintf(stderr, "error: cannot write '%s'\n", o.out_path.c_str());
     return 1;
   }
@@ -647,6 +760,7 @@ int main(int argc, char** argv) {
   if (argc < 2) return usage();
   const std::string cmd = argv[1];
   if (cmd == "describe") return cmd_describe(argc, argv);
+  if (cmd == "plugins") return cmd_plugins(argc, argv);
   if (argc < 3) return usage();
   const std::string patch = argv[2];
   if (cmd == "check") return cmd_check(patch);

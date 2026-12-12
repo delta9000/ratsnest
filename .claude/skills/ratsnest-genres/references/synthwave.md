@@ -119,7 +119,7 @@ benv  -> bvca.cv
 
 Note names are Hz-domain absolutes with `A3v = 0.0`; `bosc`'s `freq: 55hz`
 base is an A, so they land where written. Change that base to anything else
-and the whole track transposes (`docs/patch-craft.md`).
+and the whole track transposes (`docs/explanation/patch-craft.md`).
 
 ### 3. PWM lead
 

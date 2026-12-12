@@ -176,7 +176,7 @@ Integration:
 
 ## 7. Docs
 
-`docs/modules.md`: sections for `sub`, `subdef`, `param`, `input`, `output`
+`docs/reference/modules.md`: sections for `sub`, `subdef`, `param`, `input`, `output`
 (registry-coverage test extended to cover pseudo-modules), the
 `patches/lib/` convention, and a worked kick example under Recipes.
 `patches/lib/kick.sub` ships as the first real subpatch (adapted from

@@ -1,0 +1,37 @@
+# bassline -- the end state of docs/tutorials/02-a-sequenced-voice.md:
+# a filtered bassline and a Euclidean hi-hat on one transport
+clk = transport { bpm: 120, division: 4 }
+
+# ---- bass ----
+seq = stepseq { steps: [A2v, A2v, C3v, A2v, E3v, A2v, G2v, A2v],
+                gates: [1, 0, 1, 1, 1, 0, 1, 1] }
+clk.gate -> seq.clock
+osc = vco { freq: 220hz, wave: saw }
+seq.cv -> osc.v_oct
+env = adsr { attack: 0.003, decay: 0.18, sustain: 0.2, release: 0.08 }
+seq.gate -> env.gate
+filt = ladder { cutoff: 200hz, res: 0.5 }
+osc -> filt.in
+env -> filt.cutoff : 1800
+amp = vca { gain: 0 }
+filt -> amp.in
+env -> amp.cv
+
+# ---- hat: five hits spread over sixteen steps ----
+hits = euclid { steps: 16, hits: 5 }
+clk.gate -> hits.clock
+hiss = noise
+hp = svf { cutoff: 8khz, res: 0.4 }
+hiss -> hp.in
+hat_env = adsr { attack: 0.001, decay: 0.04, sustain: 0, release: 0.04 }
+hits.gate -> hat_env.gate
+hat = vca { gain: 0 }
+hp.hp -> hat.in
+hat_env -> hat.cv
+
+# ---- echo on the bass, then out ----
+dly = delay { time: 375ms, feedback: 0.4, mix: 0.3 }
+amp -> dly.in
+dly -> out.in : 0.5
+hat -> out.left : 0.15
+hat -> out.right : 0.25

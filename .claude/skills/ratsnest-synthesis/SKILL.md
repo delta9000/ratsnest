@@ -8,7 +8,7 @@ description: Use when designing a specific sound in ratsnest — a bass, lead, p
 Voices, not tracks. Each reference is a family of recipes with the ratsnest
 modules that implement it, tuned starting values, and the knob that matters.
 
-Load `ratsnest-patching` first — `docs/modules.md` is the port authority and
+Load `ratsnest-patching` first — `docs/reference/modules.md` is the port authority and
 every recipe here assumes you have it open.
 
 | Reference | Covers |

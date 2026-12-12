@@ -10,9 +10,11 @@ your eyes and verify with numbers. Everything below assumes that.
 
 ## Read these first
 
-1. `docs/modules.md` — the authoritative port/config reference. **Never guess
-   a port name.** If it isn't in that file it doesn't exist.
-2. `docs/patch-craft.md` — the gotchas that cost a render to learn.
+1. `docs/reference/modules.md` — the authoritative port/config reference. **Never guess
+   a port name.** If it isn't in that file it doesn't exist. Grammar, units,
+   note names, voice groups and subpatches are in `docs/reference/patch-syntax.md`;
+   the shipped `.sub` voices in `docs/reference/subpatch-library.md`.
+2. `docs/explanation/patch-craft.md` — the gotchas that cost a render to learn.
 
 Then load the skill that matches the job:
 
@@ -25,6 +27,7 @@ Then load the skill that matches the job:
 | structure, harmony, arrangement, mixing, mastering | `ratsnest-composition` |
 | "surprise me", a starting point, a way out of a rut | `ratsnest-inspiration` |
 | MIDI, polyphony, chords, live play, capture, writing a `.sub` | `ratsnest-instrument` |
+| Surge XT or another CLAP synth through the `plugin` module | `ratsnest-surge` |
 | a patch that is silent, clipping, out of tune, or not what the comment claims | `ratsnest-debugging` |
 
 Worked examples with verified numbers live in `patches/etudes/`:
@@ -108,7 +111,7 @@ Iterate on numbers, not vibes. Two or three passes converges.
 
   `strum:` staggers the gates; a slur moves pitches with no retrigger. Any
   other tone: `ch = chord {}`, `pad = voice { notes: ch }`, `pad.v = sub
-  {...}` (docs/patch-craft.md "Chord pads").
+  {...}` (docs/explanation/patch-craft.md "Chord pads").
 - **One `transport` clocks the song.** It holds the tempo and the swing in
   one place, and every output is phase-locked to it:
 
@@ -131,7 +134,7 @@ Iterate on numbers, not vibes. Two or three passes converges.
   quarter).
 - **Songs with a form: write a `.trk`.** Notes, sections and the arrangement
   go in a plain-text tracker file; the patch stays about sound.
-  `docs/modules.md` `tracker` has the format, `docs/patch-craft.md` "Writing a
+  `docs/reference/tracker-format.md` has the format, `docs/explanation/patch-craft.md` "Writing a
   song with tracker" the craft, `patches/tracker/` three worked songs (chords, groove, ambient).
 - **Arrangement grid.** (Pre-tracker; still right for a lane of levels.) `stepseq` lanes on `t.bar`, of 0..1 levels → `func`
   (nothing on `trig`, so it slews) → `vca.cv`. One lane per element. Asymmetric

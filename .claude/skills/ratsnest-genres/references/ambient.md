@@ -45,7 +45,7 @@ five-primitive treatment; this card is the ambient dialect of it.
 
 Voices that ring after their trigger (`string`, `modal`, `lpg`, frozen
 `grains`) are the whole point here — but they ghost when a lane fades them in
-mid-tail. See `docs/patch-craft.md`, "free-ringing voices ghost".
+mid-tail. See `docs/explanation/patch-craft.md`, "free-ringing voices ghost".
 
 ## Signature moves
 

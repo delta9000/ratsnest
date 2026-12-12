@@ -87,7 +87,7 @@ extin
 
 ## Paths
 
-`file:` strings resolve against the process working directory (mise runs from the repo root), matching how the CLI resolves patch and `-o` paths today. No patch-directory-relative resolution exists and threading one through `compile()`→`init()` is out of scope; absolute paths always work. Documented in `docs/modules.md`.
+`file:` strings resolve against the process working directory (mise runs from the repo root), matching how the CLI resolves patch and `-o` paths today. No patch-directory-relative resolution exists and threading one through `compile()`→`init()` is out of scope; absolute paths always work. Documented in `docs/reference/modules.md`.
 
 ## Testing strategy
 
