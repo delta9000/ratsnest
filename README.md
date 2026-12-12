@@ -54,6 +54,8 @@ or `extin` capture, and needs neither the PipeWire headers nor `pkg-config`.
 
 ## Documentation
 
+[Your first tracker song](docs/first-tracker-song.md) takes two notes from a score to a WAV and explains how to trace a silent voice.
+
 Everything is in [`docs/`](docs/README.md), arranged by what you need:
 
 - **Tutorials**, to learn by doing:

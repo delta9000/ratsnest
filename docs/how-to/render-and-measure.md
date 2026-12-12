@@ -98,3 +98,18 @@ Numbers catch clipping, buried parts and dropouts. They cannot tell you
 whether a filter sweep happened or a section works musically.
 [Patch craft](../explanation/patch-craft.md#verify-timbre-not-just-level)
 has a band-split check for timbre.
+
+## Choose a duration for a tracker score
+
+Create the output directory before rendering. In 4/4 at a fixed tempo,
+multiply the bar count by 240 and divide by BPM for seconds. Add time
+for the last release or reverb. The tracker signals the end of its score
+inside the patch. The renderer continues for the duration specified by
+`-d`, which defaults to ten seconds.
+
+Compare integrated loudness and true peak across finished files with
+`--stats` or measure an exported file independently with FFmpeg.
+
+```sh
+ffmpeg -hide_banner -nostats -i take.wav -af ebur128=peak=true:framelog=verbose -f null -
+```

@@ -582,6 +582,8 @@ mel = stepseq { steps: [D4v, F4v, E4v, 0, A4v], gates: [1, 1, 1, 0, 1],
 
 ## `tracker`
 
+[Write and render a one-bar score](../first-tracker-song.md). Use `file` to load the score. The loader fills the internal `text` field. Run `ratsnest check song.patch` on the patch that owns the score to validate both.
+
 `tracker { file: "song.trk", seed: 1 }` plays a song written as a plain-text pattern
 file: tracks, named patterns of rows, and an order list. Each rising `clock`
 edge plays one row (rows-per-beat is the clock's business). Inputs (all
