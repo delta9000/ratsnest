@@ -2,10 +2,12 @@
 #include "dsp/modules.h"
 #include "engine/engine.h"
 #include "graph/graph.h"
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <doctest/doctest.h>
 #include <limits>
+#include <numbers>
 #include <vector>
 
 using namespace ms::dsp;
@@ -296,6 +298,142 @@ TEST_CASE("musical configuration rejects ambiguous timing and scales") {
     REQUIRE(parsed.ok());
     CHECK_FALSE(ms::graph::compile(parsed.ast, 48000).ok());
   }
+}
+
+TEST_CASE("talbot splits a strike and moves it only after a local phase flip") {
+  Rig r("talbot");
+  auto power = [&](float x, float spread) {
+    r.input("phase") = x;
+    r.input("spread") = spread;
+    r.tick();
+    return r.output("power");
+  };
+  CHECK(power(0, 0) == 0.f);
+  r.pulse("strike");
+  for (int copies : {1, 2, 3, 4, 6, 8, 12, 16}) {
+    CAPTURE(copies);
+    const float weight = 1.f / static_cast<float>(copies);
+    const float d = copies % 2 ? weight : .5f * weight;
+    for (int i = 0; i < 48; ++i) {
+      const float expected = i % (48 / copies) == 0 ? weight : 0.f;
+      CHECK(std::abs(power(static_cast<float>(i) / 48, d) - expected) < 1e-5f);
+    }
+  }
+  CHECK(power(0, 0) == 1.f);
+  CHECK(power(.5f, 0) < 1e-12f);
+  CHECK(power(0, .25f) == .5f);
+  CHECK(r.output("real") == .5f);
+  CHECK(r.output("imag") == .5f);
+  r.pulse("turn");
+  CHECK(r.output("real") == -.5f);
+  CHECK(r.output("imag") == -.5f);
+  CHECK(power(.5f, .25f) == .5f);
+  CHECK(power(0, 0) < 1e-12f);
+  CHECK(power(.5f, 0) == 1.f);
+  power(0, .25f);
+  r.pulse("turn");
+  CHECK(power(0, 0) == 1.f);
+  CHECK(r.output("real") == 1.f);
+  CHECK(power(.5f, 0) < 1e-12f);
+}
+
+TEST_CASE("talbot opposite quarter turns give the same rhythm and opposite harmonic parity") {
+  // Compare a full period with the predicted Fourier series. Set pitch
+  // only after the edits so both oscillators start the test at phase zero.
+  for (int rate : {44100, 48000, 96000}) {
+    CAPTURE(rate);
+    Rig odd("talbot", {}, rate), even("talbot", {}, rate);
+    for (Rig *r : {&odd, &even}) {
+      r->input("freq") = 0;
+      r->pulse("strike");
+      r->input("spread") = .25f;
+      r->input("angle") = r == &odd ? .25f : -.25f;
+      r->pulse("turn");
+      r->input("spread") = 0;
+      r->input("freq") = 50;
+      r->input("v_oct") = 1;
+    }
+    double peak_odd = 0, peak_even = 0;
+    const int period = rate / 100;
+    for (int i = 0; i < period; ++i) {
+      odd.input("phase") = even.input("phase") =
+          static_cast<float>(i) / static_cast<float>(period);
+      odd.tick();
+      even.tick();
+      REQUIRE(std::abs(odd.output("power") - even.output("power")) < 1e-6f);
+      if (i == 0) CHECK(odd.output("power") == .5f);
+      const double theta = 2 * std::numbers::pi * i / period;
+      double a = 0, b = 0;
+      for (int k = 1; k <= 48; ++k) {
+        if (k % 2) a += .25 * (std::sin(k * theta) + std::cos(k * theta)) / k;
+        else b += .25 * (std::sin(k * theta) - std::cos(k * theta)) / k;
+      }
+      peak_odd = std::max(peak_odd, std::abs(a - odd.output("tone")));
+      peak_even = std::max(peak_even, std::abs(b - even.output("tone")));
+    }
+    CHECK(peak_odd < 1e-6);
+    CHECK(peak_even < 1e-6);
+  }
+}
+
+TEST_CASE("talbot arbitrary edits conserve grid power and unwind in reverse order") {
+  Rig r("talbot");
+  r.input("phase") = -.125f;
+  r.input("spread") = .375f;
+  r.pulse("strike");
+  auto edit = [&](int i, float sign) {
+    r.input("phase") = std::sin(.732f * static_cast<float>(i));
+    r.input("spread") = std::cos(.217f * static_cast<float>(i));
+    r.input("angle") = sign * .31f;
+    r.pulse("turn");
+  };
+  for (int i = 0; i < 4096; ++i) edit(i, 1);
+  double total = 0;
+  for (int j = 0; j < 48; ++j) {
+    r.input("phase") = static_cast<float>(j) / 48;
+    r.tick();
+    total += r.output("power");
+  }
+  CHECK(std::abs(total - 1) < 1e-5);
+  for (int i = 4095; i >= 0; --i) edit(i, -1);
+  r.input("phase") = .875f;
+  r.input("spread") = -.625f;
+  r.tick();
+  CHECK(r.output("real") == 1.f);
+  CHECK(std::abs(r.output("imag")) < 1e-8f);
+}
+
+TEST_CASE("talbot migrates the edited modes, oscillator and both held triggers") {
+  Rig a("talbot"), b("talbot");
+  a.pulse("strike");
+  a.input("spread") = .25f;
+  a.pulse("turn");
+  a.tick();
+  b.module->copy_state_from(*a.module);
+  a.input("spread") = 0;
+  for (int i = 0; i < 100; ++i) {
+    a.input("phase") = .5f + static_cast<float>(i) / 100;
+    b.in = a.in;
+    a.tick();
+    b.tick();
+    REQUIRE(a.out == b.out);
+    if (i == 0) CHECK(b.output("power") == 1.f);
+  }
+}
+
+TEST_CASE("talbot tapers the last audio partial without erasing the rhythm") {
+  Rig r("talbot", {}, 48000);
+  r.input("strike") = 1;
+  r.input("freq") = 22800; // 0.475 cycles/sample, only the half-gain first partial
+  for (int i = 0; i < 40; ++i) {
+    r.tick();
+    const double expected = .125 * std::sin(2 * std::numbers::pi * .475 * i);
+    CHECK(std::abs(r.output("tone") - expected) < 1e-6);
+  }
+  r.input("freq") = 25000;
+  r.tick();
+  CHECK(r.output("tone") == 0.f);
+  CHECK(r.output("power") == 1.f);
 }
 
 TEST_CASE("musical scene requests bypass glides and commit together on the "

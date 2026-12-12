@@ -1,0 +1,170 @@
+# Play a Tonnetz path through two Euclidean clocks and a pair of
+# Talbot banks. Drive clock, bar and phase from a straight transport
+# with twelve ticks per bar. Hold all controls for a whole bar.
+# edge = 0 (R), 1 (L), -3 (P). Start with 0 to enter C major.
+# record = 0 suspends the walk and reads the last chord at focus.
+# A fresh strike must start at zero spread, hence the one-sample wait.
+ink = param { default: .25 }    # -.25 reverses the refocused answer
+base = param { default: C3v }   # pitch of slot zero
+clock = input {}
+bar = input {}
+phase = input {}
+edge = input {}
+reset = input {}
+record = input { default: 1 }
+focus = input {}
+play = input { default: 1 }
+count = input { default: 5 }    # set to 0 to erase the pattern
+
+tone = output {}                # difference of the two audio fields
+low = output {}                 # all decoded notes
+high = output {}                # accents
+slot = output {}                # pitch class in octaves from C
+strength = output {}            # interference at current point
+motion = output {}              # signed change, one sample per written slot
+shared = output {}              # chord tone in both successive writings
+
+advance = logic { op: and }
+bar -> advance.a
+record -> advance.b
+
+# Count fifths from C. R stays put, L moves one fifth, P moves three
+# in the other direction. Reverse each move when leaving minor.
+minor = stepseq { steps: [0,1] }
+advance -> minor.clock
+reset -> minor.reset
+move = math { op: mult, b: -1 }
+edge -> move.a
+minor -> move.b : 2
+fifths = sh {}
+circle = math { op: wrap, b: 6 }
+fifths -> circle.a
+circle -> fifths.in
+move -> fifths.in
+advance -> fifths.trig
+
+# Strike both banks at zero on sample zero. Read each tick one sample
+# later, so even the first C can be written onto a twelve-way split.
+between = logic { op: not }
+clock -> between.a
+read = logic { op: and }
+between -> read.a
+play -> read.b
+plane = sh {}
+distance = switch { mode: addr, n: 2, in2: .04166666667, fade: 0 }
+record -> distance.addr
+focus -> distance.in1
+distance -> plane.in
+read -> plane.trig
+grid = quant { mode: clock, scale: [] }
+phase -> grid.in
+read -> grid.clock
+write = logic { op: and }
+read -> write.a
+record -> write.b
+
+# Rotate five hits in twelve, then three in those five. euclid rounds
+# its rotation, so 5r/12 - 7/8 implements floor(5(r-1)/12) here.
+r = math { op: add, a: 8 }
+circle -> r.b : 5
+pent = euclid { steps: 12, hits: 0 }
+count -> pent.hits
+tri = euclid { steps: 5, hits: 3, rot: -.875 }
+r -> pent.rot
+r -> tri.rot : .416666667
+minor -> tri.rot : -2
+bar -> pent.reset
+bar -> tri.reset
+write -> pent.clock
+pent.trig -> tri.clock
+
+# Phase in cycles. Rest 0, passing note 1/4, chord tone 1/2.
+# The next position of a 13-slot tape holds the value 12 writes ago.
+# Write only the change. Both clocks pause during an answer.
+target = math { op: add }
+pent.trig -> target.a : ink
+tri.trig -> target.b : ink
+previous = phrase { length: 13, rotate: 1 }
+target -> previous.in
+write -> previous.clock
+ring = talbot { strike: 1, angle: 0 }
+ref = talbot { strike: 1 }
+grid -> ring.phase
+grid -> ref.phase
+plane -> ring.spread
+plane -> ref.spread
+target -> ring.angle
+previous -> ring.angle : -1
+write -> ring.turn
+
+# Interference with the untouched reference is the only source of
+# notes. 3 |ring - ref|² gives 0, 1/2 or 1 at spread 1/24.
+# At zero spread the very same detector reads a Fourier pattern.
+dx = math { op: sub }
+dy = math { op: sub }
+ring.real -> dx.a
+ref.real -> dx.b
+ring.imag -> dy.a
+ref.imag -> dy.b
+xx = math { op: mult }
+yy = math { op: mult }
+dx -> xx.a
+dx -> xx.b
+dy -> yy.a
+dy -> yy.b
+weight = math { op: add }
+xx -> weight.a : 3
+yy -> weight.b : 3
+hit = logic { op: and, threshold: .3 }
+accent = logic { op: and, threshold: .75 }
+read -> hit.a
+read -> accent.a
+weight -> hit.b
+weight -> accent.b
+
+# Compare successive written bars. The absolute impulses sum to
+# 1 for R, 2 for L and 4 for P with the default five hits.
+past = phrase { length: 13, rotate: 1 }
+weight -> past.in
+write -> past.clock
+change = math { op: sub }
+weight -> change.a
+past -> change.b
+impulse = math { op: mult }
+change -> impulse.a
+past.trig -> impulse.b
+
+old = logic { op: and, threshold: .75 }
+past -> old.a
+accent -> old.b
+same = logic { op: and }
+old -> same.a
+write -> same.b
+
+pitch = sh { in: base }
+grid -> pitch.in
+hit -> pitch.trig
+pitch -> ring.v_oct
+pitch -> ref.v_oct
+
+ring.tone -> tone.in
+ref.tone -> tone.in : -1
+hit -> low.in
+accent -> high.in
+grid -> slot.in
+weight -> strength.in
+impulse -> motion.in
+same -> shared.in
+
+# The audition alternates C and Am and then lets each refocus.
+demo.t = transport { bpm: 90, beats: 3, division: 4 }
+demo.open = stepseq { steps: [1,1,1,0,1,0] }
+demo.t.bar -> demo.open.clock
+demo.open -> record
+demo.t.clock -> clock
+demo.t.bar -> bar
+demo.t.bar_phase -> phase
+demo.wood = lpg { decay: .2 }
+low -> demo.wood.strike
+tone -> demo.wood.in
+demo.wood -> demo.out.in : .6

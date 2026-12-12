@@ -1,0 +1,94 @@
+# Fifth Mirror · 84 s · twelve positions are both clock ticks and semitones
+# ./build/ratsnest render patches/fifth-mirror.patch -d 84s -o fifth-mirror.wav
+#
+#  0s  C Am C Em C Cm. Listen for five low notes and three high ones.
+# 12s  Six turns around L R P R visit every major and minor triad.
+# 60s  C, Em, G, Em, C. Between them, stop writing for a whole bar.
+#      The first answer at 62s comes back reversed at 66s, then
+#      forwards at 70s, even though the chord has changed.
+
+t = transport { bpm: 90, beats: 3, division: 4 }
+score = tracker { file: "fifth-mirror.trk" }
+t.bar -> score.clock
+net = sub { file: "lib/talbot-net.sub" }
+t.clock -> net.clock
+t.bar -> net.bar
+t.bar_phase -> net.phase
+score.cva1 -> net.edge
+score.cvb1 -> net.record
+score.cva2 -> net.play
+score.end -> net.reset
+
+# A hollow shell to the left marks a loss of emphasis and one to
+# the right marks a gain. Listen at 2s (R), 6s (L) and 10s (P).
+loss = math { op: max }
+gain = math { op: max }
+net.motion -> loss.a : -1
+net.motion -> gain.a
+outgoing = modal { ratios: [1,1.58,2.02,2.72,3.61,4.22], freq: 784hz,
+                   damping: .14, brightness: .68 }
+incoming = modal { ratios: [1,1.58,2.02,2.72,3.61,4.22], freq: 1046.5hz,
+                   damping: .14, brightness: .68 }
+loss -> outgoing.in : 5
+gain -> incoming.in : 5
+
+# The low voice plays the difference of the two audible fields.
+# Open up the filter and lengthen the echoes through the walk.
+air = func { rise: 2, fall: .5 }
+score.cvb2 -> air.in
+wood = lpg { damp: .51, decay: .12 }
+air -> wood.damp : -.34
+air -> wood.decay : .14
+net.tone -> wood.in
+net.low -> wood.strike
+
+# Let the upper three notes overlap in a little glass chord.
+poly = alloc { n: 4 }
+net.high -> poly.gate
+net.slot -> poly.voct
+C4v -> poly.voct
+glass = voice { notes: poly }
+glass.note = additive { levels: [.64,.23,.11,.065], ratios: [1,2,3.008,5.02],
+                        gain: 0, tilt: -3 }
+poly.voct -> glass.note.v_oct
+air -> glass.note.tilt : 5
+glass.env = func { rise: 4ms, fall: 2.5, curve: exp }
+poly.gate -> glass.env.trig
+glass.env -> glass.note.gain : .22
+glass.pan = channel {}
+poly.spread -> glass.pan.balance : .48
+glass.note -> glass.pan.in_l
+glass.note -> glass.pan.in_r
+
+send = vca { gain: .12 }
+air -> send.cv : .45
+wood -> send.in : .55
+glass.note -> send.in
+west = delay { time: .5, feedback: .43, mix: 1, tone: 2200 }
+east = delay { time: .833333, feedback: .36, mix: 1, tone: 2850 }
+send -> west.in
+send -> east.in
+hall = reverb { mix: 1, decay: .79, damp: .42, predelay: .03 }
+wood -> hall.in_l : .21
+glass.note -> hall.in_r : .7
+outgoing -> hall.in_l : .46
+incoming -> hall.in_r : .46
+west -> hall.in_l : .42
+east -> hall.in_r : .42
+master = sub { file: "lib/master-chain.sub", key_bus: 1, clip_drive: 1,
+               true_peak: on, ceiling: -1.2 }
+wood -> master.in_l : .75
+wood -> master.in_r : .75
+glass.pan.out_l -> master.in_l
+glass.pan.out_r -> master.in_r
+outgoing -> master.in_l : .65
+outgoing -> master.in_r : .16
+incoming -> master.in_l : .16
+incoming -> master.in_r : .65
+west -> master.in_l
+east -> master.in_r
+hall.out_l -> master.in_l
+hall.out_r -> master.in_r
+6 -> master.makeup
+master.l -> out.left
+master.r -> out.right

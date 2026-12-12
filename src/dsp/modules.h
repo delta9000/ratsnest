@@ -7,6 +7,7 @@ extern const ModuleInfo vca_info;
 extern const ModuleInfo out_info;
 extern const ModuleInfo vco_info;
 extern const ModuleInfo additive_info;
+extern const ModuleInfo talbot_info;
 extern const ModuleInfo dust_info;
 extern const ModuleInfo lfo_info;
 extern const ModuleInfo clock_info;

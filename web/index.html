@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ratsnest — A language that compiles to music</title>
+<link rel="stylesheet" href="style.css">
+<header>
+  <strong><svg viewBox="0 0 44 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.5">
+    <path d="M1 16Q10 -11 22 16T43 16 M1 16Q10 43 22 16T43 16 M1 16Q10 3 22 16T43 16 M1 16Q10 29 22 16T43 16"/>
+  </g></svg>ratsnest</strong>
+  <nav><a href="https://github.com/delta9000/ratsnest/blob/main/docs/reference/modules.md">Language ↗</a>
+  <a href="https://github.com/delta9000/ratsnest">GitHub ↗</a></nav>
+</header>
+<main>
+  <h1>A language that compiles to music<span>.</span></h1>
+  <p>Write the instrument and the score together. One change can move a beat or reshape a song.</p>
+  <section aria-label="Music compiler">
+    <div class="tools">
+      <select id="example" aria-label="Example"></select>
+      <label><input disabled id="seconds" aria-label="Duration in seconds" type="number" min="1" max="90" required>sec</label>
+      <button id="compile" disabled title="Ctrl or Cmd + Enter">Compile</button>
+    </div>
+    <div id="tabs"></div>
+    <div class="editor">
+      <pre id="numbers" aria-hidden="true"></pre>
+      <pre id="paint" aria-hidden="true"></pre>
+      <textarea disabled id="code" wrap="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-label="Source code"></textarea>
+    </div>
+    <div class="info"><output id="status">Loading examples…</output><small>48 kHz · Stereo</small></div>
+    <div id="issues" hidden></div>
+    <div class="player">
+      <button id="play" disabled aria-label="Play">▶</button>
+      <canvas id="wave" role="slider" aria-label="Seek" tabindex="0" aria-valuemin="0" aria-valuenow="0"></canvas>
+      <time id="counter">0:00</time>
+      <a id="save" aria-disabled="true">↓ WAV</a>
+      <audio id="audio"></audio>
+    </div>
+  </section>
+  <p id="cue"></p>
+</main>
+<footer>Compiled locally with WebAssembly <a href="THIRD_PARTY_NOTICES.md">Credits</a></footer>
+<script src="diagnostics.js" defer></script>
+<script src="app.js" defer></script>
+</html>
