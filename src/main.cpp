@@ -46,8 +46,8 @@ int usage() {
       "                        timeline per window (default 10s)\n"
       "      --tap NAME[=node[.port]]  also write <out>.NAME.wav from that endpoint (stereo\n"
       "                        if it has l/r or out_l/out_r) and print its stats; repeatable\n"
-#ifdef RATSNEST_PIPEWIRE
       "      --midi <file.mid>  play a Standard MIDI File into the patch's midi modules\n"
+#ifdef RATSNEST_PIPEWIRE
       "  ratsnest play   <patch> [options]   live PipeWire output; hot-reloads on save\n"
       "      --latency <N/RATE>  e.g. 256/48000\n"
       "      --rate <hz>         sample rate (default 48000)\n"
