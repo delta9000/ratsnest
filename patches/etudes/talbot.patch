@@ -28,7 +28,7 @@ hit = logic { op: and, threshold: .1 }
 t.clock -> hit.a
 ring.power -> hit.b
 pluck = lpg { damp: .32, decay: .22 }
-ring.tone -> pluck.in
+ring.tone -> pluck.in : 2.2075
 hit -> pluck.strike
 pluck -> out.in : .85
 

@@ -41,7 +41,7 @@ env = func { rise: 6ms, fall: 0 }
 lit -> env.in
 score.cvb2 -> env.fall
 wood = svf { cutoff: 430hz, res: .24 }
-ring.tone -> wood.in
+ring.tone -> wood.in : 2.2075
 env -> wood.cutoff : 3400
 bow = vca { gain: 0 }
 wood.lp -> bow.in
