@@ -11,6 +11,10 @@ namespace {
 // Fractional Talbot self-imaging, see docs/attribution.md. 48 modes give
 // orthogonal positions on both the sixteenth and the triplet grids.
 constexpr size_t kModes = 48;
+// Strikes reset and turns rotate, so the bank's energy stays sum|c_k|^2 = 48.
+// Cauchy-Schwarz then bounds |sum c_k/k| by sqrt(48 * sum 1/k^2); this gain
+// is its reciprocal, keeping `tone` inside +-1 for any sequence of edits.
+constexpr double kToneGain = 0.11325153263280698;
 using Complex = std::complex<double>;
 using Bank = std::array<Complex, kModes>;
 constexpr InputInfo kIns[] = {
@@ -75,7 +79,7 @@ class Talbot final : public Module {
       const double band = std::clamp((.5 - k * inc) / .05, 0.0, 1.0);
       tone += band * (modes_[i] * basis[i] * shift).imag() / k;
     }
-    out[3] = static_cast<float>(tone * .25);
+    out[3] = static_cast<float>(tone * kToneGain);
     phase_ = wrap(phase_ + inc);
   }
 

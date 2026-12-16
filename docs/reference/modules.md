@@ -103,7 +103,7 @@ r = talbot { strike: 1, freq: 110hz }
 t.bar_phase -> r.phase
 d -> r.spread
 pluck = lpg { decay: .16 }
-r.tone -> pluck.in
+r.tone -> pluck.in : 2
 r.power -> pluck.cv : 2
 pluck -> out.in : .6
 ```
@@ -127,10 +127,11 @@ pluck -> out.in : .6
   clock. Continuous scans have narrow peaks and smaller sidelobes.
 - `tone` reads the same dispersed bank at an independent oscillator phase.
   `freq` (220 Hz, clamped to 0..sample rate) times 2^`v_oct` (0, ±24)
-  sets the harmonic spacing. Each sine has weight 0.25/k and fades from
-  .45 to .5 times sample rate. At zero Hz the oscillator holds and can
-  output DC. The audio can exceed ±1. Sharp edits can click and fast
-  modulation can alias. The power sum says nothing about perceived volume.
+  sets the harmonic spacing. Each sine has weight 0.113/k and fades from
+  .45 to .5 times sample rate, so `tone` stays within ±1 after any edits.
+  A fresh strike peaks near ±.35, so give the cable some gain (about 2) as
+  in the example. At zero Hz the oscillator holds and can output DC. Sharp
+  edits can click and fast modulation can alias. The power sum says nothing about perceived volume.
 
 The bank, oscillator phase and trigger history survive reload. No configs.
 See [the listening experiment and equations](../research/talbot.md), or run

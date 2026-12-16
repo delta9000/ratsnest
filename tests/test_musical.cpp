@@ -300,6 +300,9 @@ TEST_CASE("musical configuration rejects ambiguous timing and scales") {
   }
 }
 
+// 1 / sqrt(48 * sum 1/k^2): the tone gain that bounds any bank to +-1.
+constexpr double kTalbotGain = 0.11325153263280698;
+
 TEST_CASE("talbot splits a strike and moves it only after a local phase flip") {
   Rig r("talbot");
   auto power = [&](float x, float spread) {
@@ -365,8 +368,8 @@ TEST_CASE("talbot opposite quarter turns give the same rhythm and opposite harmo
       const double theta = 2 * std::numbers::pi * i / period;
       double a = 0, b = 0;
       for (int k = 1; k <= 48; ++k) {
-        if (k % 2) a += .25 * (std::sin(k * theta) + std::cos(k * theta)) / k;
-        else b += .25 * (std::sin(k * theta) - std::cos(k * theta)) / k;
+        if (k % 2) a += kTalbotGain * (std::sin(k * theta) + std::cos(k * theta)) / k;
+        else b += kTalbotGain * (std::sin(k * theta) - std::cos(k * theta)) / k;
       }
       peak_odd = std::max(peak_odd, std::abs(a - odd.output("tone")));
       peak_even = std::max(peak_even, std::abs(b - even.output("tone")));
@@ -381,13 +384,17 @@ TEST_CASE("talbot arbitrary edits conserve grid power and unwind in reverse orde
   r.input("phase") = -.125f;
   r.input("spread") = .375f;
   r.pulse("strike");
+  r.input("freq") = 55;
+  float peak = 0;
   auto edit = [&](int i, float sign) {
     r.input("phase") = std::sin(.732f * static_cast<float>(i));
     r.input("spread") = std::cos(.217f * static_cast<float>(i));
     r.input("angle") = sign * .31f;
     r.pulse("turn");
+    peak = std::max(peak, std::abs(r.output("tone")));
   };
   for (int i = 0; i < 4096; ++i) edit(i, 1);
+  CHECK(peak <= 1.f);
   double total = 0;
   for (int j = 0; j < 48; ++j) {
     r.input("phase") = static_cast<float>(j) / 48;
@@ -427,7 +434,7 @@ TEST_CASE("talbot tapers the last audio partial without erasing the rhythm") {
   r.input("freq") = 22800; // 0.475 cycles/sample, only the half-gain first partial
   for (int i = 0; i < 40; ++i) {
     r.tick();
-    const double expected = .125 * std::sin(2 * std::numbers::pi * .475 * i);
+    const double expected = .5 * kTalbotGain * std::sin(2 * std::numbers::pi * .475 * i);
     CHECK(std::abs(r.output("tone") - expected) < 1e-6);
   }
   r.input("freq") = 25000;

@@ -147,8 +147,8 @@ hit -> pitch.trig
 pitch -> ring.v_oct
 pitch -> ref.v_oct
 
-ring.tone -> tone.in
-ref.tone -> tone.in : -1
+ring.tone -> tone.in : 2.2075
+ref.tone -> tone.in : -2.2075
 hit -> low.in
 accent -> high.in
 grid -> slot.in
