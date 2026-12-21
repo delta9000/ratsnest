@@ -491,3 +491,47 @@ TEST_CASE("all notes off and all sound off release every voice") {
     CHECK(high() == 1);
   }
 }
+
+TEST_CASE("editing voices or channel leaves no held note hanging") {
+  const ModuleInfo* info = find_module("midi");
+  const auto cfg = [](double voices, double channel) {
+    return Config{{"voices", number(voices)}, {"channel", number(channel)}};
+  };
+  // Holds two keys on channel 1, reloads, then releases them. Returns how many
+  // gates were high after the reload, and after the release.
+  const auto edit = [&](const Config& before, const Config& after) {
+    auto a = info->create(), b = info->create();
+    a->init(48000.0, before);
+    b->init(48000.0, after);
+    std::vector<float> outs(info->outputs.size());
+    const auto gates = [&](Module& m) {
+      int n = 0;
+      m.process(nullptr, outs.data());  // a stolen voice's one-sample gap
+      m.process(nullptr, outs.data());
+      for (int i = 0; i < 16; ++i) n += outs[static_cast<size_t>(i)] > 0.5f;
+      return n;
+    };
+    const auto send = [](Module& m, uint8_t s, uint8_t note) {
+      const uint8_t d[3] = {s, note, 100};
+      m.on_midi(d, 3);
+    };
+    send(*a, 0x90, 60);
+    send(*a, 0x90, 64);
+    gates(*a);
+    b->copy_state_from(*a);
+    const int held = gates(*b);
+    send(*b, 0x80, 60);
+    send(*b, 0x80, 64);
+    // A later edit back to 16 voices must not wake one either.
+    auto c = info->create();
+    c->init(48000.0, cfg(16, 0));
+    c->copy_state_from(*b);
+    return std::pair{held, gates(*b) + gates(*c)};
+  };
+  CHECK(edit(cfg(1, 0), cfg(4, 0)) == std::pair{1, 0});  // the sounding note plays on
+  CHECK(edit(cfg(4, 0), cfg(8, 0)) == std::pair{2, 0});
+  CHECK(edit(cfg(4, 0), cfg(1, 0)).second == 0);
+  CHECK(edit(cfg(4, 0), cfg(2, 0)).second == 0);
+  CHECK(edit(cfg(4, 1), cfg(4, 2)) == std::pair{0, 0});  // now deaf to channel 1
+  CHECK(edit(cfg(4, 1), cfg(4, 0)) == std::pair{2, 0});
+}

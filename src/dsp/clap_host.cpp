@@ -1,4 +1,5 @@
 #include "dsp/clap_host.h"
+#include "dsl/lexer.h"
 
 #include <dlfcn.h>
 
@@ -131,9 +132,8 @@ std::string text(const clap_plugin_t* p, clap_id id, double v) {
 bool parse(const clap_plugin_t* p, const Param& q, const std::string& s, double& v) {
   const auto* ext = params_ext(p);
   if (ext && ext->text_to_value(p, q.id, s.c_str(), &v)) return true;
-  char* end = nullptr;
-  v = std::strtod(s.c_str(), &end);
-  return end != s.c_str() && *end == '\0' && v >= q.min && v <= q.max;
+  const size_t n = dsl::scan_number(s, v);
+  return n > 0 && n == s.size() && v >= q.min && v <= q.max;
 }
 
 const Param* find(const std::vector<Param>& all, const std::string& name) {

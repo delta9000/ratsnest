@@ -101,8 +101,7 @@ copies `ratsnest.clap` to `~/.clap/`. `-DRATSNEST_CLAP=OFF` skips building it.
   1..127. A wildcard note-off from the host is All Notes Off. Patches written
   for a keyboard under `ratsnest play` work unchanged.
 - **Audio in.** The stereo input is mixed to mono and fed to every `extin`,
-  in the same block (no added latency). Blocks larger than 4096 frames
-  overrun `extin`'s buffer and drop the oldest input.
+  in the same block (no added latency), whatever the block size.
 - **Audio out.** `out.l` / `out.r`, unclipped float, as `render` writes it.
   The DAW mixes in float; keep a limiter in the patch if it can run hot.
 - **Sample rate.** The patch compiles at the host's rate on activation.
@@ -111,8 +110,8 @@ copies `ratsnest.clap` to `~/.clap/`. `-DRATSNEST_CLAP=OFF` skips building it.
 ### Hot-reload and errors
 
 The plugin asks the host for a 200 ms timer and polls the patch and every file
-it pulled in, as `play` does. Param edits glide; topology edits crossfade over
-50 ms. A save that fails to parse or compile logs `file:line:col: error: ...`
+it pulled in, as `play` does, including files a failed save named. Param edits
+glide; topology edits crossfade over 50 ms. A save that fails to parse or compile logs `file:line:col: error: ...`
 through the host's log and keeps the last good graph playing (rule 6). A patch
 that is broken when the project opens still loads, silent, and starts playing
 on the first good save. Hosts without timer support load the patch once and

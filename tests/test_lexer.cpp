@@ -1,4 +1,7 @@
 #include <doctest/doctest.h>
+#include <clocale>
+#include <cmath>
+#include <string>
 #include "dsl/lexer.h"
 
 using namespace ms::dsl;
@@ -89,4 +92,27 @@ TEST_CASE("note names lower to Hz; the 'v' suffix lowers to v/oct") {
   auto bad = lex("A4x");
   REQUIRE(bad.errors.size() == 1);
   CHECK(bad.errors[0].msg.find("note name") != std::string::npos);
+}
+
+TEST_CASE("numbers read the same under a comma-decimal locale") {
+  double v = 0.0;
+  CHECK(scan_number("0.5s", v) == 3);
+  CHECK(v == 0.5);
+  CHECK(scan_number("+2", v) == 2);
+  CHECK(v == 2.0);
+  CHECK(scan_number("+-2", v) == 0);
+  CHECK(scan_number("x", v) == 0);
+  CHECK(scan_number("", v) == 0);
+  CHECK(scan_number(std::string(400, '9'), v) == 400);
+  CHECK(std::isinf(v));
+
+  // A DAW may set the host's locale; ratsnest itself never does.
+  const std::string old = std::setlocale(LC_ALL, nullptr);
+  if (!std::setlocale(LC_ALL, "de_DE.UTF-8")) {
+    MESSAGE("de_DE.UTF-8 is not installed; checked in the C locale only");
+    return;
+  }
+  const auto r = lex("0.25");
+  std::setlocale(LC_ALL, old.c_str());
+  CHECK(r.tokens[0].num == 0.25);
 }

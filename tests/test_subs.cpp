@@ -485,3 +485,43 @@ TEST_CASE("composition: a chord bank stamps a sub per chord tone") {
     if (n.name.rfind("pad.v.osc#", 0) == 0) ++stamped;
   CHECK(stamped == 4);
 }
+
+TEST_CASE("a failed expansion still names its files, so a fix to one reloads") {
+  const char* patch = "v = sub { file: \"a.sub\" }\nv.x -> out.in\n";
+  auto bad = expand(patch, {{"patches/a.sub", "x = output {}\n1 -> \n"}});
+  CHECK(!bad.errors.empty());
+  CHECK(bad.files == std::vector<std::string>{"patches/a.sub"});
+  auto missing = expand(patch);
+  CHECK(!missing.errors.empty());
+  CHECK(missing.files == std::vector<std::string>{"patches/a.sub"});
+
+  auto p = dsl::parse("t = tracker { file: \"song.trk\" }\nt.voct1 -> out.in\n");
+  Diags errors;
+  std::vector<std::string> files;
+  graph::embed_tracker_files(p.ast, "patches", mem({}), files, errors);
+  CHECK(!errors.empty());
+  CHECK(files == std::vector<std::string>{"patches/song.trk"});
+}
+
+TEST_CASE("an enum value spelled like a module in the sub stays an enum value") {
+  auto e = expand("v = sub { file: \"a.sub\" }\nv.x -> out.in\n",
+                  {{"patches/a.sub", "saw = vco { wave: saw }\nx = output {}\nsaw -> x.in\n"}});
+  REQUIRE(e.errors.empty());
+  const auto* m = find_mod(e.ast, "v.saw");
+  REQUIRE(m != nullptr);
+  CHECK(find_cfg(*m, "wave")->value.str == "saw");
+  CHECK(graph::compile(e.ast, 48000.0).ok());
+}
+
+TEST_CASE("a voice error inside a sub names the sub's file") {
+  for (const char* body : {
+           "k = voice { notes: nosuch }\nk.o = vco {}\nx = output {}\nk.o -> x.in\n",
+           "m = midi { voices: 2 }\nk = voice { notes: m }\nx = output {}\n1 -> x.in\n"}) {
+    CAPTURE(body);
+    auto e = expand("v = sub { file: \"a.sub\" }\nv.x -> out.in\n", {{"patches/a.sub", body}});
+    REQUIRE(e.errors.empty());
+    const auto c = graph::compile(e.ast, 48000.0);
+    REQUIRE(!c.ok());
+    CHECK(c.errors[0].file == "patches/a.sub");
+  }
+}

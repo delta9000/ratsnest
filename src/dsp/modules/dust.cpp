@@ -14,7 +14,7 @@ class Dust final : public Module {
  public:
   void init(double rate, const Config& cfg) override {
     rate_ = rate;
-    state_ = cfg_seed(cfg);
+    rng_.seed(cfg_seed(cfg));
     hold_ = samples_per_48k(rate);
     // The click's area, amplitude x duration, fixed at one 48 kHz sample.
     area_ = static_cast<float>(rate / (48000.0 * hold_));
@@ -32,7 +32,7 @@ class Dust final : public Module {
     }
     // One Bernoulli trial per sample, with a uniform bipolar amplitude
     // conditional on an event.
-    const double u = static_cast<double>(xorshift32(state_)) / 4294967296.0;
+    const double u = static_cast<double>(xorshift32(rng_.state)) / 4294967296.0;
     const double p = std::isfinite(ins[0]) ? std::clamp(ins[0] / rate_, 0.0, 1.0) : 0.0;
     const bool event = u < p;
     outs[0] = event ? area_ * static_cast<float>(2.0 * u / p - 1.0) : 0.0f;
@@ -41,13 +41,13 @@ class Dust final : public Module {
   }
   void copy_state_from(const Module& other) override {
     const auto& o = static_cast<const Dust&>(other);
-    state_ = o.state_;
+    rng_.carry(o.rng_);
     left_ = std::min(o.left_, hold_ - 1);
     last_ = o.last_;
   }
  private:
   double rate_ = 48000;
-  uint32_t state_ = 1;
+  SeededRng rng_;
   int hold_ = 1, left_ = 0;
   float area_ = 1.0f;
   float last_ = 0.0f;

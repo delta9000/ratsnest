@@ -1,9 +1,9 @@
 #include "dsl/lexer.h"
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <string>
 #include <string_view>
 
@@ -157,7 +157,8 @@ class Lexer {
 
   void number(bool neg, int tl, int tc) {
     const std::string_view digits = take_while([](char ch) { return is_digit(ch) || ch == '.'; });
-    const double v = std::strtod(std::string(digits).c_str(), nullptr);
+    double v = 0.0;
+    scan_number(digits, v);
     const std::string unit(take_while(word_char));
     double factor = 1.0;
     Unit kind = Unit::None;
@@ -227,5 +228,13 @@ class Lexer {
 }  // namespace
 
 LexResult lex(std::string_view src) { return Lexer(src).run(); }
+
+size_t scan_number(std::string_view s, double& out) {
+  const size_t plus = s.size() > 1 && s[0] == '+' && s[1] != '-';  // from_chars takes no '+'
+  const char* begin = s.data() + plus;
+  const auto [end, ec] = std::from_chars(begin, s.data() + s.size(), out);
+  if (ec == std::errc::result_out_of_range) out = HUGE_VAL;
+  return end == begin ? 0 : static_cast<size_t>(end - s.data());
+}
 
 }  // namespace ms::dsl

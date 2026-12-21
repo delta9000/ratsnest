@@ -15,7 +15,8 @@ ports and configs are in [Modules](modules.md); the `.trk` song format is in
   input bases. Configs (waveform, mode, arrays, seed) cannot be modulated. Config value
   types and enum entries are checked before a graph is installed.
 - No normalling is implicit. Seeded modules are repeatable. Runtime state
-  survives hot reload when module name and type remain unchanged.
+  survives hot reload when module name and type remain unchanged; editing a
+  `seed` starts that seed's random stream.
 - Modules are voiced at 48 kHz and sound the same at other rates (`render
   --rate`, ratsnest.clap in a 44.1 or 96 kHz host): times, corners and decays
   are in seconds and Hz, white noise keeps its power per Hz (so at 96 kHz it

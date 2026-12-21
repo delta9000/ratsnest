@@ -74,7 +74,7 @@ class Tracker final : public Module {
     since_ = o.since_;
     last_ = o.last_;
     period_ = o.period_;
-    rng_ = o.rng_;
+    if (seed_ == o.seed_) rng_ = o.rng_;
     const int steps = song_.steps();
     if (steps == 0) return;
     step_ = std::min(o.step_, steps - 1);

@@ -17,6 +17,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include "dsl/lexer.h"
 #include "dsl/suggest.h"
 #include "dsp/clap_host.h"
 #include "engine/controller.h"
@@ -236,12 +237,12 @@ int cmd_check(const std::string& patch) {
 
 // Seconds from "90", "90s", "500ms" or "2m"; NaN for anything else, so a
 // typo is an error rather than a silently different length.
-double parse_duration(const char* s) {
-  char* end = nullptr;
-  const double v = std::strtod(s, &end);
-  const std::string unit = end;
+double parse_duration(const std::string& s) {
+  double v = 0.0;
+  const size_t n = ms::dsl::scan_number(s, v);
+  const std::string unit = s.substr(n);
   for (const auto& [u, k] : {std::pair{"", 1.0}, {"s", 1.0}, {"ms", 0.001}, {"m", 60.0}})
-    if (end != s && unit == u) return v * k;
+    if (n > 0 && unit == u) return v * k;
   return std::nan("");
 }
 
@@ -610,10 +611,10 @@ bool sleep_unless_stopped(int ms) {
 // load's file list.
 class HotReload {
  public:
-  HotReload(std::string patch, const std::vector<std::string>& files)
-      : patch_(std::move(patch)) {
-    watch(files);
-    if (!watching_)
+  HotReload(std::string patch, std::vector<std::string> files)
+      : patch_(std::move(patch)), watch_(patch_) {
+    watch_.set(std::move(files));
+    if (!watch_.ok())
       std::fprintf(stderr, "warning: cannot watch '%s'; hot-reload disabled\n",
                    patch_.c_str());
   }
@@ -621,27 +622,11 @@ class HotReload {
   // Waits ~100 ms for a save, then reloads if one arrived. With no new save,
   // applies an edit held back while an earlier reload was crossfading.
   void poll(ms::engine::Controller& ctl) {
-    if (!watching_) {
-      // poll_changed() would return immediately instead of blocking, so
-      // without this the loop spins at full CPU. Sleep to keep the same
-      // ~10 Hz cadence as the watcher-enabled path.
-      std::this_thread::sleep_for(std::chrono::milliseconds(100));
-      return;
-    }
-    if (watcher_->poll_changed(100)) reload(ctl);
+    if (watch_.poll_changed(100)) reload(ctl);
     else if (auto res = ctl.apply_pending()) finish(*res);
   }
 
  private:
-  void watch(const std::vector<std::string>& files) {
-    std::vector<std::string> want{patch_};
-    want.insert(want.end(), files.begin(), files.end());
-    if (watcher_ && want == watched_) return;
-    watched_ = std::move(want);
-    watcher_ = std::make_unique<ms::io::PatchWatcher>(watched_);
-    watching_ = watcher_->ok();
-  }
-
   void reload(ms::engine::Controller& ctl) {
     std::string src;
     if (!ms::graph::read_text_file(patch_, src)) {
@@ -652,6 +637,7 @@ class HotReload {
   }
 
   void finish(const ms::engine::Controller::LoadResult& res) {
+    watch_.set(res.files, /*keep=*/!res.ok || res.deferred);
     if (res.deferred) {
       std::fputs("\nqueued (previous reload still crossfading)\n", stderr);
       return;
@@ -662,13 +648,10 @@ class HotReload {
       return;
     }
     std::fprintf(stderr, "\nreloaded (%s)\n", res.topology ? "topology" : "params");
-    watch(res.files);
   }
 
   std::string patch_;
-  std::vector<std::string> watched_;
-  std::unique_ptr<ms::io::PatchWatcher> watcher_;
-  bool watching_ = false;
+  ms::io::WatchList watch_;
 };
 
 // Spec 7.5: PipeWire disconnects never kill the session. The output stream is

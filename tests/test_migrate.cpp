@@ -1,4 +1,6 @@
 #include <doctest/doctest.h>
+#include <string>
+#include <vector>
 #include "dsp/modules.h"
 
 using namespace ms::dsp;
@@ -720,3 +722,63 @@ TEST_CASE("limiter migrates lookahead buffer states") {
 
 
 
+
+// ---- edited configs ----------------------------------------------------------
+// A reload carries state over, but not over the very config the edit changed.
+
+static std::vector<float> run_out(Module& m, const ModuleInfo& info, int frames, int period = 0) {
+  std::vector<float> ins, out(info.outputs.size()), got;
+  for (const auto& i : info.inputs) ins.push_back(i.def);
+  for (int i = 0; i < frames; ++i) {
+    if (period > 0) ins[0] = i % period < period / 2 ? 1.0f : 0.0f;  // first input clocks
+    m.process(ins.data(), out.data());
+    got.insert(got.end(), out.begin(), out.end());
+  }
+  return got;
+}
+
+static Config seeded(double seed) { return {{"seed", ConfigValue{"", seed, {}, true}}}; }
+
+TEST_CASE("editing a seed starts the new seed's stream; keeping it carries on") {
+  for (const char* type : {"noise", "dust", "random", "turing", "bern", "grains"}) {
+    CAPTURE(type);
+    const ModuleInfo* info = find_module(type);
+    REQUIRE(info != nullptr);
+    const std::string t = type;
+    const int period = t == "turing" || t == "bern" ? 10 : 0;
+    auto old = info->create(), kept = info->create(), edited = info->create();
+    old->init(48000.0, seeded(1));
+    kept->init(48000.0, seeded(1));
+    edited->init(48000.0, seeded(2));
+    run_out(*old, *info, 5000, period);
+    kept->copy_state_from(*old);
+    edited->copy_state_from(*old);
+    const int frames = 100000;  // long enough for a few draws of a 1 Hz random
+    const auto a = run_out(*old, *info, frames, period);
+    CHECK(run_out(*kept, *info, frames, period) == a);
+    if (t != "grains")  // silent without input: only the carried half applies
+      CHECK(run_out(*edited, *info, frames, period) != a);
+  }
+}
+
+TEST_CASE("editing a phrase value replaces that slot and keeps captured ones") {
+  const ModuleInfo* info = find_module("phrase");
+  auto values = [](std::vector<double> v) {
+    return Config{{"values", ConfigValue{"", 0.0, std::move(v), false}}};
+  };
+  auto a = info->create(), b = info->create();
+  a->init(48000.0, values({0.1, 0.2, 0.3}));
+  b->init(48000.0, values({0.1, 0.9, 0.3}));
+  // in, clock, freeze, reset, length, rotate, transpose
+  float ins[7] = {0.7f, 1.0f, 0.0f, 0.0f, 3.0f, 0.0f, 0.0f}, out[7];
+  a->process(ins, out);  // captures 0.7 into slot 0
+  b->copy_state_from(*a);
+  ins[2] = 1.0f;  // freeze
+  std::vector<float> got;
+  for (int i = 0; i < 3; ++i) {
+    ins[1] = 0.0f; b->process(ins, out);
+    ins[1] = 1.0f; b->process(ins, out);
+    got.push_back(out[0]);
+  }
+  CHECK(got == std::vector<float>{0.9f, 0.3f, 0.7f});
+}

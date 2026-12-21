@@ -37,6 +37,7 @@ using ms::engine::Controller;
 using ms::engine::RtRunner;
 
 constexpr uint32_t kReloadPollMs = 200;
+constexpr uint32_t kMaxPiece = 4096;  // frames of input `extin` can hold
 
 // ---- discovery --------------------------------------------------------------
 
@@ -104,8 +105,7 @@ struct Instance {
   uint64_t clock_ns = 0;  // the runner's clock: frames processed, in ns
   std::unique_ptr<RtRunner> runner;
   std::unique_ptr<Controller> ctl;
-  std::vector<std::string> watched;
-  std::unique_ptr<ms::io::PatchWatcher> watcher;
+  std::unique_ptr<ms::io::WatchList> watch;
   ms::plugin::HostClock host_clock;  // host transport -> MIDI clock
 };
 
@@ -116,24 +116,14 @@ void say(const Instance& s, clap_log_severity sev, const std::string& msg) {
   else std::fprintf(stderr, "ratsnest: %s\n", msg.c_str());
 }
 
-// Aims the watcher at the patch plus the files it pulled in.
-void watch(Instance& s, const std::vector<std::string>& files) {
-  std::vector<std::string> want{s.desc->path};
-  want.insert(want.end(), files.begin(), files.end());
-  if (s.watcher && want == s.watched) return;
-  s.watched = std::move(want);
-  s.watcher = std::make_unique<ms::io::PatchWatcher>(s.watched);
-}
-
 // Same line:col form as `ratsnest check`; the last good graph keeps playing.
-// A good load re-aims the watcher at the patch plus every file it pulled in.
 bool report(Instance& s, const Controller::LoadResult& res) {
   for (const auto& d : res.errors)
     say(s, CLAP_LOG_ERROR, (d.file.empty() ? s.desc->path : d.file) + ":" +
         std::to_string(d.line) + ":" + std::to_string(d.col) + ": error: " + d.msg);
-  if (!res.ok || res.deferred) return false;  // deferred: a later on_timer applies it
-  watch(s, res.files);
-  return true;
+  const bool taken = res.ok && !res.deferred;  // deferred: a later on_timer applies it
+  s.watch->set(res.files, /*keep=*/!taken);
+  return taken;
 }
 
 bool load(Instance& s) {
@@ -168,8 +158,8 @@ bool p_activate(const clap_plugin_t* p, double rate, uint32_t, uint32_t) {
   s.clock_ns = 0;
   s.runner = std::make_unique<RtRunner>(rate);
   s.ctl = std::make_unique<Controller>(*s.runner, rate);
-  watch(s, {});  // before the load, so a patch that fails it can still be fixed
-  load(s);       // a bad patch still activates: silence until a good save
+  s.watch = std::make_unique<ms::io::WatchList>(s.desc->path);  // before the load can fail
+  load(s);  // a bad patch still activates: silence until a good save
   return true;
 }
 
@@ -221,13 +211,59 @@ uint64_t frames_ns(const Instance& s, uint32_t frames) {
   return static_cast<uint64_t>(std::llround(static_cast<double>(frames) * 1e9 / s.rate));
 }
 
-void push_at(Instance& s, const ms::dsp::MidiEvent& m, uint32_t frame) {
-  s.runner->push_midi(m, s.clock_ns + frames_ns(s, frame));
+// The input bus, mixed to mono, for `extin`. Pushed ahead of render, so it is
+// heard in the same block (no added latency).
+void push_audio(Instance& s, const clap_audio_buffer_t& in, uint32_t from, uint32_t frames) {
+  if (in.channel_count == 0 || !in.data32) return;
+  const float* l = in.data32[0] + from;
+  const float* r = in.data32[std::min<uint32_t>(1, in.channel_count - 1)] + from;
+  ms::engine::AudioChunk c{};
+  for (uint32_t done = 0; done < frames; done += c.len) {
+    c.len = std::min<uint32_t>(64, frames - done);
+    for (uint32_t i = 0; i < c.len; ++i) c.s[i] = 0.5f * (l[done + i] + r[done + i]);
+    s.runner->push_audio(c);
+  }
 }
+
+// One host block, rendered in as many pieces as the runner's rings need: a
+// piece never holds more input than `extin` can, and a full MIDI ring renders
+// up to the next event's frame to make room.
+class Block {
+ public:
+  Block(Instance& s, const clap_process_t* pr) : s_(s), pr_(pr) {
+    const clap_audio_buffer_t& out = pr->audio_outputs[0];
+    l_ = out.data32[0];
+    r_ = out.data32[std::min<uint32_t>(1, out.channel_count - 1)];
+  }
+
+  // Renders up to `frame`. With no frames to go it still delivers the events
+  // due now.
+  void render_to(uint32_t frame) {
+    do {
+      const uint32_t n = std::min(frame - done_, kMaxPiece);
+      if (pr_->audio_inputs_count > 0) push_audio(s_, pr_->audio_inputs[0], done_, n);
+      s_.runner->render(l_ + done_, r_ + done_, n, s_.clock_ns + frames_ns(s_, done_));
+      done_ += n;
+    } while (done_ < frame);
+  }
+
+  void push(const ms::dsp::MidiEvent& m, uint32_t frame) {
+    const uint64_t at = s_.clock_ns + frames_ns(s_, frame);
+    if (s_.runner->push_midi(m, at)) return;
+    render_to(std::clamp(frame, done_, pr_->frames_count));
+    s_.runner->push_midi(m, at);
+  }
+
+ private:
+  Instance& s_;
+  const clap_process_t* pr_;
+  float *l_, *r_;
+  uint32_t done_ = 0;
+};
 
 // Host events and the clock made from the host's transport, merged in frame
 // order: the runner delivers its MIDI ring first in, first out.
-void push_events(Instance& s, const clap_process_t* pr) {
+void push_events(Instance& s, const clap_process_t* pr, Block& block) {
   std::array<ms::plugin::ClockEvent, ms::plugin::HostClock::kMaxEvents> clock;
   const uint32_t n_clock = s.host_clock.block(pr->transport, pr->frames_count, s.rate,
                                               clock.data());
@@ -237,30 +273,16 @@ void push_events(Instance& s, const clap_process_t* pr) {
   auto clock_until = [&](uint32_t frame) {
     for (; c < n_clock && clock[c].frame <= frame; ++c) {
       const auto& e = clock[c];
-      push_at(s, {{e.data[0], e.data[1], e.data[2], 0}, e.len}, e.frame);
+      block.push({{e.data[0], e.data[1], e.data[2], 0}, e.len}, e.frame);
     }
   };
   ms::dsp::MidiEvent m{};
   for (uint32_t i = 0; i < n_host; ++i) {
     const clap_event_header_t* h = in->get(in, i);
     clock_until(h->time);
-    if (to_midi(h, m)) push_at(s, m, h->time);
+    if (to_midi(h, m)) block.push(m, h->time);
   }
   clock_until(UINT32_MAX);
-}
-
-// The input bus, mixed to mono, for `extin`. Pushed ahead of render, so it is
-// heard in the same block (no added latency).
-void push_audio(Instance& s, const clap_audio_buffer_t& in, uint32_t frames) {
-  if (in.channel_count == 0 || !in.data32) return;
-  const float* l = in.data32[0];
-  const float* r = in.data32[std::min<uint32_t>(1, in.channel_count - 1)];
-  ms::engine::AudioChunk c{};
-  for (uint32_t done = 0; done < frames; done += c.len) {
-    c.len = std::min<uint32_t>(64, frames - done);
-    for (uint32_t i = 0; i < c.len; ++i) c.s[i] = 0.5f * (l[done + i] + r[done + i]);
-    s.runner->push_audio(c);
-  }
 }
 
 clap_process_status p_process(const clap_plugin_t* p, const clap_process_t* pr) {
@@ -268,11 +290,9 @@ clap_process_status p_process(const clap_plugin_t* p, const clap_process_t* pr) 
   if (pr->audio_outputs_count == 0 || pr->audio_outputs[0].channel_count == 0)
     return CLAP_PROCESS_ERROR;
   const ms::rt::ScopedFlushDenormals ftz;
-  push_events(s, pr);
-  if (pr->audio_inputs_count > 0) push_audio(s, pr->audio_inputs[0], pr->frames_count);
-  float** out = pr->audio_outputs[0].data32;
-  float* r = out[std::min<uint32_t>(1, pr->audio_outputs[0].channel_count - 1)];
-  s.runner->render(out[0], r, pr->frames_count, s.clock_ns);
+  Block block(s, pr);
+  push_events(s, pr, block);
+  block.render_to(pr->frames_count);
   s.clock_ns += frames_ns(s, pr->frames_count);
   return CLAP_PROCESS_CONTINUE;
 }
@@ -312,7 +332,7 @@ bool note_get(const clap_plugin_t*, uint32_t index, bool is_input, clap_note_por
 void on_timer(const clap_plugin_t* p, clap_id) {
   Instance& s = *self(p);
   if (!s.ctl) return;
-  if (s.watcher && s.watcher->poll_changed(0)) {
+  if (s.watch->poll_changed(0)) {
     if (load(s)) say(s, CLAP_LOG_INFO, "reloaded " + s.desc->path);
   } else if (auto res = s.ctl->apply_pending()) {
     report(s, *res);

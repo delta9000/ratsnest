@@ -17,6 +17,7 @@ struct Group {
   std::string bound;  // the `notes:` module name
   int n = 1;
   int line = 0, col = 0;
+  std::string file;  // where the voice is declared; empty for the patch
   bool has_member = false;                 // any decl names a member of this group
   std::vector<std::string> members;        // valid member base names, e.g. "lead.osc"
   std::unordered_set<std::string> stems;   // bank stems the bound module exposes
@@ -101,8 +102,8 @@ class Expander {
   }
 
  private:
-  void err(int line, int col, std::string msg) {
-    errors_.push_back({line, col, std::move(msg), {}});
+  void err(int line, int col, std::string msg, const std::string& file) {
+    errors_.push_back({line, col, std::move(msg), file});
   }
 
   // --- Voice groups: top-level (undotted, or not under another group) -----
@@ -113,6 +114,7 @@ class Expander {
       g.name = m.name;
       g.line = m.line;
       g.col = m.col;
+      g.file = m.file;
       bind_notes(m, g);
       groups_.emplace(g.name, std::move(g));
       group_order_.push_back(m.name);
@@ -130,20 +132,22 @@ class Expander {
   void bind_notes(const dsl::ModuleDecl& voice, Group& g) {
     const dsl::ParamDecl* notes = find_param(voice, "notes");
     if (!notes || notes->value.kind != dsl::Value::Kind::Ident) {
-      err(voice.line, voice.col, "voice '" + voice.name + "' requires 'notes:' naming a bank module");
+      err(voice.line, voice.col, "voice '" + voice.name + "' requires 'notes:' naming a bank module",
+          voice.file);
       return;
     }
     g.bound = notes->value.str;
     auto bound_it = by_name_.find(g.bound);
     if (bound_it == by_name_.end()) {
-      err(notes->line, notes->col, "voice '" + voice.name + "' notes: unknown module '" + g.bound + "'");
+      err(notes->line, notes->col, "voice '" + voice.name + "' notes: unknown module '" + g.bound + "'",
+          voice.file);
       return;
     }
     const dsl::ModuleDecl& b = *bound_it->second;
     const dsp::ModuleInfo* info = dsp::find_module(b.type);
     if (!info || info->output_index("gate1") < 0) {
       err(notes->line, notes->col, "voice '" + voice.name + "' notes module '" + g.bound +
-                                       "' has no voice banks (gate1..)");
+                                       "' has no voice banks (gate1..)", voice.file);
       return;
     }
     const int n = inherited_count(b, *info);
@@ -154,7 +158,7 @@ class Expander {
       const int voice_n = count_of(*vn);
       if (voice_n != n)
         err(vn->line, vn->col, "voice '" + voice.name + "' n: " + std::to_string(voice_n) +
-                                   " does not match notes source n " + std::to_string(n));
+                                   " does not match notes source n " + std::to_string(n), voice.file);
     }
   }
 
@@ -179,7 +183,8 @@ class Expander {
       if (g.empty()) continue;  // plain dotted module, not a voice member
       groups_[g].has_member = true;  // counts toward membership even if invalid
       if (m.type == "voice") {
-        err(m.line, m.col, "voice member '" + m.name + "' may not itself be a voice (nested groups)");
+        err(m.line, m.col, "voice member '" + m.name + "' may not itself be a voice (nested groups)",
+            m.file);
         continue;
       }
       member_group_[m.name] = g;
@@ -187,7 +192,8 @@ class Expander {
     }
     for (const auto& gn : group_order_)
       if (!groups_[gn].has_member)
-        err(groups_[gn].line, groups_[gn].col, "voice group '" + gn + "' has no members");
+        err(groups_[gn].line, groups_[gn].col, "voice group '" + gn + "' has no members",
+            groups_[gn].file);
   }
 
   // Each member once per voice as `<member>#<i>`; voice decls dropped.

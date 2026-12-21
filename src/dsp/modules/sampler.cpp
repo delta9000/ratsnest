@@ -119,8 +119,14 @@ class Sampler final : public Module {
     // A reload may have loaded a shorter buffer; keep the read positions valid.
     if (pos_ >= static_cast<double>(len_)) {
       pos_ = 0.0;
-      playing_ = false;
+      playing_ = playing_ && loop_ && len_ > 0;
       old_left_ = 0.0f;
+    }
+    // Nothing would ever start these without a trig: a file that was missing
+    // before the edit, and a finished one-shot that now loops.
+    if (!playing_ && len_ > 0 && (o.len_ == 0 || (loop_ && !o.loop_))) {
+      pos_ = 0.0;
+      playing_ = true;
     }
   }
 

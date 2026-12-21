@@ -43,8 +43,8 @@ class Grains final : public Module {
   void init(double rate, const Config& cfg) override {
     rate_ = static_cast<float>(rate);
     const double secs = std::clamp(cfg_num(cfg, "secs", 4.0), 0.25, 60.0);
-    const auto seed = static_cast<uint32_t>(cfg_num(cfg, "seed", 1.0));
-    rng_ = seed ? seed : 1u;  // xorshift must never hold zero
+    seed_ = static_cast<uint32_t>(cfg_num(cfg, "seed", 1.0));
+    rng_ = seed_ ? seed_ : 1u;  // xorshift must never hold zero
 
     file_ = cfg_str(cfg, "file", "");
     if (!file_.empty()) {
@@ -154,7 +154,7 @@ class Grains final : public Module {
     tail_ = o.tail_;
     tail_len_ = o.tail_len_;
     xfade_pos_ = o.xfade_pos_;
-    rng_ = o.rng_;
+    if (seed_ == o.seed_) rng_ = o.rng_;
     countdown_ = o.countdown_;
     norm_ = o.norm_;
     grains_ = o.grains_;
@@ -336,6 +336,7 @@ class Grains final : public Module {
   bool was_frozen_ = false;
   RisingEdge trig_edge_;
   double countdown_ = 0.0;
+  uint32_t seed_ = 1u;
   uint32_t rng_ = 1;
   float norm_ = 1.0f;
   float norm_a_ = 0.0f;

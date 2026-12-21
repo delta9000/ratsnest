@@ -137,10 +137,10 @@ struct Session {
   void run() { Events ev; run(ev); }
 
   // Fires the host timer until the plugin's output changes from `before`.
-  bool reload_until(float before) {
+  bool reload_until(float before, int tries = 100) {
     const auto* t = static_cast<const clap_plugin_timer_support_t*>(
         p->get_extension(p, CLAP_EXT_TIMER_SUPPORT));
-    for (int i = 0; i < 100; ++i) {
+    for (int i = 0; i < tries; ++i) {
       t->on_timer(p, host.timer);
       for (int b = 0; b < 20; ++b) run();  // past the 50ms crossfade
       if (std::abs(l.back() - before) > 1e-4f) return true;
@@ -279,6 +279,59 @@ TEST_CASE("a patch that was broken when activated plays once it is fixed") {
   CHECK(s.reload_until(0.0f));
   CHECK(s.l.back() == doctest::Approx(0.5f));
   write_file(g_dir / "broken.patch", kBroken);
+}
+
+TEST_CASE("fixing the broken sub a failed save named reloads the patch") {
+  write_file(g_dir / "keys.patch", "1 -> out.in : 0.5\n");
+  Session s("org.ratsnest.patch.keys");
+  s.run();
+  REQUIRE(s.l.back() == doctest::Approx(0.5f));
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  write_file(g_dir / "part.sub", "x = output {}\n1 -> x.in\nbad = nosuch {}\n");
+  write_file(g_dir / "keys.patch", "v = sub { file: \"part.sub\" }\nv.x -> out.in\n");
+  const auto reported = [&] {
+    for (const auto& line : s.host.logs)
+      if (line.find("part.sub:3:") != std::string::npos) return true;
+    return false;
+  };
+  for (int i = 0; i < 20 && !reported(); ++i) s.reload_until(0.5f, 5);
+  REQUIRE(reported());
+  write_file(g_dir / "part.sub", "x = output {}\n1 -> x.in : 0.25\n");
+  CHECK(s.reload_until(0.5f));
+  CHECK(s.l.back() == doctest::Approx(0.25f));
+  write_file(g_dir / "keys.patch", kKeys);
+}
+
+TEST_CASE("an effect hears every frame of a block larger than extin's buffer") {
+  Session s("org.ratsnest.patch.fx", 10000);
+  for (int block = 0; block < 2; ++block) {
+    for (size_t i = 0; i < s.in_l.size(); ++i)
+      s.in_l[i] = s.in_r[i] = 0.25f * std::sin(0.05f * static_cast<float>(i));
+    s.run();
+    size_t wrong = 0;
+    for (size_t i = 0; i < s.l.size(); ++i) wrong += std::abs(s.l[i] - 2 * s.in_l[i]) > 1e-6f;
+    CHECK(wrong == 0);
+  }
+}
+
+TEST_CASE("a block with more events than the MIDI ring holds loses none") {
+  Session s("org.ratsnest.patch.keys", 2048);
+  Events ev;
+  for (uint32_t i = 0; i < 500; ++i) {  // on at 4i, off at 4i + 2
+    ev.note(CLAP_EVENT_NOTE_ON, 4 * i, 60);
+    ev.note(CLAP_EVENT_NOTE_OFF, 4 * i + 2, 60);
+  }
+  s.run(ev);
+  size_t wrong = 0;
+  for (size_t i = 0; i < s.l.size(); ++i)
+    wrong += (s.l[i] > 0.25f) != (i < 2000 && i % 4 < 2);
+  CHECK(wrong == 0);
+
+  for (int i = 0; i < 700; ++i) ev.note(i % 2 ? CLAP_EVENT_NOTE_OFF : CLAP_EVENT_NOTE_ON, 100, 60);
+  ev.note(CLAP_EVENT_NOTE_ON, 100, 62);  // all on one frame: the last one stands
+  s.run(ev);
+  CHECK(first_nonzero(s.l) == 100);
+  CHECK(s.l.back() == doctest::Approx(0.5f));
 }
 
 #if defined(__SSE2__)

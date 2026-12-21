@@ -28,6 +28,7 @@ public:
     const auto &v = cfg_arr(cfg, "values");
     for (size_t i = 0; i < std::min(v.size(), memory_.size()); ++i)
       memory_[i] = static_cast<float>(v[i]);
+    values_ = memory_;
   }
   void process(const float *in, float *out) override {
     const bool clock = in[1] > .5f, reset = in[3] > .5f;
@@ -59,14 +60,18 @@ public:
   }
   void copy_state_from(const Module &other) override {
     const auto &o = static_cast<const Phrase &>(other);
-    memory_ = o.memory_;
+    // A slot whose `values:` entry was edited takes the new value; the rest
+    // keep what was captured.
+    for (size_t i = 0; i < memory_.size(); ++i)
+      if (values_[i] == o.values_[i])
+        memory_[i] = o.memory_[i];
     position_ = o.position_;
     clock_ = o.clock_;
     reset_ = o.reset_;
   }
 
 private:
-  std::array<float, 256> memory_{};
+  std::array<float, 256> memory_{}, values_{};  // values_: as configured
   int position_ = -1;
   bool clock_ = false, reset_ = false;
 };

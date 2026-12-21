@@ -256,8 +256,8 @@ length); integer `rotate` shifts the read position, leaving write position alone
 and `eoc` mark clock edges and wraps; `position` is the zero-based write/play step.
 Rising `reset` rewinds without erasing memory; a coincident clock reads/writes
 step zero. Frozen playback, read rotation, and transpose remain independent.
-Live memory and position survive reload; `values` is initialization data, so
-changing it on a migrated instance does not replace the captured phrase.
+Live memory and position survive reload. Editing an entry of `values` replaces
+that slot; slots whose entry did not change keep what was captured.
 
 ## `div`
 
@@ -737,7 +737,9 @@ rule (`alloc`/`midi` expose only banks so `poly.voct` can resolve to
   drive a `piano`'s or `soundboard`'s `pedal`. `channel` `0` = omni (default), else `1..16`; velocity-0
   note-ons are note-offs. CC 123 (All Notes Off, also implied by 124..127)
   releases every key, still honoring a held pedal; CC 120 (All Sound Off)
-  drops every gate at once. All tracker state survives hot reload.
+  drops every gate at once. All tracker state survives hot reload. Editing
+  `voices` or `channel` releases the held notes the new setting cannot track
+  (fewer voices, one voice, another channel), so none hangs.
 
 ## `dcblock`
 
@@ -945,6 +947,8 @@ folding back as inharmonic tones; at or below unity it reads the file itself. A 
 edge on `trig` restarts from the beginning at full level while a voice still
 sounding fades out over a fixed 5 ms (a second read head, no allocation), so a
 retrigger does not click; with nothing patched to `trig` it plays once at load.
+A live edit that turns `loop` on, or names a file where the last one was
+missing, starts it too.
 Config `loop`: `off` stops at the end and emits a one-sample `eos` pulse; `on`
 wraps. Both seams — the loop wrap and the end of a one-shot — slew out their
 step over 5 ms instead of cutting (the output stays continuous; timing and

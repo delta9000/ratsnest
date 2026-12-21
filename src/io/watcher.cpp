@@ -92,7 +92,10 @@ bool PatchWatcher::settled() {
 }
 
 bool PatchWatcher::poll_changed(int timeout_ms) {
-  if (fd_ < 0) return false;
+  if (fd_ < 0) {
+    poll(nullptr, 0, timeout_ms);  // no inotify: keep the caller's cadence
+    return false;
+  }
 
   rearm();
   drain();
@@ -110,6 +113,18 @@ bool PatchWatcher::poll_changed(int timeout_ms) {
     drain();
   }
   return settled();
+}
+
+WatchList::WatchList(std::string patch) : patch_(std::move(patch)) { set({}); }
+
+void WatchList::set(std::vector<std::string> files, bool keep) {
+  files.push_back(patch_);
+  if (keep) files.insert(files.end(), paths_.begin(), paths_.end());
+  std::sort(files.begin(), files.end());
+  files.erase(std::unique(files.begin(), files.end()), files.end());
+  if (files == paths_) return;
+  paths_ = std::move(files);
+  watcher_ = std::make_unique<PatchWatcher>(paths_);
 }
 
 }  // namespace ms::io

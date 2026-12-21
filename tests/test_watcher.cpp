@@ -30,7 +30,7 @@ struct TmpPatch {
   }
 };
 
-static bool changed_within(PatchWatcher& w, int total_ms) {
+static bool changed_within(auto& w, int total_ms) {
   auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(total_ms);
   while (std::chrono::steady_clock::now() < end)
     if (w.poll_changed(20)) return true;
@@ -186,4 +186,24 @@ TEST_CASE("files in one folder are all watched, however its path is spelled") {
   CHECK(changed_within(w, 2000));
   t.write("b = vca\n");
   CHECK(changed_within(w, 2000));
+}
+
+TEST_CASE("a failed edit's files join the watch until one takes") {
+  TmpPatch t;
+  const fs::path a = t.dir / "a.sub", b = t.dir / "b.sub";
+  const auto save = [](const fs::path& p) { std::ofstream(p) << "x = output {}\n"; };
+  save(a);
+  save(b);
+  ms::io::WatchList w(t.file.string());
+  w.set({a.string()});
+  save(b);
+  CHECK(!changed_within(w, 150));
+  w.set({b.string()}, /*keep=*/true);
+  save(b);
+  CHECK(changed_within(w, 2000));
+  save(a);
+  CHECK(changed_within(w, 2000));
+  w.set({b.string()});
+  save(a);
+  CHECK(!changed_within(w, 150));
 }

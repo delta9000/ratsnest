@@ -16,7 +16,7 @@ class Random final : public Module {
  public:
   void init(double rate, const Config& cfg) override {
     rate_ = rate;
-    state_ = cfg_seed(cfg);
+    rng_.seed(cfg_seed(cfg));
     phase_ = 0.0f;
     prev_ = draw();
     next_ = draw();
@@ -39,17 +39,17 @@ class Random final : public Module {
 
   void copy_state_from(const Module& other) override {
     const auto& o = static_cast<const Random&>(other);
-    state_ = o.state_;
+    rng_.carry(o.rng_);
     phase_ = o.phase_;
     prev_ = o.prev_;
     next_ = o.next_;
   }
 
  private:
-  float draw() { return 2.0f * unit_float(xorshift32(state_)) - 1.0f; }
+  float draw() { return 2.0f * unit_float(xorshift32(rng_.state)) - 1.0f; }
 
   double rate_ = 48000.0;
-  std::uint32_t state_ = 0x9E3779B9u;
+  SeededRng rng_;
   double phase_ = 0.0;
   float prev_ = 0.0f;
   float next_ = 0.0f;

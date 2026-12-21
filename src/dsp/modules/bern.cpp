@@ -21,7 +21,7 @@ class Bern final : public Module {
 public:
   void init(double, const Config &cfg) override {
     state_ = cfg_seed(cfg);
-    seed_ = state_;
+    config_seed_ = seed_ = state_;
   }
   void process(const float *ins, float *outs) override {
     const bool reset = ins[2] > .5f, reroll = ins[4] > .5f;
@@ -46,9 +46,11 @@ public:
   }
   void copy_state_from(const Module &other) override {
     const auto &o = static_cast<const Bern &>(other);
-    state_ = o.state_;
-    seed_ = o.seed_;
-    position_ = o.position_;
+    if (config_seed_ == o.config_seed_) {  // a new `seed:` starts its own loop
+      state_ = o.state_;
+      seed_ = o.seed_;
+      position_ = o.position_;
+    }
     value_ = o.value_;
     prev_reset_ = o.prev_reset_;
     prev_reroll_ = o.prev_reroll_;
@@ -72,7 +74,8 @@ private:
     position_ = length > 0 ? position_ + 1 : 0;
   }
   std::uint32_t state_ = 0x9E3779B9u;
-  std::uint32_t seed_ = 0x9E3779B9u;
+  std::uint32_t seed_ = 0x9E3779B9u;         // what reset rewinds to; reroll moves it
+  std::uint32_t config_seed_ = 0x9E3779B9u;  // `seed:` as written
   int position_ = 0;
   float value_ = 0;
   bool prev_reset_ = false, prev_reroll_ = false;

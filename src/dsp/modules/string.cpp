@@ -98,7 +98,7 @@ class StringModule final : public Module {
     iir_ = o.iir_;
     exciter_ = o.exciter_;
     plucker_.copy_from(o.plucker_);
-    noise_rng_ = o.noise_rng_;
+    noise_rng_.carry(o.noise_rng_);
     exc_dc_ = o.exc_dc_;
     bridge_dc_ = o.bridge_dc_;
     delay_ = o.delay_;
