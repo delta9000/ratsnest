@@ -136,7 +136,8 @@ Iterate on numbers, not vibes. Two or three passes converges.
   go in a plain-text tracker file; the patch stays about sound.
   `docs/reference/tracker-format.md` has the format, `docs/explanation/patch-craft.md` "Writing a
   song with tracker" the craft (vary a riff with
-  `pattern back = riff rev` and `riff%4:back` before writing a second one), `patches/tracker/` three worked songs (chords, groove, ambient).
+  `pattern back = riff rev` and `riff%4:back` before writing a second one,
+  and harmonize it with `key E minor` and `riff^-2d`), `patches/tracker/` three worked songs (chords, groove, ambient).
 - **Arrangement grid.** (Pre-tracker; still right for a lane of levels.) `stepseq` lanes on `t.bar`, of 0..1 levels → `func`
   (nothing on `trig`, so it slews) → `vca.cv`. One lane per element. Asymmetric
   rise/fall is the trick: risers rise for seconds and fall in 0.4 s.
