@@ -274,3 +274,18 @@ TEST_CASE("reverb: hot reload migrates the hall tail") {
   CHECK(b.out[0] == a.out[0]);
   CHECK(b.out[1] == a.out[1]);
 }
+
+TEST_CASE("reverb: a live size or model edit keeps every line in bounds") {
+  struct Edit { const char *from, *to; double from_size, to_size; };
+  // Run long enough for each long line's position to pass the short one's end.
+  for (const Edit& e : {Edit{"hall", "hall", 4.0, 0.25}, Edit{"hall", "hall", 1.0, 0.7},
+                        Edit{"hall", "hall", 0.5, 2.0}, Edit{"hall", "plate", 4.0, 0.25},
+                        Edit{"plate", "hall", 4.0, 0.25}}) {
+    Rig a(cfg(e.from, e.from_size)), b(cfg(e.to, e.to_size));
+    for (int i = 0; i < 17000; ++i) a.tick(0.3f, -0.3f);
+    b.m->copy_state_from(*a.m);
+    for (int i = 0; i < 300000; ++i) b.tick(0.0f, 0.0f);
+    CHECK(std::isfinite(b.out[0]));
+    CHECK(std::abs(b.out[0]) < 0.5f);
+  }
+}

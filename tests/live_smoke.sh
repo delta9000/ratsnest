@@ -4,8 +4,8 @@
 # Starts a private PipeWire + WirePlumber (null sink, no hardware, its own
 # runtime dir), then checks what offline tests cannot reach: the output
 # stream really plays, a saved edit hot-reloads, a bad save keeps the last
-# good graph playing, MIDI from another PipeWire client sounds on pitch, and
-# Ctrl-C exits cleanly. Skips (exit 77) where PipeWire is not installed.
+# good graph playing, MIDI from another PipeWire client sounds on pitch, a
+# PipeWire restart brings every port back, and Ctrl-C exits cleanly. Skips (exit 77) where PipeWire is not installed.
 #
 # usage: live_smoke.sh <ratsnest binary>
 set -u
@@ -61,6 +61,17 @@ wireplumber.profiles = {
 }
 EOF
 
+start_server() {
+  pipewire >>"$work/pipewire.log" 2>&1 &
+  server=$!
+  pids+=($server)
+  wait_for 5 pw-cli info 0 || { echo "FAIL  pipewire did not start"; cat "$work/pipewire.log"; exit 1; }
+  wireplumber >>"$work/wireplumber.log" 2>&1 &
+  manager=$!
+  pids+=($manager)
+  wait_for 5 sink_up || { echo "FAIL  null sink missing"; cat "$work/wireplumber.log"; exit 1; }
+}
+
 pids=()
 cleanup() {
   for p in "${pids[@]}"; do kill "$p" 2>/dev/null; done
@@ -83,13 +94,8 @@ wait_for() {
   return 1
 }
 
-pipewire >"$work/pipewire.log" 2>&1 &
-pids+=($!)
-wait_for 5 pw-cli info 0 || { echo "FAIL  pipewire did not start"; cat "$work/pipewire.log"; exit 1; }
-wireplumber >"$work/wireplumber.log" 2>&1 &
-pids+=($!)
 sink_up() { pw-link -i | grep -q '^smoke-sink:playback_FL$'; }
-wait_for 5 sink_up || { echo "FAIL  null sink missing"; cat "$work/wireplumber.log"; exit 1; }
+start_server
 
 # measure <label>: record a second of the sink and print "peak hz".
 measure() {
@@ -189,6 +195,16 @@ if wait_for 5 cat_port && pw-link pw-cat:output_1 ratsnest-midi:midi-in; then
 else
   bad "could not link a MIDI client to ratsnest-midi:midi-in"
 fi
+
+# --- PipeWire restart ------------------------------------------------------------
+kill "$manager" "$server"
+wait "$manager" "$server" 2>/dev/null
+start_server
+if wait_for 15 linked; then pass "output reconnects after PipeWire restarts"; else bad "output never came back"; fi
+if wait_for 5 midi_port; then pass "MIDI input reconnects too"; else bad "MIDI input never came back"; fi
+capture_port() { pw-link -i | grep -q '^ratsnest-capture:'; }
+if wait_for 5 capture_port; then pass "audio capture reconnects too"; else bad "capture never came back"; fi
+
 kill -INT "$play"
 wait "$play" || bad "MIDI play exited $? on Ctrl-C"
 

@@ -16,8 +16,8 @@ class RtRunner;
 // contract.
 //
 // Lifecycle mirrors MidiIn: constructed once by the play path alongside the
-// PipewireOut audio stream, and lives for the whole session so the capture port
-// (and any patchbay connection) survives hot-reload. The offline render path
+// PipewireOut audio stream, and made again only if PipeWire drops it, so the
+// capture port (and any patchbay connection) survives hot-reload. The offline render path
 // never constructs an AudioIn, so `extin` outputs silence there.
 class AudioIn {
  public:

@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <deque>
 #include <limits>
 #include <unistd.h>
@@ -680,15 +681,15 @@ class AudioOut {
   }
   const ms::engine::PipewireOut& pw() const { return *pw_; }
 
-  // Returns false only when Ctrl-C interrupted a reconnect.
-  bool supervise() {
+  enum class Health { Ok, Reopened, Interrupted };  // Interrupted: by Ctrl-C
+  Health supervise() {
     const std::string reason = failure();
-    if (reason.empty()) return true;
+    if (reason.empty()) return Health::Ok;
     std::fprintf(stderr, "\nwarning: PipeWire: %s -- reconnecting...\n", reason.c_str());
     pw_.reset();
-    if (!sleep_unless_stopped(2000)) return false;
+    if (!sleep_unless_stopped(2000)) return Health::Interrupted;
     open();
-    return true;
+    return Health::Reopened;
   }
 
   void warn_rate_mismatch() {
@@ -740,6 +741,34 @@ class AudioOut {
   bool warned_rate_ = false;
 };
 
+// A MIDI or capture input. It lives through every hot-reload, so its port and
+// any patchbay link to it do too, and is opened again only after it dropped or
+// PipeWire itself went away. A refused port is not fatal: play goes on without.
+template <class In>
+class Input {
+ public:
+  explicit Input(std::function<std::unique_ptr<In>()> open)
+      : open_(std::move(open)), in_(open_()) {}
+  std::string error() const { return in_->error(); }
+
+  // `reopen_on_failure` arms one reopen; so does having been connected. One is
+  // enough: it waits for `server_up`, and a success arms the next.
+  void reopen_on_failure() { armed_ = true; }
+  void tend(bool server_up) {
+    if (in_->ok()) armed_ = true;
+    else if (armed_ && server_up) {
+      armed_ = false;
+      in_.reset();
+      in_ = open_();
+    }
+  }
+
+ private:
+  std::function<std::unique_ptr<In>()> open_;
+  std::unique_ptr<In> in_;
+  bool armed_ = false;
+};
+
 void warn_unavailable(const std::string& err, const char* what, const char* effect) {
   if (!err.empty())
     std::fprintf(stderr, "warning: %s unavailable (%s); %s\n", what, err.c_str(), effect);
@@ -786,20 +815,18 @@ int cmd_play(const std::string& patch, int argc, char** argv) {
 
   AudioOut out(runner, o.latency, o.rate);
 
-  // Constructed once for the whole play session and never touched again:
-  // the port (and any patchbay connection to a controller) must survive
-  // every hot-reload below (midi spec §4). A refused port is a guarded,
-  // non-fatal condition -- keep playing audio-only (design rule 6 spirit).
   // error() is only ever set by a definite failure (port/filter refused at
   // connect time, or a later ERROR state); unlike ok() it does not race the
   // async PipeWire connection handshake, so it is safe to check once, right
   // here, without waiting.
-  ms::engine::MidiIn midi_in("ratsnest-midi", runner);
+  Input<ms::engine::MidiIn> midi_in(
+      [&] { return std::make_unique<ms::engine::MidiIn>("ratsnest-midi", runner); });
   warn_unavailable(midi_in.error(), "MIDI input", "continuing audio-only");
 
-  // Audio capture for `extin`, same lifecycle and non-fatal contract as MidiIn.
-  ms::engine::AudioIn audio_in("ratsnest-capture", runner,
-                               static_cast<uint32_t>(o.rate));
+  Input<ms::engine::AudioIn> audio_in([&] {
+    return std::make_unique<ms::engine::AudioIn>("ratsnest-capture", runner,
+                                                 static_cast<uint32_t>(o.rate));
+  });
   warn_unavailable(audio_in.error(), "audio capture", "extin will be silent");
 
   HotReload reload(patch, first.files);
@@ -811,7 +838,14 @@ int cmd_play(const std::string& patch, int argc, char** argv) {
     reload.poll(ctl);
     ctl.drain_retired();
     print_status(runner, out.pw(), o.watch != nullptr, ctl.watch_available());
-    if (!out.supervise()) break;
+    const AudioOut::Health health = out.supervise();
+    if (health == AudioOut::Health::Interrupted) break;
+    if (health == AudioOut::Health::Reopened) {
+      midi_in.reopen_on_failure();
+      audio_in.reopen_on_failure();
+    }
+    midi_in.tend(out.pw().ok());
+    audio_in.tend(out.pw().ok());
     out.warn_rate_mismatch();
   }
   std::fputs("\n", stderr);

@@ -6,6 +6,9 @@
 
 namespace ms::io {
 
+// Watches files through their folders. A folder that is moved away, deleted or
+// replaced (a git checkout) is picked up again when its path comes back; ok()
+// is false meanwhile, and poll_changed() still waits out its timeout.
 class PatchWatcher {
  public:
   explicit PatchWatcher(const std::string& patch_path);
@@ -23,7 +26,7 @@ class PatchWatcher {
     std::string dir;
     std::unordered_set<std::string> bases;
   };
-  void arm(DirWatch& w);
+  void rearm();
   void drain();
   bool settled();
 

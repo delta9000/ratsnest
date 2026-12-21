@@ -156,3 +156,34 @@ TEST_CASE("watcher fires for any of several files") {
   CHECK(changed_within(w, 2000));
   fs::remove_all(dir);
 }
+
+TEST_CASE("a folder that is replaced is watched again, and its files reload") {
+  TmpPatch t;
+  PatchWatcher w(t.file.string());
+  REQUIRE(w.ok());
+  fs::remove_all(t.dir);
+
+  // While it is missing, a poll waits instead of spinning the play loop.
+  CHECK(!w.poll_changed(0));
+  const auto start = std::chrono::steady_clock::now();
+  CHECK(!w.poll_changed(60));
+  CHECK(std::chrono::steady_clock::now() - start >= std::chrono::milliseconds(50));
+
+  fs::create_directories(t.dir);
+  t.write("b = vca\n");
+  CHECK(changed_within(w, 2000));
+  CHECK(w.ok());
+  t.write("c = vca\n");
+  CHECK(changed_within(w, 2000));
+}
+
+TEST_CASE("files in one folder are all watched, however its path is spelled") {
+  TmpPatch t;
+  const fs::path sub = t.dir / "." / "voice.sub";
+  PatchWatcher w({t.file.string(), sub.string()});
+  REQUIRE(w.ok());
+  { std::ofstream f(sub); f << "x = output {}\n"; }
+  CHECK(changed_within(w, 2000));
+  t.write("b = vca\n");
+  CHECK(changed_within(w, 2000));
+}

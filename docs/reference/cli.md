@@ -95,7 +95,9 @@ The status line shows a peak meter per side, the xrun count, and the
 watched value. `play` also opens a PipeWire MIDI input port
 (`ratsnest-midi`) that feeds every `midi` module, and an audio capture
 stream (`ratsnest-capture`) that feeds every `extin`. If either cannot be
-opened, a warning prints and playback continues without it. The device
+opened, a warning prints and playback continues without it. If PipeWire
+restarts, all three reconnect; cables you patched to them by hand need
+linking again. The device
 boundary clamps output to ±1; nothing inside the graph does.
 
 **Hot-reload.** `play` watches the patch and every file it pulled in
@@ -110,6 +112,8 @@ boundary clamps output to ±1; nothing inside the graph does.
   sequencer and tracker position).
 - A patch that fails to parse or compile prints `file:line:col` errors and
   the previous graph keeps playing (design rule 6).
+- A folder that is deleted or replaced (a git checkout) is watched again when
+  its path comes back, and its files reload.
 
 Ctrl-C quits.
 

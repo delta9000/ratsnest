@@ -7,7 +7,11 @@
 #include <doctest/doctest.h>
 #include <clap/clap.h>
 #include <dlfcn.h>
+#if defined(__SSE2__)
+#include <xmmintrin.h>
+#endif
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -153,6 +157,7 @@ size_t first_nonzero(const std::vector<float>& v) {
 }
 
 const char* kKeys = "mid = midi {}\nmid.gate1 -> out.in : 0.5\n";
+const char* kBroken = "osc = nonexistent {}\nosc -> out.in\n";
 const char* kFx = "x = extin {}\nx -> out.in : 2\n";
 
 const clap_plugin_descriptor_t* descriptor(uint32_t i) {
@@ -266,6 +271,29 @@ TEST_CASE("a broken patch still instantiates, silent, with line:col in the log")
   CHECK(located);
 }
 
+TEST_CASE("a patch that was broken when activated plays once it is fixed") {
+  Session s("org.ratsnest.patch.broken");
+  s.run();
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  write_file(g_dir / "broken.patch", "1 -> out.in : 0.5\n");
+  CHECK(s.reload_until(0.0f));
+  CHECK(s.l.back() == doctest::Approx(0.5f));
+  write_file(g_dir / "broken.patch", kBroken);
+}
+
+#if defined(__SSE2__)
+TEST_CASE("denormals flush while the plugin runs, and the host's mode comes back") {
+  Session s("org.ratsnest.patch.fx");
+  std::fill(s.in_l.begin(), s.in_l.end(), 1e-40f);
+  s.in_r = s.in_l;
+  const unsigned host_mode = _mm_getcsr() & ~0x8040u;  // flush and zero modes off
+  _mm_setcsr(host_mode);
+  s.run();
+  CHECK((_mm_getcsr() & 0x8040u) == 0u);
+  CHECK(first_nonzero(s.l) == s.l.size());
+}
+#endif
+
 int main(int argc, char** argv) {
   if (argc < 3) {
     std::fprintf(stderr, "usage: clap_host_test <ratsnest.clap> <scratch dir>\n");
@@ -277,7 +305,7 @@ int main(int argc, char** argv) {
   fs::create_directories(g_dir);
   write_file(g_dir / "keys.patch", kKeys);
   write_file(g_dir / "fx.patch", kFx);
-  write_file(g_dir / "broken.patch", "osc = nonexistent {}\nosc -> out.in\n");
+  write_file(g_dir / "broken.patch", kBroken);
   write_file(g_dir / "notes.txt", "not a patch\n");
   setenv("RATSNEST_PLUGIN_DIR", g_dir.c_str(), 1);
 
