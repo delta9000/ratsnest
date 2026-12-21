@@ -51,6 +51,13 @@ order |: verse+beat*3       # '|:' = loop point; without one the song ends
   until first written); `cva`/`cvb`/`cvd` take numbers or note names (0
   until written). Note names are uppercase.
   **Every value holds until changed.**
+- `key <root> <scale>` names the scale that `^Nd` steps through, for the
+  patterns written after it. The root is a note without an octave (`E`,
+  `Fs`, `Bb`); the scale is `major`, `minor`, `dorian`, `phrygian`,
+  `lydian`, `mixolydian`, `locrian`, or its semitones rising from 0
+  (`key A 0 2 3 5 7 8 11`). Optional; the first one comes before the first
+  pattern, and a later one changes the key for what follows. It changes no
+  note by itself.
 - `order` entries: `name`, `a+b` (layers: the first sets the step length,
   the others loop inside it and may not be longer, which is an error rather
   than a silent cut: list the longest layer first; tracks must not overlap),
@@ -66,6 +73,15 @@ All resolved when the file loads; the ports never change.
 - **Transpose** a layer in the order list: `order verse verse^5 bass^-2+beat`
   (semitones, ±48). It moves the note field and any `cva`/`cvb`/`cvd` value
   written as a note name; numeric levels stay put.
+- **Scale steps:** `riff^2d` moves a layer (or a section) N steps along its
+  key's scale instead of N semitones, so it stays in the key: `riff+harm^-2d`
+  is a harmony in thirds, `order riff riff^1d riff^2d` a rising sequence. It
+  moves the same values `^N` does. A note outside the scale keeps its
+  distance from the scale note below. `^2d^5` does both, steps first, and a
+  section's `^N` carries the scale along: in `verse^2` the steps inside
+  `verse` follow the new key. A chord tone moves from where its source
+  lands, so `arp^2d` is a third above the chord as played. Worked:
+  `patches/etudes/scale-steps.patch`.
 - **Note length:** `track hat note len 1` (every note sounds one row), or per
   cell `C4:3`, `x:2`, `~D4:4`. The gate drops L rows later unless another
   note, slur or `off` on that track comes first; counted in song rows, so a

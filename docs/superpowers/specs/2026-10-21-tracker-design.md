@@ -485,7 +485,7 @@ order verse*2 |: verse^5+fill@2:12 verse^-2
 
 ### 8.10 Variation by rule
 
-Added 2026-12-21. Two load-time transforms; the module, its ports and
+Added 2026-12-21. Three load-time transforms; the module, its ports and
 `TrkRow` do not change.
 
 - `pattern back = riff rev` makes a pattern from an earlier one. `rev`,
@@ -499,3 +499,8 @@ Added 2026-12-21. Two load-time transforms; the module, its ports and
   Written directly in the order list, an N that never comes round is an
   error; in a section it is not, since a section may be used at several
   lengths.
+- `key E minor` and `^Nd` move a layer by scale steps. Steps are counted in
+  the key as written and semitone shifts are added after, so a section's
+  `^N` is a key change for everything in it. A pitch outside the scale keeps
+  its offset from the scale note below, which leaves passing notes chromatic
+  rather than snapping them.

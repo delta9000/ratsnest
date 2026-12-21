@@ -1,0 +1,49 @@
+# scale-steps.trk -- one four-bar tune is the whole piece. `^Nd` moves it by
+# steps of the key's scale: up one step for the answer, two steps down for
+# the harmony. `^3` moves by semitones, so the last time round changes key.
+
+track tune note vel       # 1
+track harm note vel       # 2
+track bass note vel       # 3
+
+key D dorian
+
+pattern tune 4x16 tune
+1:00 | D4:4 .8
+1:04 | F4:2 .6
+1:06 | G4:2 .6
+1:08 | A4:6 .9
+1:14 | G4:2 .6
+2:00 | F4:4 .8
+2:04 | E4:2 .6
+2:06 | D4:2 .6
+2:08 | E4:7 .8
+3:00 | D4:4 .8
+3:04 | F4:2 .6
+3:06 | G4:2 .6
+3:08 | A4:4 .9
+3:12 | C5:4 .8
+4:00 | B4:4 .8
+4:04 | A4:2 .6
+4:06 | G4:2 .6
+4:08 | A4:7 .8
+
+pattern harm = tune to harm vel .7
+
+pattern bass 4x16 bass
+1:00 | D2:7 .9
+1:08 | D2:3 .6
+1:12 | A2:3 .7
+2:00 | C2:7 .9
+2:08 | A1:7 .8
+3:00 | D2:7 .9
+3:08 | F2:7 .8
+4:00 | G2:7 .9
+4:08 | D2:7 .8
+
+section alone  tune+bass
+section answer tune^1d+bass^1d              # the same tune, one step up
+section duet   tune+harm^-2d+bass           # a third below, major or minor as the key has it
+section reply  tune^1d+harm^-1d+bass^1d
+
+order alone answer duet reply duet^3

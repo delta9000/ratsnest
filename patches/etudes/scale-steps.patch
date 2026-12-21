@@ -1,0 +1,47 @@
+# scale-steps -- melody by rule: one tune, its answer a scale step up, a
+# harmony in thirds, then a key change, all from the `^Nd` and `^N` moves in
+# scale-steps.trk. 100 BPM, 20 bars (48 s).
+
+t    = transport { bpm: 100, division: 4 }
+song = tracker { file: "scale-steps.trk" }
+t.clock -> song.clock
+
+tune = sub { file: "../lib/synth-voice.sub", cutoff: 700, env_amt: 2200, attack: 0.01,
+             decay: 0.8, sustain: 0.5, release: 0.4, vib: 0.004 }
+song.voct1 -> tune.voct
+song.gate1 -> tune.gate
+song.vel1  -> tune.vel
+tune_s = sub { file: "../lib/strip.sub", gain: 0.85, pos: 0.2, send_gain: 0.4 }
+tune -> tune_s.in
+
+harm = sub { file: "../lib/synth-voice.sub", wave1: tri, blend: 0.2, cutoff: 900, env_amt: 1500,
+             attack: 0.02, decay: 0.8, sustain: 0.6, release: 0.4 }
+song.voct2 -> harm.voct
+song.gate2 -> harm.gate
+song.vel2  -> harm.vel
+harm_s = sub { file: "../lib/strip.sub", gain: 1, pos: -0.3, send_gain: 0.4 }
+harm -> harm_s.in
+
+bass = sub { file: "../lib/synth-voice.sub", blend: 0, sublvl: 0.6, sub_oct: 0, cutoff: 200,
+             env_amt: 700, sustain: 0.5, decay: 0.6, release: 0.3 }
+song.voct3 -> bass.voct
+song.gate3 -> bass.gate
+song.vel3  -> bass.vel
+bass_s = sub { file: "../lib/strip.sub", gain: 0.75 }
+bass -> bass_s.in
+
+room = reverb { decay: 0.75, damp: 0.45, mix: 1 }
+tune_s.fx -> room.in_l
+harm_s.fx -> room.in_r
+
+lim = limiter { threshold: -1 }
+tune_s.l -> lim.in_l
+tune_s.r -> lim.in_r
+harm_s.l -> lim.in_l
+harm_s.r -> lim.in_r
+bass_s.l -> lim.in_l
+bass_s.r -> lim.in_r
+room.out_l -> lim.in_l : 0.6
+room.out_r -> lim.in_r : 0.6
+lim.out_l -> out.left
+lim.out_r -> out.right

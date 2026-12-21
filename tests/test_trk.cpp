@@ -671,10 +671,10 @@ TEST_CASE("trk: mutation fuzz never crashes and always positions its error") {
       "pattern arp 4 arp\n| t1+12:2 .2> t2\n2 | ~t3 .8 C4\n"
       "pattern fill 2 hat\nlane hat 9.\n1 | x*3@.25?.5\n"
       "order main^2+fill@1:2 |: main+fill@3*2\n",
-      "track a note vel cva\ntrack b note vel cva\npattern p 8 a\n| C4:2 .8 1>\n3 | ~E4\n5 | off\n6 | x . 2\n"
+      "track a note vel cva\ntrack b note vel cva\nkey Fs 0 2 5 9\npattern p 8 a\n| C4:2 .8 1>\n3 | ~E4\n5 | off\n6 | x . 2\n"
       "pattern q = p rev rot 3\npattern e = q to b vel .5 rot -1\n4 | x\n"
-      "section v p%2:q+e%3\norder v*4 p%2:q^5+e@2%2*2\n"};
-  const char alphabet[] = "|#.-~x*+:0129 \nCsbvAoffpatternrackorder=^@>tlnesci?%v";
+      "section v p%2:q+e%3\norder v*4 p%2:q^5+e^-3d@2%2*2\n"};
+  const char alphabet[] = "|#.-~x*+:0129 \nCsbvAoffpatternrackorder=^@>tlnesci?%vkyd";
   std::uint32_t rng = 0x2545F491u;
   auto next = [&] {
     rng ^= rng << 13;
@@ -862,4 +862,63 @@ TEST_CASE("trk: %N diagnostics") {
   fails(h + "order p%2:q*2\n", 6, 11, "cannot stand in for 'p'");
   fails(h + "order p%2:r*2\n", 6, 11, "cannot stand in for 'p'");
   fails(h + "section v p\norder v%2*2\n", 7, 7, "a section cannot take '%'");
+}
+
+// ---- `key` and `^Nd`: moves by scale steps ----
+
+namespace {
+// Track 0's pitch on row `r` in semitones from A3.
+int semi(const TrkSong& s, int r, int t = 0) { return static_cast<int>(std::lround(at(s, r, t).voct * 12)); }
+}  // namespace
+
+TEST_CASE("trk: ^Nd moves through the key's scale, across octaves") {
+  const std::string h = "track a note cva\nkey C major\npattern p 3 a\n| C4 E4\n| B4 .5\n| D3\n";
+  auto s = ok(h + "order p p^2d p^-1d p^7d p^-8d p^2d^12\n");
+  const int want[][3] = {{3, 14, -7}, {7, 17, -4}, {2, 12, -9}, {15, 26, 5}, {-10, 0, -21}, {19, 29, 8}};
+  for (int k = 0; k < 6; ++k)
+    for (int r = 0; r < 3; ++r) CHECK(semi(s, 3 * k + r) == want[k][r]);
+  CHECK(std::lround(at(s, 3, 0).cva * 12) == 10);  // E4 -> G4, a cv note name
+  CHECK(at(s, 4, 0).cva == 0.5f);                  // a number stays put
+}
+
+TEST_CASE("trk: a note outside the scale keeps its distance from the note below") {
+  auto s = ok("track a note\nkey E minor\npattern p 2\n| Fs4\n| Gs4\norder p^1d\n");
+  CHECK(semi(s, 0) == 10);  // F# -> G
+  CHECK(semi(s, 1) == 13);  // G# is G + 1 -> A + 1
+}
+
+TEST_CASE("trk: keys can be spelled out, change between patterns, and follow a copy") {
+  auto s = ok("track a note\nkey A 0 3 5 7 10\npattern p 1\n| C4\nkey Bb major\npattern q 1\n| D4\n"
+              "pattern r = p rev\norder p^1d q^1d r^1d p^5d\n");
+  CHECK(semi(s, 0) == 5);
+  CHECK(semi(s, 1) == 6);  // D -> Eb in B flat
+  CHECK(semi(s, 2) == 5);  // r is still in p's key
+  CHECK(semi(s, 3) == 15);
+}
+
+TEST_CASE("trk: scale steps on chord tones and sections keep to the key change") {
+  auto s = ok("track h note cva cvb\ntrack a note from h\nkey C major\n"
+              "pattern ch 2 h\n| C4 E4 G4\npattern p 1 a\n| t2\n"
+              "section v ch+p^2d\norder v v^2 v^1d\n");
+  CHECK(semi(s, 0, 1) == 10);  // E -> G
+  CHECK(semi(s, 2, 0) == 5);   // up a whole tone: D major
+  CHECK(semi(s, 2, 1) == 12);  // F# -> A, not G + 2 by luck of C major
+  CHECK(semi(s, 4, 0) == 5);   // v^1d: D minor in C major
+  CHECK(std::lround(at(s, 4, 0).cva * 12) == 8);
+  CHECK(semi(s, 4, 1) == 12);  // its third F, two steps up: A
+}
+
+TEST_CASE("trk: key diagnostics") {
+  const std::string h = "track a note\n";
+  fails(h + "pattern p 1\norder p^2d\n", 3, 8, "needs a key");
+  fails(h + "pattern p 1\nkey C major\n", 3, 1, "before the first pattern");
+  fails(h + "key C\n", 2, 1, "a root and a scale");
+  fails(h + "key e minor\n", 2, 5, "not a key root");
+  fails(h + "key E4 minor\n", 2, 5, "not a key root");
+  fails(h + "key E minr\n", 2, 7, "a scale is major, minor");
+  fails(h + "key E 0 3 3\n", 2, 11, "rising semitones");
+  fails(h + "key E 2 3\n", 2, 7, "rising semitones");
+  fails(h + "key E 0 12\n", 2, 9, "rising semitones");
+  fails(h + "key E minor 3\n", 2, 13, "nothing follows");
+  fails(h + "key E minor\npattern p 1\norder p^d\n", 4, 8, "'^Nd' scale steps");
 }

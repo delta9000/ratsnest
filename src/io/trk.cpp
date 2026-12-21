@@ -70,8 +70,31 @@ struct Pattern {
   std::vector<int> tracks;
   std::vector<Event> ev;  // row * tracks.size() + column
   int bar = 0;            // rows per bar (`4x16`); 0: no bars
+  int key = -1;           // the `key` in force where it was written; -1: none
 };
+// `key E minor`: the root in semitones from A, and the scale's semitones
+// above it, rising from 0.
+struct Key { int root = 0; std::vector<int> scale; };
+constexpr std::pair<std::string_view, std::string_view> kScales[] = {
+    {"major", "0 2 4 5 7 9 11"},      {"minor", "0 2 3 5 7 8 10"},  {"dorian", "0 2 3 5 7 9 10"},
+    {"phrygian", "0 1 3 5 7 8 10"},   {"lydian", "0 2 4 6 7 9 11"}, {"mixolydian", "0 2 4 5 7 9 10"},
+    {"locrian", "0 1 3 5 6 8 10"}};
+
+int floor_div(int a, int b) { return (a - ((a % b) + b) % b) / b; }
+
+// How far pitch `v` (v/oct) moves when it goes `n` steps up the scale of
+// `k`. A pitch between two scale notes keeps its distance from the lower.
+float scale_move(float v, int n, const Key& k) {
+  const int size = static_cast<int>(k.scale.size());
+  const float semi = v * 12.0f - static_cast<float>(k.root) + 0.01f;  // 0.01: rounding
+  const float octave = std::floor(semi / 12.0f);
+  const auto above = std::upper_bound(k.scale.begin(), k.scale.end(), static_cast<int>(std::floor(semi - 12.0f * octave)));
+  const int from = static_cast<int>(above - k.scale.begin()) - 1, to = from + n, octaves = floor_div(to, size);
+  const int semis = 12 * octaves + k.scale[static_cast<size_t>(to - octaves * size)] - k.scale[static_cast<size_t>(from)];
+  return static_cast<float>(semis) / 12.0f;
+}
 // A layer as written in the order list (`name^N`), then resolved.
+// `steps` is `^Nd` (scale steps; `outer_steps` a section's).
 // `at` is the `@R` text (col 0: none). `outer` is a section's `^N`, which
 // moves written pitches but not chord tones: those follow their source.
 // `free` is the column of a `~` (0: none). `every` and `alt` are `%N:alt`.
@@ -82,13 +105,14 @@ struct Spec {
   int outer = 0, free = 0, every = 1;
   Tok alt{{}, 0};
   bool in_section = false;
+  int steps = 0, outer_steps = 0;
 };
 // `at`: the step row a one-shot overlay starts on; -1 loops within the
 // step; kFree loops on the song row, so its phase carries across steps.
 // On its every `every`th pass the layer plays pattern `hit`, on the others
 // `pat`; -1 is silence. `loops`: its passes per step.
 constexpr int kFree = -2;
-struct Layer { int pat = 0; int shift = 0; int at = -1; int outer = 0; int every = 1; int hit = 0; int loops = 1; };
+struct Layer { int pat = 0; int shift = 0; int at = -1; int outer = 0; int every = 1; int hit = 0; int loops = 1; int steps = 0; int outer_steps = 0; };
 int playing(const Layer& l, int pass) { return (pass + 1) % l.every == 0 ? l.hit : l.pat; }
 struct Entry { std::vector<Spec> specs; int repeat = 1; std::vector<Layer> layers; };
 // `section <name> <layers>`: a named layer group for the order list.
@@ -99,8 +123,8 @@ struct Ramp { size_t pat, cell; int f, line, col; };
 // A track's state while flattening: the row so far and the song row its
 // sounding note's length runs out (-1: none).
 struct Voice { TrkRow s; int off_at = -1; };
-// The event a track plays on one row, and the layer it comes from.
-struct Cue { const Event* e = nullptr; const Layer* l = nullptr; };
+// The event a track plays on one row, and the layer and key it comes from.
+struct Cue { const Event* e = nullptr; const Layer* l = nullptr; int key = -1; };
 
 bool is_name(std::string_view s) {
   constexpr std::string_view kLower = "abcdefghijklmnopqrstuvwxyz";
@@ -206,14 +230,14 @@ class Parser {
     using Directive = void (Parser::*)(const std::vector<Tok>&);
     static constexpr std::pair<std::string_view, Directive> kDirectives[] = {
         {"track", &Parser::track}, {"pattern", &Parser::pattern}, {"lane", &Parser::lane},
-        {"section", &Parser::section}, {"order", &Parser::order}};
+        {"section", &Parser::section}, {"order", &Parser::order}, {"key", &Parser::key}};
     const std::string_view w = t[0].s;
     for (const auto& [name, fn] : kDirectives)
       if (w == name) return (this->*fn)(t);
     if (w == "|" || std::isdigit(static_cast<unsigned char>(w[0]))) return row(t);
     err(t[0], "unknown directive '" + std::string(w) +
-              "' (directives: track, pattern, lane, section, order; rows start with '|')" +
-              dsl::did_you_mean(w, {"track", "pattern", "lane", "section", "order"}));
+              "' (directives: track, key, pattern, lane, section, order; rows start with '|')" +
+              dsl::did_you_mean(w, {"track", "key", "pattern", "lane", "section", "order"}));
   }
 
   // track <name> <field>... [len <rows>] [from <track>]
@@ -258,6 +282,27 @@ class Parser {
       err(v, "track '" + std::string(v.s) + "' has no note field to read chord tones from");
   }
 
+  // key <root> <scale name | semitones above the root>: the scale `^Nd`
+  // steps through, for the patterns written after it.
+  void key(const std::vector<Tok>& t) {
+    if (!pats_.empty() && keys_.empty()) return err(t[0], "the first key is declared before the first pattern");
+    if (t.size() < 3) return err(t[0], "key needs a root and a scale ('key E minor', 'key A 0 2 3 5 7 8 11')");
+    double root = 0.0;
+    if (!dsl::note_num(std::string(t[1].s) + "3v", root))
+      return err(t[1], "'" + std::string(t[1].s) + "' is not a key root (uppercase, no octave: E, Fs, Bb)");
+    Key k{static_cast<int>(std::lround(root * 12.0)), {}};
+    const auto* named = std::find_if(std::begin(kScales), std::end(kScales), [&](const auto& x) { return x.first == t[2].s; });
+    const bool known = named != std::end(kScales);
+    for (const Tok& n : known ? tokenize(named->second) : std::vector<Tok>(t.begin() + 2, t.end())) {
+      int semi = 0;
+      if (!to_int(n.s, 0, 11, semi) || semi != (k.scale.empty() ? 0 : std::max(semi, k.scale.back() + 1)))
+        return err(n, "a scale is major, minor, dorian, phrygian, lydian, mixolydian, locrian, or rising semitones from 0 (0 2 3 5 7 8 11)");
+      k.scale.push_back(semi);
+    }
+    if (known && t.size() > 3) return err(t[3], "nothing follows a scale name");
+    keys_.push_back(std::move(k));
+  }
+
   // pattern <name> <rows|BARSxROWS> [<track>...]
   void pattern(const std::vector<Tok>& t) {
     if (tracks_.empty()) return err(t[0], "declare tracks before patterns ('track <name> <fields>')");
@@ -267,6 +312,7 @@ class Parser {
     if (t[2].s == "=") return derive(t);
     Pattern p{std::string(t[1].s), 0, {}, {}};
     if (!size(t[2], p)) return;
+    p.key = static_cast<int>(keys_.size()) - 1;
     for (size_t i = 3; i < t.size(); ++i) {
       const int id = find_named(tracks_, t[i].s);
       if (id < 0) return err(t[i], "unknown track '" + std::string(t[i].s) + "'" + hint(tracks_, t[i].s));
@@ -668,7 +714,8 @@ class Parser {
     }
   }
 
-  // One layer: `name` with an optional `^N` transposition in semitones,
+  // One layer: `name` with an optional `^N` transposition in semitones or
+  // `^Nd` in scale steps,
   // `@R` start row, `~` free-running mark and `%N` or `%N:alt`, in any order.
   Spec spec(const Tok& t) {
     size_t cut = std::min(t.s.find_first_of("^@~%"), t.s.size());
@@ -679,11 +726,18 @@ class Parser {
       if (t.s[cut] == '@') sp.at = arg;
       else if (t.s[cut] == '~') sp.free = arg.s.empty() ? arg.col - 1 : (err(arg, "'~' takes no value (a free-running layer is 'name~')"), 0);
       else if (t.s[cut] == '%') every(arg, sp);
-      else if (!to_int(arg.s, -48, 48, sp.shift))
-        err(arg.col - 1, "transpose must be '^N' with N in -48..48 semitones");
+      else transpose(arg, sp);
       cut = next;
     }
     return sp;
+  }
+
+  // `^N` semitones or `^Nd` scale steps; a layer may have both.
+  void transpose(const Tok& t, Spec& sp) {
+    const bool steps = t.s.ends_with('d');
+    if (!to_int(t.s.substr(0, t.s.size() - steps), -48, 48, steps ? sp.steps : sp.shift))
+      return err(t.col - 1, "transpose must be '^N' with N in -48..48 semitones, or '^Nd' scale steps");
+    if (steps && keys_.empty()) err(t.col - 1, "'^Nd' moves by scale steps, so it needs a key ('key E minor' before the patterns)");
   }
 
   // `%N`: only on every Nth pass; `%N:alt`: pattern `alt` instead on those.
@@ -753,6 +807,7 @@ class Parser {
       if (sp.every > 1) return err(sp.name, "a section cannot take '%' (put it on a pattern inside the section)");
       for (Spec in : sections_[static_cast<size_t>(id)].specs) {
         in.outer += sp.shift;
+        in.outer_steps += sp.steps;
         in.name.col = sp.name.col;  // errors point at the section's use
         if (in.at.col) in.at.col = sp.name.col + 1;
         out.push_back(in);
@@ -767,7 +822,7 @@ class Parser {
       const Tok& n = sp.name;
       const int id = find_named(pats_, n.s);
       if (id < 0) return err(n, "unknown pattern '" + std::string(n.s) + "'" + unknown(n.s));
-      Layer l{id, sp.shift, sp.free ? kFree : -1, sp.outer, sp.every, id};
+      Layer l{id, sp.shift, sp.free ? kFree : -1, sp.outer, sp.every, id, 1, sp.steps, sp.outer_steps};
       if (sp.free && !runs_free(e, sp)) return;
       if (sp.at.col ? !overlay(e, sp, l) : !(own(owner, n, id) && (sp.free || fits(e, n, id)))) return;
       e.layers.push_back(l);
@@ -950,7 +1005,7 @@ class Parser {
     const size_t base = static_cast<size_t>(pr) * p.tracks.size();
     for (size_t c = 0; c < p.tracks.size(); ++c) {
       const Event& ev = p.ev[base + c];
-      if (l.at < 0 || ev.kind != Kind::None || ev.set) cue[p.tracks[c]] = {&ev, &l};
+      if (l.at < 0 || ev.kind != Kind::None || ev.set) cue[p.tracks[c]] = {&ev, &l, p.key};
     }
   }
 
@@ -966,7 +1021,7 @@ class Parser {
     if (v.off_at == row) v.s.on = false;
     if (!c.e) return;
     const int src = tracks_[tr].src;
-    apply(*c.e, *c.l, voice_[src < 0 ? tr : static_cast<size_t>(src)].s, v.s);
+    apply(c, voice_[src < 0 ? tr : static_cast<size_t>(src)].s, v.s);
     if (c.e->kind == Kind::None) return;
     v.off_at = c.e->kind != Kind::Off && c.e->len > 0 ? row + c.e->len : -1;
   }
@@ -974,11 +1029,23 @@ class Parser {
   // The layer's `^N` shifts the note and the cv values written as pitches;
   // chord tones add to the source track's resolved values on this row, so
   // an enclosing section's `^N` (already in the source) skips them.
-  static void apply(const Event& e, const Layer& l, const TrkRow& src, TrkRow& s) {
+  // Scale steps count in the key as written, before any semitone shift, so
+  // a section's key change carries its scale along.
+  void apply(const Cue& c, const TrkRow& src, TrkRow& s) const {
+    const Event& e = *c.e;
+    const Layer& l = *c.l;
     const float tones[5] = {0.0f, src.voct, src.cva, src.cvb, src.cvd};
     const float own = static_cast<float>(l.shift) / 12.0f, all = own + static_cast<float>(l.outer) / 12.0f;
-    const auto up = [&](int f) { return (e.pitch >> f) & 1u ? (e.tone[f] ? own : all) : 0.0f; };
-    const auto val = [&](int f) { return tones[e.tone[f]] + e.v[f] + up(f); };
+    const auto up = [&](int f, float v) {
+      if (!((e.pitch >> f) & 1u)) return 0.0f;
+      const int steps = l.steps + (e.tone[f] ? 0 : l.outer_steps);
+      const float base = e.tone[f] ? v - (all - own) : v;
+      return (e.tone[f] ? own : all) + (steps ? scale_move(base, steps, keys_[static_cast<size_t>(c.key)]) : 0.0f);
+    };
+    const auto val = [&](int f) {
+      const float v = tones[e.tone[f]] + e.v[f];
+      return v + up(f, v);
+    };
     if (e.kind == Kind::Note || e.kind == Kind::Slur) s.voct = val(kNote);
     s.retrig = e.kind == Kind::Note || e.kind == Kind::Hit;
     if (e.kind != Kind::None) {
@@ -1004,6 +1071,7 @@ class Parser {
   std::pair<int, int> loop_tok_{0, 0};
   std::vector<Track> tracks_;
   Voice voice_[kTrkTracks];
+  std::vector<Key> keys_;
   std::vector<Pattern> pats_;
   std::vector<Entry> entries_;
   std::vector<int> entry_lines_;
