@@ -47,6 +47,23 @@ struct Event {
   float delay = 0.0f, chance = 1.0f;
   int ratchet = 1;
 };
+bool sounds(const Event& e) { return e.kind != Kind::None && e.kind != Kind::Off; }
+// How a new note is written: `x` only if its pitch is not known.
+Kind attack(const Event& e) { return e.set & (1u << kNote) ? Kind::Note : Kind::Hit; }
+
+// Copies the fields of `from` that are set and in `mask` (bit f: field f).
+constexpr unsigned kAllFields = 0x1f;
+void carry(Event& to, const Event& from, unsigned mask) {
+  for (int f = kNote; f <= kCvd; ++f) {
+    const unsigned bit = 1u << f;
+    if (!(mask & from.set & bit)) continue;
+    to.v[f] = from.v[f];
+    to.tone[f] = from.tone[f];
+    to.set = static_cast<std::uint8_t>(to.set | bit);
+    to.pitch = static_cast<std::uint8_t>((to.pitch & ~bit) | (from.pitch & bit));
+  }
+}
+
 struct Pattern {
   std::string name;
   int rows = 0;
@@ -57,12 +74,22 @@ struct Pattern {
 // A layer as written in the order list (`name^N`), then resolved.
 // `at` is the `@R` text (col 0: none). `outer` is a section's `^N`, which
 // moves written pitches but not chord tones: those follow their source.
-// `free` is the column of a `~` (0: none).
-struct Spec { Tok name; int shift = 0; Tok at{{}, 0}; int outer = 0; int free = 0; };
+// `free` is the column of a `~` (0: none). `every` and `alt` are `%N:alt`.
+struct Spec {
+  Tok name;
+  int shift = 0;
+  Tok at{{}, 0};
+  int outer = 0, free = 0, every = 1;
+  Tok alt{{}, 0};
+  bool in_section = false;
+};
 // `at`: the step row a one-shot overlay starts on; -1 loops within the
 // step; kFree loops on the song row, so its phase carries across steps.
+// On its every `every`th pass the layer plays pattern `hit`, on the others
+// `pat`; -1 is silence. `loops`: its passes per step.
 constexpr int kFree = -2;
-struct Layer { int pat = 0; int shift = 0; int at = -1; int outer = 0; };
+struct Layer { int pat = 0; int shift = 0; int at = -1; int outer = 0; int every = 1; int hit = 0; int loops = 1; };
+int playing(const Layer& l, int pass) { return (pass + 1) % l.every == 0 ? l.hit : l.pat; }
 struct Entry { std::vector<Spec> specs; int repeat = 1; std::vector<Layer> layers; };
 // `section <name> <layers>`: a named layer group for the order list.
 struct Section { std::string name; std::vector<Spec> specs; int line = 0; };
@@ -123,6 +150,11 @@ bool to_value(std::string_view s, float& out) {
   }
   out = static_cast<float>(d);
   return true;
+}
+
+// A plain number (no note name) in 0..1.
+bool to_unit(std::string_view s, float& out) {
+  return !s.empty() && !std::isupper(static_cast<unsigned char>(s[0])) && to_value(s, out) && out >= 0.0f && out <= 1.0f;
 }
 
 // Whitespace and '|' separate tokens; '|' (and '|:') is a token of its own.
@@ -232,6 +264,7 @@ class Parser {
     if (t.size() < 3) return err(t[0], "pattern needs a name and a row count");
     if (!is_name(t[1].s)) return err(t[1], "pattern name must be lowercase (a-z, 0-9, _)");
     if (taken(t[1])) return;
+    if (t[2].s == "=") return derive(t);
     Pattern p{std::string(t[1].s), 0, {}, {}};
     if (!size(t[2], p)) return;
     for (size_t i = 3; i < t.size(); ++i) {
@@ -246,6 +279,156 @@ class Parser {
     p.ev.resize(static_cast<size_t>(p.rows) * p.tracks.size());
     pats_.push_back(std::move(p));
     next_row_ = 0;
+  }
+
+  // pattern <name> = <source> [rev] [rot <rows>] [to <track>] [vel <gain>]
+  // The operations apply left to right to a copy of the source.
+  void derive(const std::vector<Tok>& t) {
+    if (t.size() < 4) return err(t[2], "'=' needs a source pattern ('pattern back = riff rev')");
+    const int id = find_named(pats_, t[3].s);
+    if (id < 0)
+      return err(t[3], "unknown pattern '" + std::string(t[3].s) + "' (a source pattern is declared earlier)" +
+                           hint(pats_, t[3].s));
+    const int line = line_;
+    for (const Ramp& rp : ramps_) ramp(rp);  // every pattern so far is complete
+    ramps_.clear();
+    line_ = line;
+    Pattern p = pats_[static_cast<size_t>(id)];
+    p.name = t[1].s;
+    settle(p);
+    for (size_t i = 4; i < t.size() && out_.errors.empty(); ++i) {
+      if (t[i].s == "rev") reverse(p);
+      else operation(t, i++, p);
+    }
+    pats_.push_back(std::move(p));
+    next_row_ = 0;
+  }
+
+  // An operation with a value: t[i] is its name, t[i + 1] the value.
+  void operation(const std::vector<Tok>& t, size_t i, Pattern& p) {
+    using Op = void (Parser::*)(const Tok&, Pattern&);
+    static constexpr std::pair<std::string_view, Op> kOps[] = {
+        {"rot", &Parser::rotate}, {"to", &Parser::retrack}, {"vel", &Parser::soften}};
+    for (const auto& [name, fn] : kOps) {
+      if (t[i].s != name) continue;
+      if (i + 1 == t.size()) return err(t[i], "'" + std::string(name) + "' needs a value ('rot 3' rows, 'to <track>', 'vel .5')");
+      return (this->*fn)(t[i + 1], p);
+    }
+    err(t[i], "unknown pattern operation '" + std::string(t[i].s) + "' (operations: rev, rot, to, vel)" +
+                  dsl::did_you_mean(t[i].s, {"rev", "rot", "to", "vel"}));
+  }
+
+  // The values in force on each row of column `c`, as if the pattern looped.
+  static std::vector<Event> held(const Pattern& p, size_t c) {
+    std::vector<Event> out(static_cast<size_t>(p.rows));
+    Event h;
+    for (size_t i = 0; i < 2 * out.size(); ++i) {
+      const size_t r = i % out.size();
+      carry(h, p.ev[r * p.tracks.size() + c], kAllFields);
+      out[r] = h;
+    }
+    return out;
+  }
+
+  // Writes every note out in full (its pitch and values, held ones too), so
+  // it sounds the same wherever an operation moves it.
+  static void settle(Pattern& p) {
+    const size_t w = p.tracks.size();
+    for (size_t c = 0; c < w; ++c) {
+      const std::vector<Event> h = held(p, c);
+      for (size_t r = 0; r < h.size(); ++r) {
+        Event& e = p.ev[r * w + c];
+        if (!sounds(e)) continue;
+        carry(e, h[r], kAllFields);
+        if (e.kind == Kind::Hit) e.kind = attack(e);
+      }
+    }
+  }
+
+  // `rev`: time runs backwards. Whole notes flip: each keeps its length and
+  // starts where it used to end.
+  static void reverse(Pattern& p) {
+    std::vector<Event> out(p.ev.size());
+    for (size_t c = 0; c < p.tracks.size(); ++c) reverse(p, c, out);
+    p.ev = std::move(out);
+  }
+
+  static void reverse(const Pattern& p, size_t c, std::vector<Event>& out) {
+    const std::vector<Event> h = held(p, c);
+    const size_t w = p.tracks.size(), rows = h.size();
+    size_t next = rows;                // the row of the event after this one
+    bool slurred = false, any = false;  // was that event a slur; any events
+    for (size_t r = rows; r-- > 0;) {
+      const Event& e = p.ev[r * w + c];
+      if (e.kind == Kind::None) {  // a value alone: going back undoes it
+        if (r > 0) carry(out[(rows - r) * w + c], h[r - 1], e.set);
+        continue;
+      }
+      if (sounds(e)) {
+        const size_t gap = next - r, len = e.len > 0 ? std::min(static_cast<size_t>(e.len), gap) : gap;
+        Event o = e;
+        carry(o, h[r + len - 1], kAllFields);
+        o.len = static_cast<std::int16_t>(len);
+        o.kind = attack(o);
+        if (slurred && len == gap) {
+          o.kind = Kind::Slur;
+          o.ratchet = 1;
+          o.chance = 1.0f;
+        }
+        out[(rows - r - len) * w + c] = o;
+      }
+      slurred = e.kind == Kind::Slur;
+      any = true;
+      next = r;
+    }
+    if (!any) carry(out[c], h[rows - 1], kAllFields);
+  }
+
+  // `rot N`: everything N rows later (earlier if negative), wrapping round.
+  void rotate(const Tok& t, Pattern& p) {
+    int n = 0;
+    if (!to_int(t.s, -kTrkMaxPatternRows, kTrkMaxPatternRows, n))
+      return err(t, "rot must be a row count in -1024..1024 (positive is later)");
+    const int first = ((-n % p.rows) + p.rows) % p.rows;  // the row that becomes row 0
+    std::rotate(p.ev.begin(), p.ev.begin() + first * static_cast<std::ptrdiff_t>(p.tracks.size()), p.ev.end());
+  }
+
+  // `to <track>`: the same phrase on another track.
+  void retrack(const Tok& t, Pattern& p) {
+    const int id = find_named(tracks_, t.s);
+    if (id < 0) return err(t, "unknown track '" + std::string(t.s) + "'" + hint(tracks_, t.s));
+    if (p.tracks.size() != 1)
+      return err(t, "'to' moves a one-track pattern; '" + p.name + "' has " + std::to_string(p.tracks.size()) + " tracks");
+    const Track &from = tracks_[static_cast<size_t>(p.tracks[0])], &to = tracks_[static_cast<size_t>(id)];
+    for (const Event& e : p.ev)
+      for (int f = kNote; f <= kCvd; ++f) {
+        if (!written(e, f)) continue;
+        if (!has(to, f)) return err(t, "track '" + to.name + "' has no " + kFields[f] + " field, which this pattern writes");
+        if (e.tone[f] && to.src != from.src)
+          return err(t, "this pattern uses chord tones, so track '" + to.name + "' needs the same source as '" + from.name +
+                            "' (from " + tracks_[static_cast<size_t>(from.src)].name + ")");
+      }
+    p.tracks[0] = id;
+  }
+
+  // `vel G`: every velocity times G; a note with none written counts as 1.
+  void soften(const Tok& t, Pattern& p) {
+    float g = 0.0f;
+    if (!to_unit(t.s, g)) return err(t, "vel must scale by a number in 0..1 (vel .5)");
+    const size_t w = p.tracks.size();
+    bool any = false;
+    for (size_t i = 0; i < p.ev.size(); ++i) {
+      Event& e = p.ev[i];
+      if (!has(tracks_[static_cast<size_t>(p.tracks[i % w])], kVel)) continue;
+      any = true;
+      if (written(e, kVel)) {
+        e.v[kVel] *= g;
+      } else if (sounds(e)) {
+        e.v[kVel] = g;
+        e.set = static_cast<std::uint8_t>(e.set | (1u << kVel));
+      }
+    }
+    if (!any) err(t, "no track of this pattern has a vel field");
   }
 
   // [<row>] | <cell> | <cell> ...
@@ -294,7 +477,7 @@ class Parser {
     for (size_t k = from; k < end && out_.errors.empty(); ++k) {
       const int f = tr.fields[k - from];
       if (is_empty(t[k].s)) continue;
-      if (written(e, f)) return err(t[k], "track '" + tr.name + "' on this row is already written by a lane (put '.' in the lane at this row to write it here)");
+      if (written(e, f)) return err(t[k], "track '" + tr.name + "' on this row is already written by a lane or by the pattern this one is made from (put '.' in the lane at this row to write it here)");
       if (f == kNote) note(t[k], tr, e);
       else value(t[k], tr, f, e);
     }
@@ -355,6 +538,7 @@ class Parser {
     const bool slur = !s.empty() && s[0] == '~';
     if (slur) s.remove_prefix(1);
     e.kind = slur ? Kind::Slur : Kind::Note;
+    e.set = static_cast<std::uint8_t>(e.set | (1u << kNote));
     e.pitch = static_cast<std::uint8_t>(e.pitch | (1u << kNote));
     if (is_tone(s)) return tone(t, s, tr, kNote, e);
     if (to_value(s, e.v[kNote])) return;
@@ -381,9 +565,9 @@ class Parser {
     float v = 0.0f;
     if (c == ':') return to_int(arg, 1, kMaxLen, n) && (e.len = static_cast<std::int16_t>(n), true);
     if (c == '*') return to_int(arg, 1, kTrkMaxRatchet, e.ratchet);
-    const bool num = !arg.empty() && !std::isupper(static_cast<unsigned char>(arg[0])) && to_value(arg, v);
-    if (c == '@') return num && v >= 0.0f && v < 1.0f && (e.delay = v, true);
-    return num && v >= 0.0f && v <= 1.0f && (e.chance = v, true);
+    if (!to_unit(arg, v)) return false;
+    if (c == '@') return v < 1.0f && (e.delay = v, true);
+    return e.chance = v, true;
   }
 
   static std::string bad_suffix(char c) {
@@ -430,8 +614,8 @@ class Parser {
     if (std::isupper(static_cast<unsigned char>(t.s[0]))) e.pitch = static_cast<std::uint8_t>(e.pitch | (1u << f));
   }
 
-  // order <entry>...  with entry = layer[+layer...][*N], layer = name[^N][@R],
-  // or the loop mark '|:'.
+  // order <entry>...  with entry = layer[+layer...][*N], layer =
+  // name[^N][@R][~][%N[:alt]], or the loop mark '|:'.
   void order(const std::vector<Tok>& t) {
     for (size_t i = 1; i < t.size() && out_.errors.empty(); ++i) {
       if (t[i].s == "|:") {
@@ -465,6 +649,7 @@ class Parser {
     if (taken(t[1])) return;
     sections_.push_back({std::string(t[1].s), {}, line_});
     group(t[2], sections_.back().specs);
+    for (Spec& sp : sections_.back().specs) sp.in_section = true;
   }
 
   // Patterns and sections share one namespace.
@@ -484,20 +669,29 @@ class Parser {
   }
 
   // One layer: `name` with an optional `^N` transposition in semitones,
-  // `@R` start row and `~` free-running mark, in any order.
+  // `@R` start row, `~` free-running mark and `%N` or `%N:alt`, in any order.
   Spec spec(const Tok& t) {
-    size_t cut = std::min(t.s.find_first_of("^@~"), t.s.size());
+    size_t cut = std::min(t.s.find_first_of("^@~%"), t.s.size());
     Spec sp{{t.s.substr(0, cut), t.col}};
     while (cut < t.s.size() && out_.errors.empty()) {
-      const size_t next = std::min(t.s.find_first_of("^@~", cut + 1), t.s.size());
+      const size_t next = std::min(t.s.find_first_of("^@~%", cut + 1), t.s.size());
       const Tok arg{t.s.substr(cut + 1, next - cut - 1), t.col + static_cast<int>(cut) + 1};
       if (t.s[cut] == '@') sp.at = arg;
       else if (t.s[cut] == '~') sp.free = arg.s.empty() ? arg.col - 1 : (err(arg, "'~' takes no value (a free-running layer is 'name~')"), 0);
+      else if (t.s[cut] == '%') every(arg, sp);
       else if (!to_int(arg.s, -48, 48, sp.shift))
         err(arg.col - 1, "transpose must be '^N' with N in -48..48 semitones");
       cut = next;
     }
     return sp;
+  }
+
+  // `%N`: only on every Nth pass; `%N:alt`: pattern `alt` instead on those.
+  void every(const Tok& t, Spec& sp) {
+    const size_t colon = std::min(t.s.find(':'), t.s.size());
+    if (!to_int(t.s.substr(0, colon), 2, 4096, sp.every))
+      return err(t.col - 1, "'%N' plays a layer on every Nth pass, N in 2..4096 (fill@12%4, riff%4:back)");
+    if (colon < t.s.size()) sp.alt = {t.s.substr(colon + 1), t.col + static_cast<int>(colon) + 1};
   }
 
   // Resolve the order list, then flatten it into song rows.
@@ -556,6 +750,7 @@ class Parser {
       }
       if (sp.at.col) return err(sp.at.col - 1, "a section cannot be an '@' overlay (overlay a pattern)");
       if (sp.free) return err(sp.free, "a section cannot be free-running '~' (mark its patterns 'name~' inside the section)");
+      if (sp.every > 1) return err(sp.name, "a section cannot take '%' (put it on a pattern inside the section)");
       for (Spec in : sections_[static_cast<size_t>(id)].specs) {
         in.outer += sp.shift;
         in.name.col = sp.name.col;  // errors point at the section's use
@@ -572,11 +767,30 @@ class Parser {
       const Tok& n = sp.name;
       const int id = find_named(pats_, n.s);
       if (id < 0) return err(n, "unknown pattern '" + std::string(n.s) + "'" + unknown(n.s));
-      Layer l{id, sp.shift, sp.free ? kFree : -1, sp.outer};
+      Layer l{id, sp.shift, sp.free ? kFree : -1, sp.outer, sp.every, id};
       if (sp.free && !runs_free(e, sp)) return;
       if (sp.at.col ? !overlay(e, sp, l) : !(own(owner, n, id) && (sp.free || fits(e, n, id)))) return;
       e.layers.push_back(l);
+      if (sp.every > 1 && !turns(e, sp, e.layers.back())) return;
     }
+  }
+
+  // `%N`: silent between its turns, or with `:alt`, swapped for `alt` on them.
+  // A section may be too short for a turn here and long enough elsewhere.
+  bool turns(const Entry& e, const Spec& sp, Layer& l) {
+    const Pattern& p = pats_[static_cast<size_t>(l.pat)];
+    const int step = pats_[static_cast<size_t>(e.layers[0].hit)].rows;
+    if (l.at == -1) l.loops = (step + p.rows - 1) / p.rows;
+    if (sp.every > l.loops * e.repeat && l.at != kFree && !sp.in_section)
+      return err(sp.name, "'%" + std::to_string(sp.every) + "' never comes round: '" + p.name + "' plays " +
+                              std::to_string(l.loops * e.repeat) + " time(s) in this entry"),
+             false;
+    if (!sp.alt.col) return l.pat = -1, true;
+    l.hit = find_named(pats_, sp.alt.s);
+    if (l.hit < 0) return err(sp.alt, "unknown pattern '" + std::string(sp.alt.s) + "'" + unknown(sp.alt.s)), false;
+    const Pattern& a = pats_[static_cast<size_t>(l.hit)];
+    if (a.rows == p.rows && a.tracks == p.tracks) return true;
+    return err(sp.alt, "'" + a.name + "' cannot stand in for '" + p.name + "': it needs as many rows and the same tracks in the same order"), false;
   }
 
   // Why a layer name is not a pattern: a nested section, or a typo.
@@ -605,7 +819,7 @@ class Parser {
   // A looping layer longer than the step would lose its tail unheard.
   bool fits(const Entry& e, const Tok& n, int id) {
     if (e.layers.empty()) return true;
-    const Pattern &first = pats_[static_cast<size_t>(e.layers[0].pat)], &p = pats_[static_cast<size_t>(id)];
+    const Pattern &first = pats_[static_cast<size_t>(e.layers[0].hit)], &p = pats_[static_cast<size_t>(id)];
     if (p.rows <= first.rows) return true;
     return err(n, "layer '" + p.name + "' (" + std::to_string(p.rows) + " rows) is longer than the step (" +
                       std::to_string(first.rows) + " rows, set by '" + first.name +
@@ -625,7 +839,7 @@ class Parser {
   bool overlay(const Entry& e, const Spec& sp, Layer& l) {
     if (e.layers.empty())
       return err(sp.at.col - 1, "the first layer sets the step length; put an '@' overlay after it"), false;
-    const Pattern& first = pats_[static_cast<size_t>(e.layers[0].pat)];
+    const Pattern& first = pats_[static_cast<size_t>(e.layers[0].hit)];
     if (!to_row(sp.at, first, l.at)) return false;
     if (l.at < first.rows) return true;
     return err(sp.at, "overlay start " + std::to_string(l.at) + " is past the step's end ('" + first.name +
@@ -636,8 +850,8 @@ class Parser {
   // A row position written in pattern `p`'s terms.
   bool to_row(const Tok& t, const Pattern& p, int& out) {
     const size_t colon = t.s.find(':');
-    if (colon == std::string_view::npos && to_int(t.s, 0, 1 << 30, out)) return true;
-    if (colon == std::string_view::npos) return err(t, "row number must be a decimal integer or bar:row"), false;
+    if (colon == std::string_view::npos)
+      return to_int(t.s, 0, 1 << 30, out) || (err(t, "row number must be a decimal integer or bar:row"), false);
     if (!p.bar)
       return err(t, "'" + std::string(t.s) + "' is bar:row, but pattern '" + p.name +
                         "' has no bars (declare 'pattern " + p.name + " BARSxROWS', e.g. 4x16)"),
@@ -672,8 +886,9 @@ class Parser {
       const Entry& e = entries_[i];
       for (int k = 0; k < e.repeat; ++k) {
         song.step_start.push_back(static_cast<int>(total));
-        song.step_pattern.push_back(e.layers[0].pat);
-        total += pats_[static_cast<size_t>(e.layers[0].pat)].rows;
+        const int id = playing(e.layers[0], k);
+        song.step_pattern.push_back(id < 0 ? e.layers[0].hit : id);
+        total += pats_[static_cast<size_t>(e.layers[0].hit)].rows;
         if (total > kTrkMaxRows) {
           line_ = entry_lines_[i];
           return err(e.specs[0].name.col, "song is longer than 65536 rows");
@@ -685,7 +900,7 @@ class Parser {
     song.rows.resize(static_cast<size_t>(total) * tracks_.size());
     size_t at = 0;
     for (size_t i = 0; i < entries_.size(); ++i)
-      for (int k = 0; k < entries_[i].repeat; ++k) at = play(entries_[i], at);
+      for (int k = 0; k < entries_[i].repeat; ++k) at = play(entries_[i], k, at);
   }
 
   // A free layer's phase is the song row, and the loop jumps back `span`
@@ -693,7 +908,7 @@ class Parser {
   bool loops_whole(long span) {
     for (size_t i = static_cast<size_t>(loop_entry_); i < entries_.size(); ++i)
       for (size_t j = 0; j < entries_[i].layers.size(); ++j) {
-        const Pattern& p = pats_[static_cast<size_t>(entries_[i].layers[j].pat)];
+        const Pattern& p = pats_[static_cast<size_t>(entries_[i].layers[j].hit)];
         if (entries_[i].layers[j].at != kFree || span % p.rows == 0) continue;
         line_ = entry_lines_[i];
         const std::string n = std::to_string(p.rows), sp = std::to_string(span);
@@ -706,13 +921,14 @@ class Parser {
     return true;
   }
 
-  // Writes one step's rows from `at`; returns the next write position.
-  size_t play(const Entry& e, size_t at) {
-    const int len = pats_[static_cast<size_t>(e.layers[0].pat)].rows;
+  // Writes one step's rows (the entry's repeat `rep`) from `at`; returns the
+  // next write position.
+  size_t play(const Entry& e, int rep, size_t at) {
+    const int len = pats_[static_cast<size_t>(e.layers[0].hit)].rows;
     for (int r = 0; r < len; ++r) {
       Cue cue[kTrkTracks];
       const int row = static_cast<int>(at / tracks_.size());
-      for (const Layer& l : e.layers) cues(l, l.at == kFree ? row : r, cue);
+      for (const Layer& l : e.layers) cues(l, rep, l.at == kFree ? row : r, cue);
       for (size_t tr = 0; tr < tracks_.size(); ++tr) {
         tick(tr, cue[tr], row);
         out_.song.rows[at++] = voice_[tr].s;
@@ -721,10 +937,14 @@ class Parser {
     return at;
   }
 
-  // What layer `l` plays on step row `r` (song row, if free), per track.
+  // What layer `l` plays on step row `r` (song row, if free), per track, when
+  // its entry is on repeat `rep`.
   // An overlay plays only within its span, and only its non-empty events.
-  void cues(const Layer& l, int r, Cue* cue) const {
-    const Pattern& p = pats_[static_cast<size_t>(l.pat)];
+  void cues(const Layer& l, int rep, int r, Cue* cue) const {
+    const int rows = pats_[static_cast<size_t>(l.hit)].rows;
+    const int pass = l.at == kFree ? r / rows : l.at < 0 ? rep * l.loops + r / rows : rep;
+    if (playing(l, pass) < 0) return;
+    const Pattern& p = pats_[static_cast<size_t>(playing(l, pass))];
     const int pr = l.at < 0 ? r % p.rows : r - l.at;
     if (pr < 0 || pr >= p.rows) return;
     const size_t base = static_cast<size_t>(pr) * p.tracks.size();
@@ -760,8 +980,7 @@ class Parser {
     const auto up = [&](int f) { return (e.pitch >> f) & 1u ? (e.tone[f] ? own : all) : 0.0f; };
     const auto val = [&](int f) { return tones[e.tone[f]] + e.v[f] + up(f); };
     if (e.kind == Kind::Note || e.kind == Kind::Slur) s.voct = val(kNote);
-
-    if (e.kind == Kind::Note || e.kind == Kind::Hit) s.retrig = true;
+    s.retrig = e.kind == Kind::Note || e.kind == Kind::Hit;
     if (e.kind != Kind::None) {
       s.on = e.kind != Kind::Off;
       s.delay = e.delay;

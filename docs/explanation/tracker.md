@@ -74,6 +74,9 @@ hard to write:
   one-shot fills sit on a longer pattern without being pasted into it.
 - **Free-running layers** (`seven~`) give polymeter without a second
   tracker on a least-common-multiple clock.
+- **Made patterns** (`back = riff rev`) and **turns** (`riff%4:back`) vary a
+  phrase by rule, so a part can answer or echo itself without a second copy
+  to keep in step when the first one changes.
 - **Lanes**, **note lengths**, **ramps** and **sub-row timing** (`x@.15`,
   `x*3`, `x?.5`) write rhythm and feel in the cell instead of in extra
   patch modules.

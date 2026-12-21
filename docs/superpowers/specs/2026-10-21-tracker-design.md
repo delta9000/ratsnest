@@ -482,3 +482,20 @@ lane kick 9999
 section verse prog+arp+beat
 order verse*2 |: verse^5+fill@2:12 verse^-2
 ```
+
+### 8.10 Variation by rule
+
+Added 2026-12-21. Two load-time transforms; the module, its ports and
+`TrkRow` do not change.
+
+- `pattern back = riff rev` makes a pattern from an earlier one. `rev`,
+  `rot N`, `to <track>` and `vel G` apply left to right. The copy is first
+  *settled*: each note is written out with the pitch and values it held, so
+  moving it cannot change what it plays. `rev` mirrors spans, not rows, or a
+  long note would start where it should end.
+- `layer%N` and `layer%N:other` act on a layer's every Nth pass, one pass
+  being one loop of the layer, counted across the entry's `*N` repeats. A
+  looping riff can so vary inside a step that a longer chord pattern sets.
+  Written directly in the order list, an N that never comes round is an
+  error; in a section it is not, since a section may be used at several
+  lengths.

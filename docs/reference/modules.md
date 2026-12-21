@@ -659,7 +659,8 @@ song as config `text`, and `play` **watches it**: saving the `.trk`
 hot-reloads, keeping the order step and row (clamped to the edited song).
 
 The song format itself (tracks, patterns, order lists, transposition, note
-lengths, chord tones, overlays, polymeter, lanes, sub-row timing, ramps)
+lengths, chord tones, overlays, polymeter, made patterns, every-Nth-pass
+layers, lanes, sub-row timing, ramps)
 and its timing rules are in [Tracker file format](tracker-format.md).
 
 ## `tempo`

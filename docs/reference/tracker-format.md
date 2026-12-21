@@ -112,6 +112,44 @@ All resolved when the file loads; the ports never change.
   follow their transposed source, so it skips them (a layer's own `^N`
   still applies). Sections share the pattern namespace and hold patterns,
   not other sections.
+- **Patterns from patterns:** `pattern <name> = <source> <operations>` copies
+  an earlier pattern and applies the operations left to right. The result is
+  an ordinary pattern: `^N`, `@R`, `~`, sections and further `=` all work on
+  it, and rows or lanes written below it fill its empty cells.
+
+  | Operation | Effect |
+  |---|---|
+  | `rev` | Plays it backwards. Whole notes flip: each keeps its length and starts where it used to end, slurs stay slurs, ramps run the other way. |
+  | `rot N` | Moves everything N rows later (earlier if negative), wrapping round. |
+  | `to <track>` | Puts a one-track pattern on another track, which must declare every field the pattern writes, and the same `from` if it uses chord tones. |
+  | `vel G` | Multiplies every velocity by G (0..1). A note with none written counts as 1. |
+
+  ```text
+  pattern back  = riff rev
+  pattern ghost = riff rot 3 to echo vel .5   # a quiet canon on track `echo`
+  ```
+
+  Each copied note carries the pitch and values it held in the source, so
+  an `x` or a missing `vel` survives being moved. A note nothing ends lasts
+  until the next note or the pattern's end, and `rev` flips that whole span,
+  so give drum tracks `len 1` if their hits should mirror row for row. `rev`
+  rounds away the `@D` of an `off`.
+- **Every Nth pass:** `layer%N` plays only on the layer's every Nth pass, and
+  `layer%N:other` plays pattern `other` instead on those passes (it needs the
+  same rows and tracks). A pass is one loop of the layer: a one-bar riff in a
+  four-bar step makes four passes, and they count on across the entry's `*N`
+  repeats. An `@R` overlay makes one pass per step, and a `~` layer counts
+  from the top of the song. The count restarts at each order entry.
+
+  ```text
+  section verse chords+riff%4:back+beat      # bar 4 of 4 is backwards
+  order   verse+fill@3:08%2*4                # the fill in steps 2 and 4
+  ```
+
+  `%` goes on patterns, not on a section's name. A layer that is silent
+  between turns leaves its track holding whatever it last played, like any
+  track no layer writes; end its notes with a length. Worked:
+  `patches/tracker/undertow-rules.patch`.
 - **Sub-row timing:** suffixes on a note token, in any order with `:L`.
   `C4@.25` lands the row's change (pitch, gate, values) a quarter of a
   clock period late (flams, laid-back hits, per-note swing; 0 up to but not
