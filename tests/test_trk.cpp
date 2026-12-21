@@ -670,8 +670,11 @@ TEST_CASE("trk: mutation fuzz never crashes and always positions its error") {
       "pattern chords 2x4 harm\n1:00 | D3 F4 A3\n2:0 | Bb2 D4 F3\n"
       "pattern arp 4 arp\n| t1+12:2 .2> t2\n2 | ~t3 .8 C4\n"
       "pattern fill 2 hat\nlane hat 9.\n1 | x*3@.25?.5\n"
-      "order main^2+fill@1:2 |: main+fill@3*2\n"};
-  const char alphabet[] = "|#.-~x*+:0129 \nCsbvAoffpatternrackorder=^@>tlnesci?";
+      "order main^2+fill@1:2 |: main+fill@3*2\n",
+      "track a note vel cva\ntrack b note vel cva\npattern p 8 a\n| C4:2 .8 1>\n3 | ~E4\n5 | off\n6 | x . 2\n"
+      "pattern q = p rev rot 3\npattern e = q to b vel .5 rot -1\n4 | x\n"
+      "section v p%2:q+e%3\norder v*4 p%2:q^5+e@2%2*2\n"};
+  const char alphabet[] = "|#.-~x*+:0129 \nCsbvAoffpatternrackorder=^@>tlnesci?%v";
   std::uint32_t rng = 0x2545F491u;
   auto next = [&] {
     rng ^= rng << 13;
@@ -721,4 +724,142 @@ TEST_CASE("trk: hostile bytes and sizes") {
   CHECK_FALSE(parse_trk("track a cva\npattern p 1\norder p*99999999999\n").ok());
   // A single huge line of empty cells is fine within one pattern width.
   CHECK(parse_trk("track a cva\npattern p 1\n|" + std::string(10000, '.') + "\norder p\n").ok());
+}
+
+// ---- patterns made from patterns: `pattern b = a rev rot 3 to t vel .5` ----
+
+namespace {
+// Track `t` of song rows [from, from + n) as onsets: "row:voct*12:vel" with
+// '~' for a slur, and '/' where the gate drops.
+std::string shape(const TrkSong& s, int t, int from, int n) {
+  std::string out;
+  bool on = false;
+  for (int r = from; r < from + n; ++r) {
+    const TrkRow& x = at(s, r, t);
+    const bool moved = r > from && x.on && on && x.voct != at(s, r - 1, t).voct;
+    if (x.retrig || moved)
+      out += (out.empty() ? "" : " ") + std::string(x.retrig ? "" : "~") + std::to_string(r - from) + ":" +
+             std::to_string(std::lround(x.voct * 12)) + ":" + std::to_string(std::lround(x.vel * 10));
+    else if (on && !x.on) out += " " + std::to_string(r - from) + "/";
+    on = x.on;
+  }
+  return out;
+}
+const char* kRiff = "track a note vel\ntrack b note vel\npattern riff 8 a\n";
+}  // namespace
+
+TEST_CASE("trk: rev flips whole notes, with the values they held") {
+  // C4 for two rows, a rest, then E4 (at the held .8), an x on E4, G4.
+  const std::string riff = std::string(kRiff) + "| C4:2 .8\n3 | E4\n4 | x .5\n6 | G4 .3\n";
+  CHECK(shape(ok(riff + "order riff\n"), 0, 0, 8) == "0:3:8 2/ 3:7:8 4:7:5 6:10:3");
+  auto s = ok(riff + "pattern back = riff rev\norder back\n");
+  CHECK(s.length() == 8);
+  CHECK(shape(s, 0, 0, 8) == "0:10:3 2:7:5 4:7:8 5/ 6:3:8");
+  // Twice is the original, note for note.
+  auto twice = ok(riff + "pattern back = riff rev rev\norder back\n");
+  CHECK(shape(twice, 0, 0, 8) == "0:3:8 2/ 3:7:8 4:7:5 6:10:3");
+}
+
+TEST_CASE("trk: rev keeps slurs joined and off as a rest") {
+  auto s = ok(std::string(kRiff) + "| A3\n2 | ~B3\n5 | off\npattern back = riff rev\norder back\n");
+  CHECK(shape(s, 0, 0, 8) == "3:2:10 ~6:0:10");
+}
+
+TEST_CASE("trk: rev runs ramps and bare values backwards") {
+  auto s = ok("track a cva\npattern up 5\n| 0>\n4 | 4\npattern down = up rev\norder up down\n");
+  for (int r = 0; r < 5; ++r) CHECK(at(s, 5 + r, 0).cva == doctest::Approx(4.0f - static_cast<float>(r)));
+  // A swell under one held note.
+  auto n = ok("track a note cva\npattern p 4\n| A3 1\n| . 2\n3 | . 3\npattern q = p rev\norder q\n");
+  CHECK(at(n, 0, 0).retrig);
+  CHECK(at(n, 0, 0).cva == 3.0f);
+  CHECK(at(n, 1, 0).cva == 2.0f);
+  CHECK(at(n, 2, 0).cva == 2.0f);
+  CHECK(at(n, 3, 0).cva == 1.0f);
+  CHECK_FALSE(at(n, 3, 0).retrig);
+}
+
+TEST_CASE("trk: rot moves rows and wraps; a moved x keeps its pitch") {
+  const std::string riff = std::string(kRiff) + "| C4:1 .8\n6 | x:1\n";
+  CHECK(shape(ok(riff + "pattern r = riff rot 3\norder r\n"), 0, 0, 8) == "1:3:8 2/ 3:3:8 4/");
+  CHECK(shape(ok(riff + "pattern r = riff rot -5\norder r\n"), 0, 0, 8) == "1:3:8 2/ 3:3:8 4/");
+  CHECK(shape(ok(riff + "pattern r = riff rot 11\norder r\n"), 0, 0, 8) == "1:3:8 2/ 3:3:8 4/");
+}
+
+TEST_CASE("trk: to and vel make a quiet echo that layers and transposes") {
+  auto s = ok(std::string(kRiff) + "| C4:1 .8\n2 | E4:1\n"
+              "pattern echo = riff rot 3 to b vel .5\norder riff+echo^12\n");
+  CHECK(shape(s, 0, 0, 8) == "0:3:8 1/ 2:7:8 3/");
+  CHECK(shape(s, 1, 0, 8) == "3:15:4 4/ 5:19:4 6/");
+  // A note with no velocity written counts as 1.
+  auto x = ok(std::string(kRiff) + "| C4\npattern q = riff vel .5\norder q\n");
+  CHECK(at(x, 0, 0).vel == 0.5f);
+}
+
+TEST_CASE("trk: a made pattern follows chord tones, is a source itself and takes rows") {
+  auto s = ok("track h note cva\ntrack a note from h\ntrack b note from h\n"
+              "pattern ch 4 h\n| C4 E4\n2 | D4 F4\n"
+              "pattern p 4 a\n| t1\n| t2\npattern q = p rev\npattern r = q to b\n2 | off\norder ch+q+r\n");
+  CHECK(at(s, 0, 1).voct == at(s, 0, 0).cva);   // t2 of the first chord
+  CHECK(at(s, 3, 1).voct == at(s, 3, 0).voct);  // t1 of the second
+  CHECK(at(s, 1, 2).on);
+  CHECK_FALSE(at(s, 2, 2).on);                  // the row written on top
+  CHECK(at(s, 3, 2).voct == at(s, 3, 0).voct);
+}
+
+TEST_CASE("trk: made-pattern diagnostics") {
+  const std::string h = "track a note vel\ntrack b note\ntrack c note from a\ntrack d note\npattern p 4 a\n| C4 .5\n";
+  fails(h + "pattern q =\n", 7, 11, "needs a source");
+  fails(h + "pattern q = pp rev\n", 7, 13, "did you mean 'p'?");
+  fails(h + "pattern q = p rve\n", 7, 15, "unknown pattern operation 'rve'");
+  fails(h + "pattern q = p rot\n", 7, 15, "needs a value");
+  fails(h + "pattern q = p rot x\n", 7, 19, "row count");
+  fails(h + "pattern q = p to e\n", 7, 18, "unknown track");
+  fails(h + "pattern q = p to b\n", 7, 18, "has no vel field");
+  fails(h + "pattern q = p vel 2\n", 7, 19, "0..1");
+  fails(h + "pattern p = p rev\n", 7, 9, "duplicate name");
+  fails(h + "pattern q 4 a b\npattern r = q to a\n", 8, 18, "one-track");
+  fails(h + "pattern q 4 b\n| C4\npattern r = q vel .5\n", 9, 19, "no track of this pattern has a vel");
+  fails(h + "pattern q 4 c\n| t1\npattern r = q to d\n", 9, 18, "needs the same source as 'c'");
+  fails(h + "pattern q 4 a\n| . .5>\npattern r = q rev\n", 8, 5, "none follows");
+}
+
+// ---- `%N`: every Nth pass ----
+
+TEST_CASE("trk: %N plays a layer on its every Nth pass, %N:alt swaps it") {
+  const std::string h = "track a note\ntrack k note len 1\npattern p 2 a\n| A3\npattern q 2 a\n| B3\n"
+                        "pattern beat 2 k\npattern hit 1 k\n| x\n";
+  auto s = ok(h + "order p%2:q+beat+hit@1%3*6\n");
+  CHECK(s.steps() == 6);
+  for (int k = 0; k < 6; ++k) {
+    CHECK(at(s, 2 * k, 0).voct == doctest::Approx(k % 2 == 1 ? 2.0f / 12 : 0.0f));
+    CHECK(at(s, 2 * k + 1, 1).retrig == (k % 3 == 2));
+    CHECK(s.step_pattern[static_cast<size_t>(k)] == (k % 2));
+  }
+  // In a section it counts the section's repeats, afresh in each entry.
+  auto sec = ok(h + "section v p%2:q^12+beat\norder v*2 v v*2\n");
+  const float want[] = {12, 14, 12, 12, 14};
+  for (int k = 0; k < 5; ++k) CHECK(at(sec, 2 * k, 0).voct == doctest::Approx(want[k] / 12));
+  // A layer shorter than the step counts its own loops, on across repeats.
+  auto loops = ok(h + "pattern long 6 k\norder long+p%2:q*2\n");
+  for (int k = 0; k < 6; ++k) CHECK(at(loops, 2 * k, 0).voct == doctest::Approx(k % 2 == 1 ? 2.0f / 12 : 0.0f));
+  // Free-running layers count from the top of the song.
+  auto free = ok(h + "pattern one 1 k\norder one*2 one+p~%2:q*4\n");
+  const float run[] = {0, 0, 2, 2, 0, 0};
+  for (int r = 2; r < 6; ++r) CHECK(at(free, r, 0).voct == doctest::Approx(run[r] / 12));
+  // A silent first layer still sets the step's length.
+  auto quiet = ok(h + "order p%2+beat*2\n");
+  CHECK(quiet.length() == 4);
+  CHECK_FALSE(at(quiet, 0, 0).on);
+  CHECK(at(quiet, 2, 0).retrig);
+}
+
+TEST_CASE("trk: %N diagnostics") {
+  const std::string h = "track a note\ntrack b note\npattern p 2 a\npattern q 4 a\npattern r 2 b\n";
+  fails(h + "order p%1*4\n", 6, 8, "every Nth pass");
+  fails(h + "order p%*4\n", 6, 8, "every Nth pass");
+  fails(h + "order p%4*3\n", 6, 7, "never comes round");
+  fails(h + "order p%2:z*2\n", 6, 11, "unknown pattern 'z'");
+  fails(h + "order p%2:q*2\n", 6, 11, "cannot stand in for 'p'");
+  fails(h + "order p%2:r*2\n", 6, 11, "cannot stand in for 'p'");
+  fails(h + "section v p\norder v%2*2\n", 7, 7, "a section cannot take '%'");
 }
