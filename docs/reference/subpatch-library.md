@@ -18,7 +18,8 @@ declares a param, input or output this page does not name.
 
 The kit voices in `lib/kit/` share one contract: `trig` fires a hit,
 `accent` (0..1, latched per hit) sets its strength, and cymbals and hats take
-`choke`.
+`choke`. `dyn` sets how far a soft accent drops: level is 1 − dyn × (1 − accent),
+so the default 0.5 spans 6 dB and `dyn: 1` lets ghost notes go to silence.
 
 ## `lib/bass.sub`
 
@@ -233,7 +234,7 @@ a mixer channel strip: fader x duck, equal-power pan, and a post-fader, post-duc
 
 ## `lib/sym-drone.sub`
 
-dual sympathetic Karplus strings + slow phaser. Root + fifth, coupled at 0.08, long tails: the kosmische floor. Single pitch in, so frozen grains derived from it stay in tune.
+dual sympathetic Karplus strings + slow phaser. Root + fifth, coupled at 0.08, long tails: the kosmische floor. Single pitch in, so frozen grains derived from it stay in tune. A strike dies away (gone in ~15 s at `damp: 0.93`); `hold: 1` bows both strings with quiet noise, so the drone never stops, struck or not.
 
 **Inputs:** `trig`, `root` (0), `fifth` (0.58333), `phmix` (0.35)
 
@@ -250,6 +251,7 @@ dual sympathetic Karplus strings + slow phaser. Root + fifth, coupled at 0.08, l
 | `prate` | `0.18` |  |
 | `pdepth` | `0.45` |  |
 | `pfb` | `0.15` |  |
+| `hold` | `0` | 1 bows both strings with quiet noise: a drone that never dies |
 
 
 ## `lib/synth-voice.sub`
@@ -324,6 +326,7 @@ multi-burst noise clap. Not physical modeling; the kit roster needs it. NOTE: de
 |---|---|---|
 | `tune` | `1.1khz` | bandpass centre |
 | `decay` | `0.15s` | tail length, seconds |
+| `dyn` | `0.5` | how far a soft accent drops: 0.5 = 6 dB, 1 = to silence |
 
 
 ## `lib/kit/crash.sub`
@@ -340,6 +343,7 @@ crash cymbal: the kit/hat.sub construction at cymbal scale. A 40-mode metal bank
 | `tune` | `250hz` | metal base: lower = bigger, darker |
 | `decay` | `1.0s` | -20 dB time of the tail, seconds |
 | `tone` | `7khz` | wash band-pass centre |
+| `dyn` | `0.5` | how far a soft accent drops: 0.5 = 6 dB, 1 = to silence |
 
 
 ## `lib/kit/hat.sub`
@@ -356,6 +360,7 @@ struck-metal hat, calibrated against real hat samples (acoustic + TR-808, see 20
 | `tune` | `450hz` | hash base |
 | `decay` | `0.25` | tail seconds AND 0..1 modal ring |
 | `tone` | `6.5khz` | wash bandpass centre |
+| `dyn` | `0.5` | how far a soft accent drops: 0.5 = 6 dB, 1 = to silence |
 
 
 ## `lib/kit/hat_model.sub`
@@ -372,6 +377,7 @@ ring-modulated hi-hat (brighter, TR-808/electronic flavour; complements the dark
 | `tune` | `0.0` | pitch, v/oct shift on all carriers |
 | `decay` | `0.3s` | tail length, seconds |
 | `tone` | `7khz` | brightness: non-resonant lowpass ceiling |
+| `dyn` | `0.5` | how far a soft accent drops: 0.5 = 6 dB, 1 = to silence |
 
 
 ## `lib/kit/kick.sub`
@@ -388,6 +394,7 @@ physically-modeled kick: membrane modal bank + pitch collapse. Mode ratios are t
 | `tune` | `48hz` | fundamental |
 | `decay` | `0.45` | 0..1 ring amount onto modal.damping |
 | `bend` | `2.5` | pitch-collapse depth, octaves |
+| `dyn` | `0.5` | how far a soft accent drops: 0.5 = 6 dB, 1 = to silence |
 
 
 ## `lib/kit/rim.sub`
@@ -403,6 +410,7 @@ woody rimshot clonk: a sparse three-mode bank, bright hard strike through a fast
 |---|---|---|
 | `tune` | `480hz` |  |
 | `decay` | `0.3` | 0..1 ring amount onto modal.damping |
+| `dyn` | `0.5` | how far a soft accent drops: 0.5 = 6 dB, 1 = to silence |
 
 
 ## `lib/kit/snare.sub`
@@ -419,6 +427,7 @@ membrane body + wire buzz coupled through a follower: the noise VCA is driven by
 | `tune` | `190hz` | batter head fundamental |
 | `decay` | `0.35` | 0..1 ring amount onto modal.damping |
 | `snap` | `0.5` | wires + attack snap vs body |
+| `dyn` | `0.5` | how far a soft accent drops: 0.5 = 6 dB, 1 = to silence |
 
 
 ## `lib/kit/tom.sub`
@@ -435,6 +444,7 @@ physically-modeled tom: the kick.sub membrane tuned up, gentler pitch bend (skin
 | `tune` | `140hz` | fundamental; instance per tom |
 | `decay` | `0.6` | 0..1 ring amount onto modal.damping |
 | `bend` | `0.3` | skin-tension bloop, octaves |
+| `dyn` | `0.5` | how far a soft accent drops: 0.5 = 6 dB, 1 = to silence |
 
 
 

@@ -24,7 +24,7 @@ overrides a `param`; unknown keys are compile errors, so a typo is caught by
 | `lib/bass.sub` | `pitch` G1, `decay` 0.22s | `trig` | `main` |
 | `lib/hat.sub` | `pitch` 8khz, `decay` 0.05s, `color` 0.15 | `trig` | `main` |
 | `lib/mallet.sub` | `tune` A2, `decay` 0.4s | `trig`, `cv` (0) | `main`, `aux` |
-| `lib/sym-drone.sub` | `tune` E2, `damp` .84, `damp2` .88, `pos` .28, `pos2` .35, `prate` .18, `pdepth` .45, `pfb` .15 | `trig`, `root` (0), `fifth` (0.58333), `phmix` (0.35) | `main`, `aux` |
+| `lib/sym-drone.sub` | `tune` E2, `damp` .84, `damp2` .88, `pos` .28, `pos2` .35, `prate` .18, `pdepth` .45, `pfb` .15, `hold` 0 (1 = never dies) | `trig`, `root` (0), `fifth` (0.58333), `phmix` (0.35) | `main`, `aux` |
 | `lib/frozen-cloud.sub` | `secs` 2.5, `seed` 7 | `in`, `freeze`, `lvl` (1) | `main`, `dry`, `hall` |
 | `lib/synth-voice.sub` | `wave1` saw, `wave2` pulse, `blend` .35, `osc_lvl` 1, `detune` .004, `oct2` 0, `pw` .5, `sublvl` 0, `sub_oct` −1, `cutoff` 1200hz, `res` .25, `drive` 0, `slope` 1 (ladder; 0 = svf), `track` .5, `env_amt` 2500hz, `attack`/`decay`/`sustain`/`release` .01/.4/.7/.2, `curve` exp, `hp` 5hz, `glide` 0, `vib` 0, `vib_rate` 5.3hz | `voct`, `gate`, `vel` (1), `level` (1), `cut` (0, Hz) | `main` |
 | `lib/poly-pad.sub` | `n` 4 (1..8; cable `p1`..`pN`), `strum` 0 (s), synth-voice's `wave1`/`wave2`/`blend`/`detune`/`cutoff`/`res`/`slope`/`track`/`env_amt`/`hp`/ADSR/`curve` at its pad preset, `osc_lvl` .25 per voice | `p1`..`p8` (v/oct; uncabled = 0, A3), `gate`, `vel` (1), `level` (1), `cut` (0, Hz) | `main` (sum of voices) |
@@ -90,7 +90,8 @@ rebuilt from a hand-patched original; section RMS within 0.4 dB).
 
 ### The physical kit — one shared contract
 
-Every `lib/kit/*.sub` takes `trig` and `accent` (0..1, latched per hit, drives
+Every `lib/kit/*.sub` has a param `dyn` (0.5: a soft accent drops at most 6 dB;
+1 lets ghost notes go to silence) and takes `trig` and `accent` (0..1, latched per hit, drives
 level *and* strike brightness) and gives `main`.
 
 | Sub | Params (default) | Extra inputs |

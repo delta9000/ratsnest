@@ -46,6 +46,14 @@ bool note_num(std::string_view s, double& out) {
   return true;
 }
 
+// The nearest note to `voct`, as note_num reads it with a 'v': 0.25 -> "C4".
+std::string note_name(double voct) {
+  constexpr const char* kNames[] = {"C", "Cs", "D", "Ds", "E", "F", "Fs", "G", "Gs", "A", "As", "B"};
+  const int midi = static_cast<int>(std::lround(std::clamp(voct, -20.0, 20.0) * 12.0)) + 57;
+  const int octave = static_cast<int>(std::floor(midi / 12.0));
+  return kNames[midi - 12 * octave] + std::to_string(octave - 1);
+}
+
 namespace {
 
 // A stray byte, made safe to print inside a one-line diagnostic: control

@@ -72,3 +72,15 @@ TEST_CASE("changed emits a one-sample gate per new degree, none at start") {
   q.tick(0.25f, out);
   CHECK(out[1] == doctest::Approx(0.0f));  // gate is one sample wide
 }
+
+TEST_CASE("ties go down in every octave") {
+  QuantRig q({0, 2, 3, 5, 7, 8, 10});  // A natural minor
+  float out[2];
+  for (int octave = -4; octave <= 4; ++octave)
+    for (const auto& [semi, down] : {std::pair{4, 3}, {6, 5}, {9, 8}, {11, 10}, {1, 0}}) {
+      CAPTURE(octave);
+      CAPTURE(semi);
+      q.tick(static_cast<float>(12 * octave + semi) / 12.0f, out);
+      CHECK(out[0] == doctest::Approx(static_cast<float>(12 * octave + down) / 12.0f));
+    }
+}

@@ -3,6 +3,7 @@
 # ratio approach (docs/attribution.md); kit voice contract.
 tune   = param { default: 480hz }
 decay  = param { default: 0.3 }     # 0..1 ring amount onto modal.damping
+dyn    = param { default: 0.5 }    # how far a soft accent drops: 0.5 = 6 dB, 1 = to silence
 trig   = input {}
 accent = input { default: 0.7 }
 main   = output {}
@@ -24,9 +25,10 @@ camp = vca { gain: 0 }
 body -> camp.in
 cenv -> camp.cv : 1.2
 
-lvl = vca { gain: 0.5 }
+lvl = vca { gain: 1 }
 camp -> lvl.in
-acc -> lvl.cv : 0.5
+acc -> lvl.cv : dyn        # gain = 1 - dyn * (1 - acc)
+dyn -> lvl.cv : -1
 # 15x makeup: three sparse modes through two multiplied vca stages leave
 # the raw voice ~24 dB quieter than its siblings.
 lvl -> main.in : 15

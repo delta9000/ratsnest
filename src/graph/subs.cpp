@@ -11,6 +11,7 @@
 
 #include "dsl/parser.h"
 #include "dsl/suggest.h"
+#include "dsp/module.h"
 
 namespace ms::graph {
 
@@ -110,11 +111,23 @@ const dsl::Value* numeric_param(Ctx& ctx, const std::string& file, const ParamMa
   return &it->second;
 }
 
+// Whether `v` is one of the enum values config `key` of module type `type`
+// takes: `mode: soft` means the mode, even beside a param named `soft`.
+bool is_enum_value(const std::string& type, const std::string& key, const dsl::Value& v) {
+  const dsp::ModuleInfo* info = dsp::find_module(type);
+  const dsp::ConfigInfo* c = info ? info->config(key) : nullptr;
+  if (!c || !c->enum_vals || v.kind != dsl::Value::Kind::Ident) return false;
+  const char* const* e = c->enum_vals;
+  while (*e && v.str != *e) ++e;
+  return *e != nullptr;
+}
+
 void substitute(Ctx& ctx, const std::string& file, dsl::PatchAst& body,
                 const ParamMap& params) {
   for (auto& m : body.modules)
     for (auto& pd : m.params) {
       if (m.type == "sub" && (pd.name == "file" || pd.name == "def")) continue;
+      if (is_enum_value(m.type, pd.name, pd.value)) continue;
       subst_value(params, pd.value);
     }
   for (auto& c : body.cables) {
@@ -426,8 +439,9 @@ void demo_out_to_out(dsl::Endpoint& e) {
 }
 
 // A body may not reach the real `out`; at top level demo.* plays, inside an
-// instance it is dropped.
-void handle_demo(Ctx& ctx, const std::string& file, dsl::PatchAst& body, bool top) {
+// instance it is dropped, and so is a constant cabled into the body's own
+// input (`C4v -> pitch`): that input belongs to the instance's user.
+void handle_demo(Ctx& ctx, const std::string& file, dsl::PatchAst& body, const Interface& f, bool top) {
   for (const auto& m : body.modules)
     if (is_iface(m.type) && in_demo(m.name))
       ctx.err(file, m.line, m.col,
@@ -446,8 +460,8 @@ void handle_demo(Ctx& ctx, const std::string& file, dsl::PatchAst& body, bool to
     return;
   }
   std::erase_if(body.modules, [](const dsl::ModuleDecl& m) { return in_demo(m.name); });
-  std::erase_if(body.cables, [](const dsl::CableDecl& c) {
-    return (!c.src.is_literal && in_demo(c.src.module)) || in_demo(c.dst.module);
+  std::erase_if(body.cables, [&](const dsl::CableDecl& c) {
+    return (c.src.is_literal ? f.is_input(c.dst.module) : in_demo(c.src.module)) || in_demo(c.dst.module);
   });
 }
 
@@ -505,7 +519,7 @@ void do_body(Ctx& ctx, dsl::PatchAst& parent, size_t idx, const dsl::ModuleDecl&
   if (ctx.failed()) return;
   substitute(ctx, body_file, body, params);
   if (ctx.failed()) return;
-  handle_demo(ctx, body_file, body, /*top=*/false);
+  handle_demo(ctx, body_file, body, f, /*top=*/false);
   if (ctx.failed()) return;
   const size_t nested = ctx.outputs.size();
   expand_in(ctx, body, body_dir, body_file);
@@ -743,7 +757,7 @@ SubExpansion expand_subs(dsl::PatchAst& ast, const std::string& patch_dir,
   if (top.any() && !ctx.failed()) substitute(ctx, "", work, top.params);
   if (!ctx.failed()) expand_in(ctx, work, patch_dir, "");
   if (top.any() && !ctx.failed()) {
-    handle_demo(ctx, "", work, /*top=*/true);
+    handle_demo(ctx, "", work, top, /*top=*/true);
     if (!ctx.failed()) Splice(ctx, "", "", "", top).run(work, work);
   }
   out.files = std::move(ctx.files);  // on failure too: the fix may be in one
@@ -765,7 +779,7 @@ PatchBuild build_patch(std::string_view src, const std::string& patch_path, doub
   SubExpansion x = expand_subs(p.ast, dir, read_text_file, b.compiled.errors);
   b.files = std::move(x.files);
   b.sub_outputs = std::move(x.outputs);
-  if (b.compiled.ok()) embed_tracker_files(p.ast, dir, read_text_file, b.files, b.compiled.errors);
+  if (b.compiled.ok()) embed_tracker_files(p.ast, dir, read_text_file, b.files, b.compiled.errors, b.warnings);
   if (!b.compiled.ok()) return b;
   resolve_samples(p.ast, dir);
   b.ast = std::move(p.ast);

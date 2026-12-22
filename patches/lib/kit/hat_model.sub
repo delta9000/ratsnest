@@ -22,6 +22,7 @@
 tune   = param { default: 0.0 }     # pitch, v/oct shift on all carriers
 decay  = param { default: 0.3s }    # tail length, seconds
 tone   = param { default: 7khz }    # brightness: non-resonant lowpass ceiling
+dyn    = param { default: 0.5 }    # how far a soft accent drops: 0.5 = 6 dB, 1 = to silence
 trig   = input {}
 accent = input { default: 0.7 }
 choke  = input {}
@@ -117,9 +118,10 @@ drv -> lp.in
 chk = func { rise: 0.0005, fall: 0.02 }
 choke -> chk.trig
 
-lvl = vca { gain: 0.5 }
+lvl = vca { gain: 1 }
 lp.lp -> lvl.in
-acc -> lvl.cv : 0.5
+acc -> lvl.cv : dyn        # gain = 1 - dyn * (1 - acc)
+dyn -> lvl.cv : -1
 chk -> lvl.cv : -8
 lvl -> main.in : 0.6
 

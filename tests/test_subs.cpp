@@ -498,7 +498,7 @@ TEST_CASE("a failed expansion still names its files, so a fix to one reloads") {
   auto p = dsl::parse("t = tracker { file: \"song.trk\" }\nt.voct1 -> out.in\n");
   Diags errors;
   std::vector<std::string> files;
-  graph::embed_tracker_files(p.ast, "patches", mem({}), files, errors);
+  graph::embed_tracker_files(p.ast, "patches", mem({}), files, errors, errors);
   CHECK(!errors.empty());
   CHECK(files == std::vector<std::string>{"patches/song.trk"});
 }

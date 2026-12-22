@@ -18,6 +18,7 @@
 tune   = param { default: 250hz }   # metal base: lower = bigger, darker
 decay  = param { default: 1.0s }    # -20 dB time of the tail, seconds
 tone   = param { default: 7khz }    # wash band-pass centre
+dyn    = param { default: 0.5 }    # how far a soft accent drops: 0.5 = 6 dB, 1 = to silence
 trig   = input {}
 accent = input { default: 0.7 }
 choke  = input {}
@@ -59,11 +60,12 @@ drv -> wash.in
 chk = func { rise: 0.0005, fall: 0.05 }
 choke -> chk.trig
 
-lvl = vca { gain: 0.5 }
+lvl = vca { gain: 1 }
 metal -> lvl.in : 0.12
 wash.bp -> lvl.in : 1.0
 wash.hp -> lvl.in : 0.5
-acc -> lvl.cv : 0.5
+acc -> lvl.cv : dyn        # gain = 1 - dyn * (1 - acc)
+dyn -> lvl.cv : -1
 chk -> lvl.cv : -8
 lvl -> main.in : 0.8
 

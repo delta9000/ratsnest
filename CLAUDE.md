@@ -61,6 +61,7 @@ Prefer mise tasks (see `mise tasks`):
     mise run complexity   # score for src/; fails past docs/complexity.json
     mise run baseline     # rewrite tests/data/render-baseline.txt (deliberate sound change)
     mise run syx -- bank.syx -o patches/dx/bank   # 6-op SysEx voices -> .sub (docs/reference/dx7-syx.md)
+    ./build/ratsnest check song.trk --notes   # a tracker song's length, ranges, every note
     ./build/ratsnest plugins [file]   # installed CLAP plugins, ids, params
     mise run plugin-install   # ratsnest.clap -> ~/.clap; patches in ~/.config/ratsnest/plugins (docs/reference/clap.md)
 

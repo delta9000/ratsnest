@@ -295,3 +295,25 @@ TEST_CASE("piano: a damper landing on a ringing string makes a sound; a lifted o
   CHECK(peak(pedal, 0.2, 0.26) < 1e-6);
   CHECK(peak(free_top, 0.2, 0.26) < 1e-6);
 }
+
+TEST_CASE("piano: a slur to another key strikes it; a bend or a glide does not") {
+  PianoRig p;
+  p.note(60, 0.6f);
+  p.run(48000);
+  const auto before = p.run(4800);
+  p.ins[1] = static_cast<float>(64 - 57) / 12.0f;  // ~E4 under the held gate
+  const auto after = p.run(9600);
+  const double e4 = 440.0 * std::exp2((64 - 69) / 12.0);
+  CHECK(dft_mag(after, 1200, 8192, e4) > 20.0 * dft_mag(before, 0, 4800, e4));
+  PianoRig g, still;
+  for (PianoRig* r : {&g, &still}) {
+    r->note(60, 0.6f);
+    r->run(1);
+  }
+  for (int i = 0; i < 24000; ++i) {
+    g.ins[1] += 1.0f / 24000.0f;  // an octave's glide
+    g.m->process(g.ins, g.out);
+    still.m->process(still.ins, still.out);
+    REQUIRE(g.out[0] == still.out[0]);
+  }
+}

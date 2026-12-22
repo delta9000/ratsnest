@@ -52,6 +52,10 @@ seq = stepseq { steps: [0, 0.25, 0.58333], gates: [1, 0, 1] }
   `module.port`, or a numeric literal; the destination is `module.port`, or
   `module` alone for its `in` input. The depth is a number or a `param`
   name and multiplies the signal (default 1).
+- **Port lists:** `verb.out_[l, r] -> out.[left, right] : 0.5` is one cable
+  per port, paired in order. A side without a list is used for each:
+  `osc -> bus.in_[l, r]`. The brackets end the name; two lists must be the
+  same length.
 - **Comments:** `#` to the end of the line.
 - `->` is the only arrow; `=>` is reported as a typo. `#` cannot be a sharp
   sign: write `Cs4`.
@@ -72,10 +76,12 @@ Unit suffixes are `hz`, `khz`, `ms`, `s` and `bpm`, lowercase, written
 directly after the number (`2khz`, `250ms`). They are plain scale factors —
 `khz` ×1000, `ms` ×0.001, the rest ×1. Inputs that measure something declare
 it, and a suffix (or a note name) of the wrong kind is an error at its
-line:col: `lfo { freq: 500ms }`, `delay { time: 2hz }`, `clock { bpm: 2hz }`
+line:col: `osc { freq: 90bpm }`, `delay { time: 2hz }`, `clock { bpm: 2hz }`
 and `vco { freq: A4v }` (a v/oct note) all fail `check`. Frequency inputs
 (`freq`, `cutoff`, the eq `*_freq`, and the `rate` of `chorus`, `phaser`,
-`random` and `dust`) take `hz`/`khz`/`A4`; times (`attack`, `decay`,
+`random` and `dust`) take `hz`/`khz`/`A4`, or a time, which is the period:
+`lfo { freq: 53s }` takes 53 seconds a cycle (a value or a constant, not a
+cable depth); times (`attack`, `decay`,
 `release`, `hold`, `rise`, `fall`, delay and echo `time`/`slew`) take
 `s`/`ms`; `bpm` takes `bpm`; `v_oct`/`voct` take `A4v`. A bare number fits
 any input, and inputs that declare nothing accept any suffix. A subpatch
@@ -135,6 +141,12 @@ like any node). Voice count `n` is inherited from the module bound by
 (`gate1..N`; `voct`/`vel` follow the same convention — validation keys on
 `gate1`); an
 explicit `n:` on the `voice` block must match or it is a compile error.
+Without `notes:`, `bed = voice { n: 8 }` is eight copies of its members and
+nothing else: no bank, no gate to hold open.
+
+Each voice draws its own randomness: a member with a `seed` keeps it in voice
+1 and gets a different one, fixed by that seed, in each other voice. `piano`
+is the exception, since its seed builds the instrument.
 
 Cable resolution depends on where each endpoint lives:
 
@@ -218,6 +230,8 @@ they are declared) — nest with file-based `sub { file: ... }` instead.
 `tune = param { default: F1 }` — a subpatch parameter (config `default:`
 required). Referenced by bare name in any config value, as a constant cable
 source (`tune -> osc.v_oct`), or as a cable depth (`a -> b.in : tune`).
+Where a config takes a word (`mode: soft`), its own words win over a param of
+the same name.
 Instantiation overrides replace the default before the body compiles; a
 `param` is a compile-time value, not a signal.
 
@@ -238,4 +252,6 @@ declared output is the instance's default (`k -> mix.in1`). Declaring
 `out` outside a `demo.*` section, and compiled directly it plays as an
 implicit instantiation with defaults — `demo.*` declarations (with
 `demo.out` as the device sink) run only then, so every `.sub` can audition
-itself: `mise run play -- patches/lib/kick.sub`.
+itself: `mise run play -- patches/lib/kick.sub`. A constant cabled into one of
+the file's own inputs (`F3v -> pitch`) is also only for the audition: an
+instance's input reads what the instance is given.

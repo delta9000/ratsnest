@@ -18,7 +18,8 @@ using piano::kKeys;
 constexpr InputInfo kIns[] = {{"gate", 0.f, false}, in_voct("voct", 0.f),  {"vel", 0.f},
                               {"hardness", 0.5f},   {"detune", 1.f}, {"decay", 1.f},
                               {"stretch", 1.f},     {"pedal", 0.f},  {"noise", 1.f}};
-constexpr ConfigInfo kCfgs[] = {{"seed", nullptr}};
+// The seed builds the instrument, so every voice of a group shares it.
+constexpr ConfigInfo kCfgs[] = {{"seed", nullptr, ConfigKind::Number, 0.0, /*per_voice=*/false}};
 constexpr OutputInfo kOuts[] = {{"out"}};
 // Output scale: bridge force (N) to signal level, set so a mezzo-forte C4
 // peaks near 0.1 (-20 dBFS) (docs/reference/modules.md "piano").
@@ -39,7 +40,12 @@ class PianoModule final : public Module {
 
   void process(const float* ins, float* outs) override {
     const bool held = ins[0] > 0.5f;
-    if (edge_(ins[0])) strike(ins);
+    const float voct = clamp_nan(ins[1], -5.0f, 5.0f);
+    // A slur (the pitch jumps to another key under a held gate) strikes that
+    // key. Bends and glides move in smaller steps and do nothing.
+    const bool slur = held && was_held_ && std::abs(voct - voct_) > kJump && key_of(voct) != key_;
+    voct_ = voct;
+    if (edge_(ins[0]) || slur) strike(ins);
     if (was_held_ && !held && active_) release(ins);
     was_held_ = held;
     if (!active_) {
@@ -67,6 +73,7 @@ class PianoModule final : public Module {
     mech_ = o.mech_;
     env_ = o.env_;
     was_held_ = o.was_held_;
+    voct_ = o.voct_;
     edge_ = o.edge_;
     declick_ = o.declick_;
     key_ = o.key_;
@@ -80,9 +87,13 @@ class PianoModule final : public Module {
   }
 
  private:
+  static constexpr float kJump = 0.5f / 12.0f;  // v/oct in one sample
+  static int key_of(float voct) {
+    return std::clamp(static_cast<int>(std::lround(57.0f + 12.0f * voct)) - 21, 0, kKeys - 1);
+  }
   void strike(const float* ins) {
     const float voct = clamp_nan(ins[1], -5.0f, 5.0f);
-    const int key = std::clamp(static_cast<int>(std::lround(57.0f + 12.0f * voct)) - 21, 0, kKeys - 1);
+    const int key = key_of(voct);
     const KeyDesign& d = design_[key];
     if (active_ && key != key_) {  // a stolen voice: cut the old note cleanly
       declick_.jump(last_, 0.0f, 0.004f * fs_);
@@ -157,7 +168,7 @@ class PianoModule final : public Module {
   RisingEdge edge_;
   Declick declick_;
   float fs_ = 48000.0f, damp_rate_ = 0.01f, damp_ = 1.0f, gamma_ = 0.0f;
-  float out_scale_ = 0.0f, last_ = 0.0f, env_ = 0.0f, env_fall_ = 0.999f;
+  float out_scale_ = 0.0f, last_ = 0.0f, env_ = 0.0f, env_fall_ = 0.999f, voct_ = 0.0f;
   bool was_held_ = false;
   int max_len_ = 2400, key_ = 39, n_ = 1, quiet_ = 0;
   bool active_ = false;

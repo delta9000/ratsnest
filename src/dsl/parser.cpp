@@ -139,6 +139,8 @@ class Parser {
 
   void cable() {
     CableDecl cbl;
+    // Each side's port endings: those listed in `[l, r]`, else one empty.
+    std::vector<std::string> from{""}, to{""};
     const Token& first = cur();
     cbl.line = first.line; cbl.col = first.col;
     if (at(Tok::Number)) {
@@ -146,7 +148,7 @@ class Parser {
       cbl.src.unit = cur().unit;
       cbl.src.literal = next().num;
       cbl.src.line = first.line; cbl.src.col = first.col;
-    } else if (!endpoint(cbl.src)) { return; }
+    } else if (!endpoint(cbl.src, from)) { return; }
     const Token& arrow = cur();
     if (!expect(Tok::Arrow, "'->'")) return;
     if (!at(Tok::Ident)) {
@@ -154,7 +156,7 @@ class Parser {
       sync();
       return;
     }
-    if (!endpoint(cbl.dst)) return;
+    if (!endpoint(cbl.dst, to)) return;
     if (at(Tok::Colon)) {
       next();
       if (at(Tok::Number)) {
@@ -168,19 +170,38 @@ class Parser {
         return;
       }
     }
-    r_.ast.cables.push_back(std::move(cbl));
+    // `a.out_[l, r] -> b.[l, r]` is a cable per pair; a side with no list
+    // takes part in every one.
+    if (from.size() > 1 && to.size() > 1 && from.size() != to.size())
+      return err(cbl.line, cbl.col, "a cable's two port lists differ in length");
+    for (size_t i = 0; i < std::max(from.size(), to.size()); ++i) {
+      CableDecl c = cbl;
+      c.src.module += from[std::min(i, from.size() - 1)];
+      c.dst.module += to[std::min(i, to.size() - 1)];
+      r_.ast.cables.push_back(std::move(c));
+    }
   }
 
-  bool endpoint(Endpoint& e) {
+  bool endpoint(Endpoint& e, std::vector<std::string>& ports) {
     const Token& m = next();
     e.module = m.text; e.line = m.line; e.col = m.col;
-    return dotted(e.module);  // e.port stays empty; graph resolves module vs port
+    if (!dotted(e.module, true)) return false;  // e.port stays empty; graph resolves module vs port
+    if (!at(Tok::LBracket)) return true;
+    ports.clear();
+    do {
+      next();
+      if (!at(Tok::Ident)) return expect(Tok::Ident, "a port name in '[l, r]'");
+      ports.push_back(next().text);
+    } while (at(Tok::Comma));
+    return expect(Tok::RBracket, "']' to close the port list");
   }
 
   // Appends any `.ident` segments to `name`; false (reported) on a bare '.'.
-  bool dotted(std::string& name) {
+  // With `list`, a port list may follow the last one.
+  bool dotted(std::string& name, bool list = false) {
     while (at(Tok::Dot)) {
       next();
+      if (list && at(Tok::LBracket)) return name += '.', true;
       if (!at(Tok::Ident)) {
         err(cur().line, cur().col, "expected name after '.'");
         sync();

@@ -63,8 +63,9 @@ order |: verse+beat*3       # '|:' = loop point; without one the song ends
   than a silent cut: list the longest layer first; tracks must not overlap),
   `entry*N` repeats
   (`*N` binds to the whole layer group: `a+b*3` is `(a+b)` three times, and
-  each repeat is its own `step`), and
-  `|:` the loop point. Capped at 65536 rows.
+  each repeat is its own `step`), `(verse chorus*2)*3` repeats a run of
+  entries (groups nest and may span `order` lines), and `|:` the loop point,
+  outside any group. Capped at 65536 rows.
 
 ## Composing features
 
@@ -87,7 +88,8 @@ All resolved when the file loads; the ports never change.
   note, slur or `off` on that track comes first; counted in song rows, so a
   looping layer's note can ring into the next step. No `len` holds.
 - **Chord tones:** `track arp note vel from harm` (an earlier track with
-  `note`, optionally `cva`/`cvb`/`cvd`). In `arp`'s cells `t1`, `t2`, `t3`,
+  `note`, optionally `cva`/`cvb`/`cvd`), or two of them: with `from root,harm`
+  `t1`..`t4` read `root` and `t5`..`t8` read `harm`. In `arp`'s cells `t1`, `t2`, `t3`,
   `t4` are harm's resolved note, cva, cvb, cvd on that song row (after harm's
   `^N`), with an optional semitone offset and length: `| t1+12 .8`,
   `| ~t4-12:2`. They work in the note field (a note; `~t2` slurs) and in
@@ -96,7 +98,10 @@ All resolved when the file loads; the ports never change.
 - **Overlays:** in a layer group, `name@R` plays once from row R of the step
   (not looping), and its non-empty events replace the earlier layers' on
   the same tracks: `order verse+beat+fill@48`. Only overlays may share
-  tracks; the first layer cannot be one.
+  tracks; the first layer cannot be one. An overlay with something written
+  past the end of the step is an error; empty rows may hang over. Under an
+  overlay's empty rows the layers below still sound; `fill@48!` (solo)
+  silences them for the overlay's length.
 - **Free-running layers (polymeter):** in a layer group, `name~` loops on
   the song's row count instead of restarting each step, so its phase carries
   across steps and sections (it may outlast the step; it may not share
@@ -117,7 +122,9 @@ All resolved when the file loads; the ports never change.
   both lengths.
 - **Drum lanes:** inside a pattern, `lane kick x... x... x..x x.0.` writes
   one row per character from row 0 (spaces ignored): `.` empty, `x` hit,
-  `1`–`9` hit at vel n/9 (if the track has `vel`), `0` off. Lanes and row
+  `1`–`9` hit at vel n/9 (if the track has `vel`), `0` off. `lane brk.cva
+  0.3. a.2.` writes one value field instead: `0`–`9` then `a`–`z` are 0..35,
+  for slice or degree numbers (`lane brk.vel` reads `0`–`9` as ninths). Lanes and row
   lines mix; writing the same cell twice is an error.
 - **Bars:** `pattern verse 4x16 bass harm` is four bars of 16 rows (64).
   Its row labels, and `@R` overlays over it, may then be `bar:row`, bar
@@ -131,14 +138,23 @@ All resolved when the file loads; the ports never change.
 - **Patterns from patterns:** `pattern <name> = <source> <operations>` copies
   an earlier pattern and applies the operations left to right. The result is
   an ordinary pattern: `^N`, `@R`, `~`, sections and further `=` all work on
-  it, and rows or lanes written below it fill its empty cells.
+  it. Rows or lanes written below it edit the copy field by field: what a
+  cell writes replaces what was copied there and the rest stays, and `_`
+  empties a cell, so "the same phrase with a new ending" is a copy and two
+  rows.
 
   | Operation | Effect |
   |---|---|
   | `rev` | Plays it backwards. Whole notes flip: each keeps its length and starts where it used to end, slurs stay slurs, ramps run the other way. |
   | `rot N` | Moves everything N rows later (earlier if negative), wrapping round. |
-  | `to <track>` | Puts a one-track pattern on another track, which must declare every field the pattern writes, and the same `from` if it uses chord tones. |
+  | `to <track>` | Puts the pattern on another track, which must declare every field the pattern writes, and the same `from` if it uses chord tones. A pattern of several tracks takes as many names, in its order: `to a,b`. |
   | `vel G` | Multiplies every velocity by G (0..1). A note with none written counts as 1. |
+  | `len N` | Makes every note N rows long (1..4096). A copy keeps its source's lengths, not the new track's `len`, so this is how an echo of a long tune is cut short. |
+  | `rows A..B` | Keeps rows A to B, both included, as a shorter pattern. `bar:row` works. |
+  | `only <track>[,b]` | Keeps those tracks. |
+  | `inv <note>` | Turns the tune upside down around that note: by scale steps if a `key` is in force, else by semitones. |
+  | `rekey` | Moves the tune to the `key` now in force, note for note by scale degree, to the nearest root: the same theme in the minor. |
+  | `stretch N` | N times slower (2..16): augmentation. |
 
   ```text
   pattern back  = riff rev
@@ -148,11 +164,15 @@ All resolved when the file loads; the ports never change.
   Each copied note carries the pitch and values it held in the source, so
   an `x` or a missing `vel` survives being moved. A note nothing ends lasts
   until the next note or the pattern's end, and `rev` flips that whole span,
-  so give drum tracks `len 1` if their hits should mirror row for row. `rev`
-  rounds away the `@D` of an `off`.
+  so give drum tracks `len 1` if their hits should mirror row for row. Row 0
+  then lands on the last row; `rev rot 1` keeps hits on the beat on the beat.
+  `rev` rounds away the `@D` of an `off`. `rot` wraps a tail round to the
+  start; `len` first if it should not. `inv` and `rekey` need written notes,
+  not chord tones.
 - **Every Nth pass:** `layer%N` plays only on the layer's every Nth pass, and
   `layer%N:other` plays pattern `other` instead on those passes (it needs the
-  same rows and tracks). A pass is one loop of the layer: a one-bar riff in a
+  same rows and tracks). `layer%8:-` is the reverse: the layer rests on every
+  8th pass. A pass is one loop of the layer: a one-bar riff in a
   four-bar step makes four passes, and they count on across the entry's `*N`
   repeats. An `@R` overlay makes one pass per step, and a `~` layer counts
   from the top of the song. The count restarts at each order entry.
@@ -190,7 +210,8 @@ All resolved when the file loads; the ports never change.
   Worked: `patches/tracker/rollcall.patch`.
 - **Ramps:** a trailing `>` on a `vel`/`cva`/`cvb`/`cvd` value (`.2>`, `A3>`)
   glides linearly, one step per row, to the next value written in that field
-  later in the same pattern (an error if none follows). Still stepped per
+  on that track, in this pattern or a later one (an error if none follows).
+  Within a pattern that value cannot be a chord tone. Still stepped per
   row: slew with `func` for a smooth fade.
 
 ## Timing
@@ -206,3 +227,16 @@ polyphony per track: patch modules to the CVs (`func` slew for portamento,
 `lfo` for vibrato, a `cvd` column into `clock.bpm` for tempo changes). Full design:
 `docs/superpowers/specs/2026-10-21-tracker-design.md`; a worked port:
 `patches/mainstage-trk.patch`.
+
+## Warnings
+
+`check`, `render` and `play` warn, without failing, about
+
+- a pattern or section that is never played;
+- a pitched note at the end of a pattern with no length that rings on for 16
+  rows or more after the pattern, because nothing else plays on its track.
+  Give it a length or an `off`. (Drum hits, `x`, are not reported.)
+
+`ratsnest check song.trk` prints a song's length and each track's range and
+longest note without a patch, and `--notes` lists every note
+([`check`](cli.md#check)).

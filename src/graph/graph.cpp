@@ -66,6 +66,13 @@ std::string unit_error(const std::string& input, Unit got, Unit want) {
          unit_name(got);
 }
 
+// Whether `v`, written in `got`, may set an input in `want`. A time on a
+// frequency input is its period: `freq: 53s` is 1/53 Hz.
+bool to_unit(double& v, Unit got, Unit want) {
+  if (got == Unit::Time && want == Unit::Freq && v > 0.0) return v = 1.0 / v, true;
+  return unit_fits(got, want);
+}
+
 bool finite_num(const dsl::Value& v) {
   return v.kind == dsl::Value::Kind::Num && std::isfinite(v.num);
 }
@@ -238,9 +245,10 @@ class Compiler {
                    (p.value.kind == dsl::Value::Kind::Ident ? " (note names are uppercase, e.g. A4)" : ""),
                    m.file);
       const Unit want = info.inputs[static_cast<size_t>(slot)].unit;
-      if (!unit_fits(p.value.unit, want))
+      double num = p.value.num;
+      if (!to_unit(num, p.value.unit, want))
         return err(p.line, p.col, unit_error(p.name, p.value.unit, want), m.file);
-      n.input_base[static_cast<size_t>(slot)] = static_cast<float>(p.value.num);
+      n.input_base[static_cast<size_t>(slot)] = static_cast<float>(num);
       return;
     }
     if (const dsp::ConfigInfo* ci = info.config(p.name)) {
@@ -283,9 +291,10 @@ class Compiler {
     if (!unit_fits(c.depth_unit, want))
       return err(c.line, c.col, "cable depth: " + unit_error(dport, c.depth_unit, want), c.file);
     if (c.src.is_literal) {
-      if (!unit_fits(c.src.unit, want))
+      double num = c.src.literal;
+      if (!to_unit(num, c.src.unit, want))
         return err(c.src.line, c.src.col, unit_error(dport, c.src.unit, want), c.file);
-      dn.input_base[static_cast<size_t>(dslot)] += static_cast<float>(c.src.literal * c.depth);
+      dn.input_base[static_cast<size_t>(dslot)] += static_cast<float>(num * c.depth);
       return;
     }
     const Resolved rs = resolve(c.src.module);
