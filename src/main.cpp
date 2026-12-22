@@ -397,7 +397,9 @@ class RenderFile {
       const int fd = mkstemp(name.data());
       if (fd < 0) return failed();
       temp_ = std::move(name);
-      if (exists) fchmod(fd, st.st_mode & 0777);
+      const mode_t mask = umask(0);  // readable only by changing it
+      umask(mask);
+      fchmod(fd, exists ? st.st_mode & 0777 : 0666 & ~mask);
       file_ = fdopen(fd, "wb");
       if (!file_) close(fd);
     }
@@ -568,7 +570,7 @@ int cmd_render(const std::string& patch, int argc, char** argv) {
 #ifdef RATSNEST_PIPEWIRE
 
 std::atomic<bool> g_stop{false};
-void on_sigint(int) { g_stop.store(true); }
+void on_stop(int) { g_stop.store(true); }
 
 void render_trampoline(void* user, float* l, float* r, size_t frames, uint64_t now_ns) {
   static_cast<ms::engine::RtRunner*>(user)->render(l, r, frames, now_ns);
@@ -813,7 +815,8 @@ int cmd_play(const std::string& patch, int argc, char** argv) {
   warn_unavailable(audio_in.error(), "audio capture", "extin will be silent");
 
   HotReload reload(patch, first.files);
-  std::signal(SIGINT, &on_sigint);
+  // kill and logout end the session as Ctrl-C does, so `rec` takes are written.
+  for (const int sig : {SIGINT, SIGTERM, SIGHUP}) std::signal(sig, &on_stop);
   std::fprintf(stderr, "playing %s  (edit + save to hot-reload, Ctrl-C to quit)\n",
                patch.c_str());
 

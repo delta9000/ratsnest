@@ -6,6 +6,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include "dsl/suggest.h"
 #include "dsp/module.h"
 #include "dsp/voice_bank.h"
 
@@ -115,6 +116,9 @@ class Expander {
       g.line = m.line;
       g.col = m.col;
       g.file = m.file;
+      for (const auto& p : m.params)
+        if (p.name != "notes" && p.name != "n")
+          err(p.line, p.col, dsl::no_such_param(m.type, p.name, {"notes", "n"}), m.file);
       bind_notes(m, g);
       groups_.emplace(g.name, std::move(g));
       group_order_.push_back(m.name);

@@ -46,6 +46,8 @@ seq = stepseq { steps: [0, 0.25, 0.58333], gates: [1, 0, 1] }
   `param` (`saw`, `on`, `tune`), a quoted string (`"lib/kick.sub"`), or an
   array of those (`[0, 0.25, C4v]`). A key names either an input, whose value
   becomes that input's *base*, or a config, which is fixed at compile time.
+- **Parameters:** each may appear once in a block. A name the type does not
+  take is an error, for `voice`, `param`, `input`, `output` and `subdef` too.
 - **Cable:** `source -> dest.port [: depth]`. The source is `module`,
   `module.port`, or a numeric literal; the destination is `module.port`, or
   `module` alone for its `in` input. The depth is a number or a `param`
@@ -79,7 +81,9 @@ and `vco { freq: A4v }` (a v/oct note) all fail `check`. Frequency inputs
 any input, and inputs that declare nothing accept any suffix. A subpatch
 `param` or `input` default keeps its unit wherever it lands (`pitch = param
 { default: 220hz }` cabled to a `rise` fails), and a mismatch from an unfed
-input's default reports at that default.
+input's default reports at that default. A unit on a cable depth is checked
+against the input the cable drives the same way: `lfo -> osc.freq : 20hz` is
+fine, `lfo -> d.time : 2khz` is an error.
 
 ## Note names
 

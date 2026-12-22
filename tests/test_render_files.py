@@ -1,4 +1,5 @@
 """Exercise file resolution, take preservation and block rendering through the CLI."""
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -42,6 +43,17 @@ with tempfile.TemporaryDirectory() as tmp:
         audio = path.read_bytes()
         assert len(audio) == 44 + 10000 * channels * 4
         assert audio[44:] == struct.pack("<f", 0.25) * (10000 * channels)
+
+    # A new file follows the umask; an existing one keeps its mode.
+    fresh = root / "fresh.wav"
+    render = ["render", patch, "--rate", "8000", "-d", "0.1s", "-o", fresh]
+    before = os.umask(0o027)
+    run(root, *render)
+    os.umask(before)
+    assert fresh.stat().st_mode & 0o777 == 0o640, oct(fresh.stat().st_mode)
+    fresh.chmod(0o600)
+    run(root, *render)
+    assert fresh.stat().st_mode & 0o777 == 0o600, oct(fresh.stat().st_mode)
 
     wav.unlink()
     run(root, *args)

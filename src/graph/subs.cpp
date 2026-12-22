@@ -131,6 +131,7 @@ void substitute(Ctx& ctx, const std::string& file, dsl::PatchAst& body,
       if (const dsl::Value* v = numeric_param(ctx, file, params, c.depth_ident, c.line, c.col,
                                               "cable depth")) {
         c.depth = v->num;
+        c.depth_unit = v->unit;
         c.depth_ident.clear();
       }
     }
@@ -162,7 +163,17 @@ std::vector<std::string> subdef_names(const dsl::PatchAst& body) {
   return out;
 }
 
+// These declarations never reach compile, so a misspelled parameter is caught here.
+void check_params(Ctx& ctx, const std::string& file, const dsl::ModuleDecl& m,
+                  const std::vector<std::string>& known) {
+  for (const auto& p : m.params)
+    if (std::find(known.begin(), known.end(), p.name) == known.end())
+      ctx.err(file, p.line, p.col, dsl::no_such_param(m.type, p.name, known));
+}
+
 void scan_decl(Ctx& ctx, const std::string& file, const dsl::ModuleDecl& m, Interface& f) {
+  if (!is_iface(m.type)) return;
+  check_params(ctx, file, m, m.type == "output" ? std::vector<std::string>{} : std::vector<std::string>{"default"});
   const dsl::ParamDecl* d = find_param(m, "default");
   if (m.type == "param") {
     if (!d) return ctx.err(file, m.line, m.col, "param '" + m.name + "' requires 'default:'");
@@ -225,6 +236,12 @@ class Splice {
       if (f_.is_output(head)) return head;
     }
     return "";
+  }
+
+  // Joins the body cable `inner` onto `c`: depths multiply, a unit on either stays.
+  static void scale(dsl::CableDecl& c, const dsl::CableDecl& inner) {
+    c.depth *= inner.depth;
+    if (c.depth_unit == Unit::None) c.depth_unit = inner.depth_unit;
   }
 
   bool lift_ports(dsl::PatchAst& body) {
@@ -314,7 +331,7 @@ class Splice {
       dsl::CableDecl nc = c;
       nc.src = s.src;
       if (!nc.src.is_literal) nc.src.module = qualify(s.src.module);
-      nc.depth = c.depth * s.depth;
+      scale(nc, s);
       stage.push_back(std::move(nc));
     }
     return true;
@@ -363,7 +380,7 @@ class Splice {
       dsl::CableDecl nc = sc;
       nc.dst = t.dst;
       nc.dst.module = qualify(t.dst.module);
-      nc.depth = sc.depth * t.depth;
+      scale(nc, t);
       out_.push_back(std::move(nc));
     }
     return true;
@@ -598,6 +615,7 @@ std::vector<SubdefDecl> find_subdefs(Ctx& ctx, const std::string& file, const ds
   std::vector<SubdefDecl> out;
   for (const auto& m : ast.modules) {
     if (m.type != "subdef") continue;
+    check_params(ctx, file, m, {});
     if (m.name.find('.') != std::string::npos)
       ctx.err(file, m.line, m.col, "subdef '" + m.name + "' may not be nested (dotted name)");
     else
@@ -736,7 +754,8 @@ SubExpansion expand_subs(dsl::PatchAst& ast, const std::string& patch_dir,
   return out;
 }
 
-PatchBuild build_patch(std::string_view src, const std::string& patch_path, double rate) {
+PatchBuild build_patch(std::string_view src, const std::string& patch_path, double rate,
+                       bool instances) {
   PatchBuild b;
   auto p = dsl::parse(src);
   b.compiled.errors = std::move(p.errors);
@@ -750,7 +769,7 @@ PatchBuild build_patch(std::string_view src, const std::string& patch_path, doub
   if (!b.compiled.ok()) return b;
   resolve_samples(p.ast, dir);
   b.ast = std::move(p.ast);
-  b.compiled = compile(b.ast, rate);
+  b.compiled = compile(b.ast, rate, instances);
   return b;
 }
 

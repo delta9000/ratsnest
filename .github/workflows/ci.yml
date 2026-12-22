@@ -32,3 +32,9 @@ jobs:
           cmake --preset san
           cmake --build build-san
           ctest --test-dir build-san --output-on-failure
+      # pkg-config hidden: a PipeWire include or link leaking into shared code fails here.
+      - name: Render-only build and tests, without PipeWire
+        run: |
+          PKG_CONFIG_LIBDIR=/nonexistent cmake --preset render-only -DRATSNEST_WERROR=ON
+          cmake --build build-render
+          ctest --test-dir build-render --output-on-failure

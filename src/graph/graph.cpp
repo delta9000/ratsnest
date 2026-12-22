@@ -172,7 +172,7 @@ class Compiler {
     g_->sample_rate = sample_rate;
   }
 
-  void run(const dsl::PatchAst& ast) {
+  void run(const dsl::PatchAst& ast, bool instances) {
     // --- Nodes: declared modules + implicit `out` ------------------------
     for (const auto& m : ast.modules) declare(m);
     add_node("out", dsp::find_module("out"));
@@ -182,10 +182,11 @@ class Compiler {
     if (!r_.errors.empty()) return;
     sort(cables);
     // --- Instantiate ------------------------------------------------------
-    for (auto& node : g_->nodes) {
-      node.instance = node.info->create();
-      node.instance->init(g_->sample_rate, node.config);
-    }
+    if (instances)
+      for (auto& node : g_->nodes) {
+        node.instance = node.info->create();
+        node.instance->init(g_->sample_rate, node.config);
+      }
     r_.graph = std::move(g_);
   }
 
@@ -250,8 +251,7 @@ class Compiler {
     }
     std::vector<std::string> all = names_of(info.inputs);
     for (const auto& c : names_of(info.configs)) all.push_back(c);
-    err(p.line, p.col, "module type '" + m.type + "' has no parameter '" + p.name + "'" +
-        dsl::did_you_mean(p.name, all) + " (parameters: " + dsl::join(all) + ")", m.file);
+    err(p.line, p.col, dsl::no_such_param(m.type, p.name, all), m.file);
   }
 
   // Resolve a dotted chain to a node index + port via the shared split rule
@@ -279,8 +279,10 @@ class Compiler {
                  port_hint(dport, inputs, names_of(dn.info->outputs), "an output") +
                  " (inputs: " + dsl::join(inputs) + ")", c.file);
     }
+    const Unit want = dn.info->inputs[static_cast<size_t>(dslot)].unit;
+    if (!unit_fits(c.depth_unit, want))
+      return err(c.line, c.col, "cable depth: " + unit_error(dport, c.depth_unit, want), c.file);
     if (c.src.is_literal) {
-      const Unit want = dn.info->inputs[static_cast<size_t>(dslot)].unit;
       if (!unit_fits(c.src.unit, want))
         return err(c.src.line, c.src.col, unit_error(dport, c.src.unit, want), c.file);
       dn.input_base[static_cast<size_t>(dslot)] += static_cast<float>(c.src.literal * c.depth);
@@ -351,13 +353,13 @@ std::vector<std::string> module_types() {
   return v;
 }
 
-CompileResult compile(const dsl::PatchAst& ast_in, double sample_rate) {
+CompileResult compile(const dsl::PatchAst& ast_in, double sample_rate, bool instances) {
   CompileResult r;
   // Voice groups expand first (spec §3); everything downstream is ordinary.
   dsl::PatchAst ast = ast_in;
   expand_voices(ast, r.errors);
   if (!r.errors.empty()) return r;
-  Compiler(r, sample_rate).run(ast);
+  Compiler(r, sample_rate).run(ast, instances);
   return r;
 }
 

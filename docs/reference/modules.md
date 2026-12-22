@@ -971,7 +971,7 @@ s.out -> amp.in
 `in_l` 0, `in_r` 0, `gate` 1; no outputs (a sink, like `scope`). While `gate`
 is high it captures the stereo input into a preallocated buffer (`secs` seconds,
 clamped `1..600`), and writes a 32-bit float stereo WAV to `file` when the graph
-is torn down (session end or hot reload). With `gate` unpatched it records
+is torn down (session end, by Ctrl-C, `kill` or logout, or hot reload). With `gate` unpatched it records
 continuously until the cap. For an offline `render`, this drops one clean take
 alongside the main mix (to measure a part offline, `render --tap` needs no
 `rec` in the patch; see [CLI](cli.md#render)). A topology reload starts a new take. The outgoing and
@@ -1037,9 +1037,10 @@ synth.out_r -> out.right
 ±1). Live only: under `play` it captures from a PipeWire input port (wire it to
 a source in your patchbay); under offline `render` there is no capture
 transport, so it outputs silence (exactly like `midi`). Latency is about one
-audio block plus a small internal buffer whose slack absorbs capture/playback
-clock drift — underruns emit silence, overruns drop the oldest samples. Route it
-like any source:
+audio block. Underruns emit silence, overruns drop the oldest samples. If
+playback stalls while capture runs on, the backlog adds delay; whatever goes
+unused for 2 s, beyond 5 ms kept for jitter, is then skipped with a 5 ms slope.
+Route it like any source:
 
 ```text
 ext = extin

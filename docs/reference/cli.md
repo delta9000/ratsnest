@@ -116,7 +116,8 @@ boundary clamps output to ±1; nothing inside the graph does.
 - A folder that is deleted or replaced (a git checkout) is watched again when
   its path comes back, and its files reload.
 
-Ctrl-C quits.
+Ctrl-C quits. `kill` and logging out end the session the same way, so `rec`
+takes are written.
 
 ## `describe`
 

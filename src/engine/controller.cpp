@@ -13,7 +13,7 @@ Controller::LoadResult Controller::load(std::string_view src, const std::string&
   drain_retired();
   pending_ = false;  // this edit is newer than anything held back
 
-  auto b = graph::build_patch(src, patch_path, rate_);
+  auto b = graph::build_patch(src, patch_path, rate_, /*instances=*/false);
   auto& c = b.compiled;
   res.files = std::move(b.files);
   if (!c.ok()) {
@@ -52,19 +52,20 @@ Controller::LoadResult Controller::load(std::string_view src, const std::string&
     return res;
   }
 
-  // The RT engine and the shadow must be distinct objects: compile again.
-  auto c2 = graph::compile(b.ast, rate_);
+  // Only the engine's graph is instantiated: the shadow is a plan to diff against.
+  auto live = graph::compile(b.ast, rate_);
+  live.graph->migrate_pairs = std::move(c.graph->migrate_pairs);
   Command cmd;
   cmd.kind = Command::Kind::Swap;
   const bool bound = resolve_watch(*c.graph, watch_spec_, cmd);
-  cmd.engine = new Engine(std::move(c.graph));
+  cmd.engine = new Engine(std::move(live.graph));
   if (!runner_.push(cmd)) {
     delete cmd.engine;
     res.errors.push_back({0, 0, "engine command queue full; try again", {}});
     return res;
   }
   ++pushed_;
-  shadow_ = std::move(c2.graph);
+  shadow_ = std::move(c.graph);
   res.ok = true;
   res.topology = true;
   watch_available_ = bound;
