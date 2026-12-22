@@ -144,11 +144,8 @@ class Grains final : public Module {
   void copy_state_from(const Module& other) override {
     const auto& o = static_cast<const Grains&>(other);
     if (file_ != o.file_) return;  // a different source starts fresh
-    // RT-called: bounded copy, no allocation (delay precedent; ~1 MB at the
-    // default 4 s ring). Sizes match unless a secs edit resized the ring.
-    const std::size_t n = std::min(buf_.size(), o.buf_.size());
-    if (file_.empty()) std::copy_n(o.buf_.begin(), n, buf_.begin());
-    write_abs_ = o.write_abs_;
+    const uint64_t shift = file_.empty() ? copy_ring(o) : 0;
+    write_abs_ = o.write_abs_ + shift;
     trig_edge_ = o.trig_edge_;
     was_frozen_ = o.was_frozen_;
     tail_ = o.tail_;
@@ -161,6 +158,7 @@ class Grains final : public Module {
     // A resize may have shrunk the ring: kill grains that no longer fit.
     for (Grain& g : grains_) {
       if (!g.active) continue;
+      g.phase += static_cast<double>(shift);
       if (!file_.empty()) {
         if (g.phase >= static_cast<double>(len_)) g.active = false;
       } else if (static_cast<double>(write_abs_) - g.phase >
@@ -171,6 +169,24 @@ class Grains final : public Module {
   }
 
  private:
+  // Copies the newest samples both rings hold (~1 MB at the default 4 s; RT-
+  // called, no allocation). After a `secs:` edit the ring sizes differ, so
+  // sample positions move up by the returned count, one new ring: reads
+  // behind the record head stay positive, however long the new ring.
+  uint64_t copy_ring(const Grains& o) {
+    const uint64_t shift = len_ == o.len_ ? 0 : len_;
+    std::size_t left = std::min(len_, o.len_);
+    for (uint64_t from = o.write_abs_ - left; left > 0;) {
+      const std::size_t src = static_cast<std::size_t>(from) & o.mask_;
+      const std::size_t dst = static_cast<std::size_t>(from + shift) & mask_;
+      const std::size_t n = std::min({left, o.len_ - src, len_ - dst});
+      std::copy_n(&o.buf_[src], n, &buf_[dst]);
+      from += n;
+      left -= n;
+    }
+    return shift;
+  }
+
   // Advance the record head. While frozen, capture the first kTail inputs
   // (continuous with the frozen content's edge); on unfreeze, crossfade the
   // written stream from that tail into live input — Clouds' click-free

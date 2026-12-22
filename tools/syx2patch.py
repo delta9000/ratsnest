@@ -114,6 +114,10 @@ OP_FIELDS = ["r1", "r2", "r3", "r4", "l1", "l2", "l3", "l4", "bp", "ld",
 VOICE_FIELDS = ["pr1", "pr2", "pr3", "pr4", "pl1", "pl2", "pl3", "pl4",
                 "algo", "fb", "sync", "lfo_speed", "lfo_delay", "lfo_pmd",
                 "lfo_amd", "lfo_sync", "lfo_wave", "pms", "transpose"]
+# Highest legal value of each field that is not 0..99.
+FIELD_MAX = {"lc": 3, "rc": 3, "rs": 7, "ams": 3, "kvs": 7, "mode": 1,
+             "coarse": 31, "detune": 14, "algo": 31, "fb": 7, "sync": 1,
+             "lfo_sync": 1, "lfo_wave": 5, "pms": 7, "transpose": 48}
 
 
 # ---------------------------------------------------------------------------
@@ -139,17 +143,26 @@ def unpack_voice(b):
     return out
 
 
+def fields(names, raw):
+    """Named fields, each held to its legal range: a damaged dump converts."""
+    return {n: min(c & 0x7F, FIELD_MAX.get(n, 99)) for n, c in zip(names, raw)}
+
+
+def printable(s):
+    """`s` on one line of plain ASCII, for a name in a `#` comment."""
+    return "".join(c if " " <= c <= "~" else " " for c in s).strip()
+
+
 def decode_voice(raw):
     """Unpacked list -> dict with ops[0] = operator 1."""
     ops = []
     for i in range(6):
         block = raw[i * 21:(i + 1) * 21]
-        ops.append(dict(zip(OP_FIELDS, block)))
+        ops.append(fields(OP_FIELDS, block))
     ops.reverse()                         # stored op 6 first
-    voice = dict(zip(VOICE_FIELDS, raw[126:145]))
+    voice = fields(VOICE_FIELDS, raw[126:145])
     voice["ops"] = ops
-    voice["name"] = bytes(c & 0x7F for c in raw[145:155]).decode(
-        "ascii", "replace").rstrip()
+    voice["name"] = printable("".join(chr(c & 0x7F) for c in raw[145:155]))
     return voice
 
 
@@ -397,7 +410,7 @@ def lfo_section(v):
     amp = [v["lfo_amd"] / 99.0 * AMS_DEPTH[op["ams"]] for op in ops]
     if pitch == 0 and not any(amp):
         return []
-    wave = v["lfo_wave"] if v["lfo_wave"] < 6 else 0
+    wave = v["lfo_wave"]
     rl = ["", f"# LFO: {LFO_WAVES[wave]}, speed {v['lfo_speed']} "
               f"({num(lfo_hz(v['lfo_speed']))} Hz), delay {v['lfo_delay']}, "
               f"PMD {v['lfo_pmd']} x PMS {v['pms']}, AMD {v['lfo_amd']}."]
@@ -448,7 +461,7 @@ def voice_sub(v, source, index):
     edges, fb_op, fb_src = ALGORITHMS[v["algo"] + 1]
     body = fm_block(v)
     head = [
-        f"# {name} -- 6-op FM voice {index} of {source}, converted by",
+        f"# {name} -- 6-op FM voice {index} of {printable(source)}, converted by",
         "# tools/syx2patch.py (docs/reference/dx7-syx.md). Regenerate rather than edit.",
         f"# Algorithm {v['algo'] + 1}, feedback {v['fb']} on op {fb_op}"
         + (f" from op {fb_src}" if fb_src != fb_op else "")

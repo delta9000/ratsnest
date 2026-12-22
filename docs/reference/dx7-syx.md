@@ -11,6 +11,9 @@ Each `NN-name.sub` has inputs `voct` (0 = A3, as `midi` emits), `gate` and
 carriers' straight sum times this), plus a `demo.*` arpeggio. `play.patch`
 is an 8-voice MIDI wrapper with ±2 semitone bend.
 
+A damaged dump still converts: values past a parameter's range are held to it,
+and control characters in a name become spaces.
+
 ## Mapping
 
 | Voice parameter | ratsnest |

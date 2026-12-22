@@ -45,7 +45,7 @@ class RtRunner {
   // Everything queued before a block starts still lands in that block (a
   // controller batch stays atomic), but a producer pushing concurrently
   // cannot keep a drain loop alive; leftovers wait for the next block.
-  static constexpr size_t kCommandRing = 1024, kMidiRing = 256, kAudioRing = 128;
+  static constexpr size_t kCommandRing = 1024, kMidiRing = 256, kAudioRing = 256;
 
   explicit RtRunner(double sample_rate);
   ~RtRunner();

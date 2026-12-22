@@ -19,4 +19,8 @@ std::string did_you_mean(std::string_view word, const std::vector<std::string>& 
 // "a, b, c" -- the name lists diagnostics quote.
 std::string join(const std::vector<std::string>& names);
 
+// "module type 'vco' has no parameter 'frq' (did you mean ...) (parameters: ...)"
+std::string no_such_param(const std::string& type, const std::string& name,
+                          const std::vector<std::string>& known);
+
 }  // namespace ms::dsl

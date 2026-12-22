@@ -52,4 +52,10 @@ std::string join(const std::vector<std::string>& names) {
   return s.substr(std::min<size_t>(2, s.size()));
 }
 
+std::string no_such_param(const std::string& type, const std::string& name,
+                          const std::vector<std::string>& known) {
+  return "module type '" + type + "' has no parameter '" + name + "'" +
+         did_you_mean(name, known) + " (parameters: " + (known.empty() ? "none" : join(known)) + ")";
+}
+
 }  // namespace ms::dsl

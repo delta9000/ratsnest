@@ -1,4 +1,5 @@
 #include "dsl/parser.h"
+#include <algorithm>
 #include <string>
 #include <unordered_set>
 #include "dsl/lexer.h"
@@ -83,6 +84,9 @@ class Parser {
         p.name = next().text; p.line = pn.line; p.col = pn.col;
         if (!expect(Tok::Colon, "':' after parameter name")) return nullptr;
         if (!value(p.value)) return nullptr;
+        if (std::any_of(m.params.begin(), m.params.end(),
+                        [&](const ParamDecl& q) { return q.name == p.name; }))
+          err(p.line, p.col, "duplicate parameter '" + p.name + "'");
         m.params.push_back(std::move(p));
         if (at(Tok::Comma)) next();
         else break;
@@ -154,6 +158,7 @@ class Parser {
     if (at(Tok::Colon)) {
       next();
       if (at(Tok::Number)) {
+        cbl.depth_unit = cur().unit;
         cbl.depth = next().num;
       } else if (at(Tok::Ident)) {
         cbl.depth_ident = next().text;

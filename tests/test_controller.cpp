@@ -230,3 +230,22 @@ TEST_CASE("watch stops when its module disappears and rebinds when it returns") 
   REQUIRE(rig.run.try_watch_value(value));
   CHECK(value == 0.25f);
 }
+
+// Loading samples and plugins is the slow part of a save, so only the graph
+// that will play is instantiated: once per structural save, never otherwise.
+TEST_CASE("the controller's shadow graph holds no module instances") {
+  Rig rig;
+  REQUIRE(rig.ctl.load("a = vca { gain: 0.5 }\n1 -> a.in\na -> out.in\n").ok);
+  const auto bare = [&] {
+    for (const auto& n : rig.ctl.graph()->nodes)
+      if (n.instance) return false;
+    return true;
+  };
+  CHECK(bare());
+  rig.spin(4096);
+  CHECK(rig.l[4095] == doctest::Approx(0.5f));
+  REQUIRE(rig.ctl.load("a = vca { gain: 1.0 }\n1 -> a.in\na -> out.in\n").ok);
+  CHECK(bare());
+  rig.spin(4096);
+  CHECK(rig.l[4095] == doctest::Approx(1.0f));
+}

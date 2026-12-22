@@ -158,7 +158,8 @@ class Lexer {
   void number(bool neg, int tl, int tc) {
     const std::string_view digits = take_while([](char ch) { return is_digit(ch) || ch == '.'; });
     double v = 0.0;
-    scan_number(digits, v);
+    if (scan_number(digits, v) != digits.size())
+      err(tl, tc, "'" + std::string(digits) + "' is not a number");
     const std::string unit(take_while(word_char));
     double factor = 1.0;
     Unit kind = Unit::None;

@@ -90,6 +90,24 @@ class Mapping(unittest.TestCase):
         with self.assertRaises(sp.SyxError):
             sp.parse_syx(b"\xf0\x41\x10\x00\xf7")
 
+    def test_damaged_voices_are_held_to_legal_values(self):
+        for fill in (0x7F, 0xFF):
+            for blob in (single([fill] * 155), bytes([0]) + bytes([fill] * 4095)):
+                v = sp.parse_syx(blob, warn=lambda m: None)[-1]
+                self.assertEqual(v["algo"], 31)
+                self.assertEqual(v["ops"][0]["r1"], 99)
+                self.assertEqual(v["name"], "")
+                sp.voice_sub(v, "bank.syx", 1)
+
+    def test_control_bytes_in_names_stay_on_the_comment_line(self):
+        u = random_unpacked(random.Random(4), 0, "")
+        u[145:155] = list(b"A\nB\r\x00\x7fC   ")
+        v = sp.parse_syx(single(u))[0]
+        self.assertEqual(v["name"], "A B   C")
+        clean = dict(v, name="A B C")
+        lines = sp.voice_sub(v, "my\nbank.syx", 1).splitlines()
+        self.assertEqual(len(lines), len(sp.voice_sub(clean, "x.syx", 1).splitlines()))
+
     def test_algorithms_acyclic_and_feedback_ops_valid(self):
         for n, (edges, fb_op, fb_src) in sp.ALGORITHMS.items():
             self.assertTrue(all(a != b for a, b in edges), n)
@@ -168,6 +186,19 @@ class EndToEnd(unittest.TestCase):
                                     "-o", str(wav)], capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, f"{f.name}: {r.stdout}{r.stderr}")
                 self.assertGreater(wav.stat().st_size, 1000)
+
+
+    def test_a_damaged_bank_still_converts_and_checks(self):
+        rng = random.Random(5)
+        with tempfile.TemporaryDirectory() as tmp:
+            src = pathlib.Path(tmp) / "bad.syx"
+            src.write_bytes(bytes([0x7F]) + bytes(rng.randrange(256) for _ in range(4095)))
+            out = pathlib.Path(tmp) / "bad"
+            self.assertEqual(sp.main([str(src), "-o", str(out)]), 0)
+            for f in out.glob("*.sub"):
+                r = subprocess.run([RATSNEST, "check", str(f)],
+                                   capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, f"{f.name}: {r.stdout}{r.stderr}")
 
 
 if __name__ == "__main__":

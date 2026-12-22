@@ -171,3 +171,43 @@ TEST_CASE("units carry through subpatch params and input defaults") {
   CHECK(has(d[0].msg, "expects a frequency"));
   CHECK(d[0].line == 3);
 }
+
+TEST_CASE("typos that used to load silently are errors at their line:col") {
+  struct Case { const char* src; int line, col; const char* says; };
+  for (const Case& c : {
+           Case{"a = vca { gain: 0.5.7 }\n", 1, 17, "'0.5.7' is not a number"},
+           Case{"a = vca { gain: 0..9 }\n", 1, 17, "'0..9' is not a number"},
+           Case{"a = vca { gain: 1, gain: 2 }\n", 1, 20, "duplicate parameter 'gain'"},
+           Case{"m = midi { voices: 2 }\nk = voice { notes: m, note: 3 }\nk.o = vco {}\n", 2, 23,
+                "'voice' has no parameter 'note' (did you mean 'notes'?)"},
+           Case{"p = param { default: 1, max: 2 }\na = vca { gain: p }\n", 1, 25,
+                "'param' has no parameter 'max'"},
+           Case{"i = input { defualt: 1 }\na = vca {}\ni -> a.in\n", 1, 13,
+                "'input' has no parameter 'defualt' (did you mean 'default'?)"},
+           Case{"o = output { gain: 1 }\n1 -> o.in\n", 1, 14, "(parameters: none)"},
+           Case{"d = subdef { level: 1 }\nd.a = vca {}\n", 1, 14, "'subdef' has no parameter"},
+           Case{"l = lfo {}\na = vca {}\nl -> a.in\nd = delay {}\nl -> d.time : 2khz\n", 5, 1,
+                "cable depth: input 'time' expects a time"},
+       }) {
+    CAPTURE(c.src);
+    const auto b = ms::graph::build_patch(c.src, "x.patch", 48000.0);
+    REQUIRE(!b.compiled.ok());
+    const auto& d = b.compiled.errors[0];
+    CHECK(d.line == c.line);
+    CHECK(d.col == c.col);
+    CHECK_MESSAGE(d.msg.find(c.says) != std::string::npos, d.msg);
+  }
+}
+
+TEST_CASE("a cable depth takes the unit of the input it drives, through a sub too") {
+  CHECK(ms::graph::build_patch("l = lfo {}\no = vco {}\nl -> o.freq : 200hz\n", "x.patch", 48000.0)
+            .compiled.ok());
+  const char* sub =
+      "d = subdef {}\nd.i = input {}\nd.v = vco {}\n"
+      "d.x = output {}\nd.i -> d.v.freq : 5ms\nd.v -> d.x.in\n"
+      "l = lfo {}\ns = sub { def: d }\nl -> s.i\ns -> out.in\n";
+  const auto b = ms::graph::build_patch(sub, "x.patch", 48000.0);
+  REQUIRE(!b.compiled.ok());
+  CHECK_MESSAGE(b.compiled.errors[0].msg.find("not a time") != std::string::npos,
+                b.compiled.errors[0].msg);
+}

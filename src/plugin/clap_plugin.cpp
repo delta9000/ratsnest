@@ -79,7 +79,7 @@ std::unique_ptr<Desc> describe(const fs::path& p) {
   d->path = fs::canonical(p).string();
   std::string src;
   if (ms::graph::read_text_file(d->path, src)) {
-    const auto b = ms::graph::build_patch(src, d->path, 48000.0);
+    const auto b = ms::graph::build_patch(src, d->path, 48000.0, /*instances=*/false);
     if (b.compiled.ok())
       for (const auto& n : b.compiled.graph->nodes) d->effect |= n.info->wants_audio_in;
   }

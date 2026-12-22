@@ -10,7 +10,7 @@
 namespace ms::engine {
 
 // Non-RT companion of RtRunner: parse -> compile -> diff -> commands.
-// Owns a "shadow" compile of the last good source; all reload planning diffs
+// Owns a "shadow" of the last good source, compiled without module instances; all reload planning diffs
 // against the shadow, never against the live graph (race-free by design).
 class Controller {
  public:
@@ -34,6 +34,7 @@ class Controller {
   void clear_watch();
   bool watch_available() const { return watch_available_; }
   void drain_retired();
+  // The shadow: structure and bases only, Node::instance is null.
   const graph::Graph* graph() const { return shadow_.get(); }
   int engines_in_flight() const { return pushed_ - reaped_; }
 

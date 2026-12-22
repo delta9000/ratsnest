@@ -5,7 +5,8 @@
 # runtime dir), then checks what offline tests cannot reach: the output
 # stream really plays, a saved edit hot-reloads, a bad save keeps the last
 # good graph playing, MIDI from another PipeWire client sounds on pitch, a
-# PipeWire restart brings every port back, and Ctrl-C exits cleanly. Skips (exit 77) where PipeWire is not installed.
+# PipeWire restart brings every port back, Ctrl-C exits cleanly, and a kill or
+# logout still writes `rec` takes. Skips (exit 77) where PipeWire is not installed.
 #
 # usage: live_smoke.sh <ratsnest binary>
 set -u
@@ -157,6 +158,20 @@ fi
 
 kill -INT "$play"
 if wait "$play"; then pass "Ctrl-C exits cleanly"; else bad "play exited $? on Ctrl-C"; fi
+
+# --- kill and logout end the session cleanly: a `rec` take is written -----------
+for sig in TERM HUP; do
+  patch=$work/rec-$sig.patch
+  printf 'osc = vco { freq: 220hz }\nr = rec { file: "%s" }\nosc -> r.in_l\nosc -> out.in : 0.5\n' \
+    "$work/take-$sig.wav" >"$patch"
+  "$ratsnest" play "$patch" 2>"$work/play-rec.log" &
+  play=$!
+  pids+=($play)
+  wait_for 5 linked || bad "rec patch never connected"
+  sleep 0.5
+  kill -"$sig" "$play"
+  if wait "$play" && [ -s "$work/take-$sig.wav" ]; then pass "SIG$sig writes the take"; else bad "SIG$sig lost the take"; fi
+done
 
 # --- MIDI in --------------------------------------------------------------------
 patch=$work/keys.patch

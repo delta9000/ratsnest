@@ -34,6 +34,7 @@ struct Endpoint {
 struct CableDecl {
   Endpoint src, dst;
   double depth = 1.0;
+  Unit depth_unit = Unit::None;  // its suffix, checked against the input
   std::string depth_ident;
   std::string file;
   int line = 0, col = 0;

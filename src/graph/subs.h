@@ -43,6 +43,7 @@ struct PatchBuild {
   SubOutputs sub_outputs;
   CompileResult compiled;
 };
-PatchBuild build_patch(std::string_view src, const std::string& patch_path, double rate);
+PatchBuild build_patch(std::string_view src, const std::string& patch_path, double rate,
+                       bool instances = true);
 
 }  // namespace ms::graph

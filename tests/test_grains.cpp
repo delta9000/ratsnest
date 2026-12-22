@@ -549,3 +549,36 @@ TEST_CASE("choosing another grain file retains the newly loaded samples") {
   std::filesystem::remove(ramp);
   std::filesystem::remove(silent);
 }
+
+TEST_CASE("grains: a live secs edit keeps the sound and stays finite") {
+  const ModuleInfo* info = find_module("grains");
+  const auto make = [&](double secs) {
+    auto m = info->create();
+    m->init(48000.0, Config{{"secs", ConfigValue{"", secs, {}, true}}});
+    return m;
+  };
+  for (const auto& [from, to] : {std::pair{0.25, 4.0}, {0.25, 1.0}, {4.0, 0.25}, {1.0, 1.0}})
+    for (const float position : {0.0f, 1.0f}) {
+      CAPTURE(from);
+      CAPTURE(to);
+      CAPTURE(position);
+      auto a = make(from), b = make(to);
+      std::vector<float> ins;
+      for (const auto& i : info->inputs) ins.push_back(i.def);
+      ins[static_cast<size_t>(info->input_index("position"))] = position;
+      ins[static_cast<size_t>(info->input_index("density"))] = 100.0f;
+      ins[0] = 0.5f;  // a constant, so every grain reading recorded sound is positive
+      float out[3];
+      for (int i = 0; i < 30000; ++i) a->process(ins.data(), out);
+      b->copy_state_from(*a);
+      bool finite = true;
+      float peak = 0.0f;
+      for (int i = 0; i < 30000; ++i) {
+        b->process(ins.data(), out);
+        finite = finite && std::isfinite(out[0]) && std::isfinite(out[1]);
+        if (i < 2000) peak = std::max(peak, std::abs(out[0]));
+      }
+      CHECK(finite);
+      if (position == 0.0f) CHECK(peak > 0.05f);  // what was recorded came along
+    }
+}
