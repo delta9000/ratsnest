@@ -1,0 +1,105 @@
+# wet-rope.trk -- one row per sixteenth, 124 BPM, C minor. harm tunes the
+# four ropes; tap and scrape are what makes them sound.
+#
+#   Cm9 | Abmaj7 | Fm9 | Gm7   (two bars each)
+
+track kick   note vel len 1             # 1
+track hat    note vel len 1             # 2
+track ohat   note vel len 1             # 3
+track harm   note cva cvb cvd           # 4  the ropes' tuning
+track root   note                       # 5  the root, silent
+track clap   note vel len 1             # 6  far back in the room
+track bass   note vel from root         # 7
+track tap    note vel len 1             # 8  rim into the tape
+track scrape note vel len 1             # 9  noise into the tape
+track tune   note vel                   # 10 the fifth rope
+
+key C minor
+
+pattern harm 8x16 harm root
+1:00 | Eb3 G3 Bb3 D4 | C2
+3:00 | Eb3 G3 Ab3 C4 | Ab1
+5:00 | Eb3 G3 Ab3 C4 | F2
+6:08 | F3 G3 Ab3 C4  | F2
+7:00 | D3 F3 Bb3 D4  | G1
+
+pattern harm_b 8x16 harm root
+1:00 | G3 Bb3 D4 Eb4 | C2
+3:00 | G3 Ab3 C4 Eb4 | Ab1
+5:00 | Ab3 C4 Eb4 G4 | F2
+7:00 | Bb3 D4 F4 G4  | G1
+
+pattern kick 16 kick
+lane kick 9... 9... 9... 9...
+
+pattern hat 16 hat
+lane hat  ..5. ..63 ..5. 3.6.
+
+pattern hat_b = hat rot -2
+
+pattern ohat 2x16 ohat
+lane ohat .... .... .... ..6. .... .... ..5. ..6.
+
+pattern clap 2x16 clap
+1:12 | x .5
+2:12 | x@.12 .7
+
+# ---- the exciters ----
+pattern tap 2x16 tap
+lane tap  ...7 ..5. .... 6... ..4. ...7 .... .5..
+
+pattern tap_b = tap rot 6
+
+pattern tap_r 2x16 tap
+lane tap  ...7 ..5. .3.. 6... ..4. ...7 ..3. .5.4
+
+pattern scrape 4x16 scrape
+1:14 | x .7
+3:06 | x@.2 .5
+4:10 | x*2 .8
+
+# ---- bass ----
+pattern bass 2x16 bass
+1:00 | .
+1:03 | t1:2 .8
+1:06 | t1:3 .9
+1:11 | t1:2 .6
+1:14 | t1:2 .85
+2:03 | t1:2 .8
+2:06 | t1:2 .9
+2:09 | t1+12:1 .5
+2:11 | t1:2 .6
+2:14 | t1-2:2 .7
+
+# ---- the tune: slurs are the rope being pulled ----
+pattern tune 8x16 tune
+1:00 | G3 .85
+1:10 | ~Bb3
+2:00 | ~C4
+2:12 | off
+3:02 | Eb4 .8
+3:10 | ~D4
+4:00 | ~C4
+4:12 | off
+5:00 | Ab3 .85
+5:10 | ~C4
+6:00 | ~Bb3
+6:12 | off
+7:02 | D4 .8
+7:08 | ~Bb3
+7:14 | ~G3
+8:10 | off
+
+# ---- eight bars each ----
+section taps  harm+tap+scrape
+section enter harm+kick+hat+tap+scrape+bass
+section ropes harm+kick+hat%4:hat_b+ohat+tap%4:tap_b+scrape+bass
+section tuned harm+kick+hat%2:hat_b+ohat+clap+tap%4:tap_b+scrape+bass+tune
+section long  harm_b+tap+scrape+tune^2d
+section all   harm_b+kick+hat%2:hat_b+ohat+clap+tap_r%2:tap_b+scrape+bass
+section allt  harm_b+kick+hat%2:hat_b+ohat+clap+tap_r%2:tap_b+scrape+bass+tune^2d
+section loose harm+kick+hat+tap+scrape+tune
+pattern hush 5x16 kick
+1:00 | off
+
+order taps*2 enter*2 ropes*4 tuned*3 long*2 all allt*3 all loose hush

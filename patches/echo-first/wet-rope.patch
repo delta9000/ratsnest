@@ -1,0 +1,243 @@
+# wet-rope -- 124 BPM, C minor, 156 bars (~5:06). Track 4 of "The Echo
+# Arrives First".
+#
+# There is no chord instrument. The harmony is played by the percussion: rim
+# shots, hats and noise bursts go through the tape echo and into four tuned
+# strings (`string` resonators fed from their audio input), so every repeat
+# of a hit re-excites the chord. The strings take their pitches from the
+# chord track through a slow slew, so at a chord change they bend to the new
+# notes like ropes taking up slack. A fifth, lower rope carries the tune,
+# bowed by bursts of noise and slurred between notes.
+#
+#   taps 16 | kick 16 | ropes 32 | tune 24 | break 16 | all 40 | loose 8 | tail 4
+
+t    = transport { bpm: 124, division: 4, swing: 0.14, bars: 4 }
+song = tracker { file: "wet-rope.trk", seed: 9 }
+form = tracker { file: "wet-rope-form.trk" }
+t.clock -> song.clock
+t.bar   -> form.clock
+
+kick_lvl  = func { rise: 0.1, fall: 0.3 }
+hats_lvl  = func { rise: 3, fall: 2 }
+bass_lvl  = func { rise: 0.3, fall: 1 }
+tap_lvl   = func { rise: 1, fall: 2 }
+ropes_lvl = func { rise: 4, fall: 4 }
+damp_lvl  = func { rise: 6, fall: 4 }
+tune_lvl  = func { rise: 2, fall: 4 }
+throw_lvl = func { rise: 0.5, fall: 1 }
+haze_lvl  = func { rise: 5, fall: 5 }
+main_lvl  = func { rise: 0.5, fall: 2 }
+form.cva1 -> kick_lvl.in
+form.cva2 -> hats_lvl.in
+form.cva3 -> bass_lvl.in
+form.cva4 -> tap_lvl.in
+form.cva5 -> ropes_lvl.in
+form.cva6 -> damp_lvl.in
+form.cva7 -> tune_lvl.in
+form.cva8 -> throw_lvl.in
+form.cva9 -> haze_lvl.in
+form.cva10 -> main_lvl.in
+
+pump = sub { file: "../lib/duck.sub", depth_db: -5, release: 0.32 }
+song.gate1 -> pump.trig
+wash = sub { file: "../lib/duck.sub", depth_db: -6, release: 0.4 }
+song.gate1 -> wash.trig
+
+# ---- drums ----
+kick = sub { file: "round-kick.sub", tune: 49hz }
+song.gate1 -> kick.trig
+song.vel1  -> kick.accent
+kick_s = sub { file: "../lib/strip.sub", gain: 0.6 }
+kick -> kick_s.in
+kick_lvl -> kick_s.level
+
+hat = sub { file: "../lib/kit/hat_model.sub", decay: 0.045s, tone: 8.5khz }
+song.gate2 -> hat.trig
+song.vel2  -> hat.accent
+ohat = sub { file: "../lib/kit/hat_model.sub", decay: 0.24s, tone: 7khz }
+song.gate3 -> ohat.trig
+song.vel3  -> ohat.accent
+hats = mix { levels: [0.8, 0.7], pans: [0.3, -0.15] }
+hat  -> hats.in1
+ohat -> hats.in2
+hats_s = sub { file: "../lib/strip.sub", gain: 1.7, send_gain: 0.1 }
+hats.out_l -> hats_s.in_l
+hats.out_r -> hats_s.in_r
+hats_lvl -> hats_s.level
+pump -> hats_s.duck
+hats_s.fx -> room.in
+
+clap = sub { file: "../lib/kit/clap.sub", tune: 0.9khz, decay: 0.18s }
+song.gate6 -> clap.trig
+song.vel6  -> clap.accent
+clap_s = sub { file: "../lib/strip.sub", gain: 0.6, pos: -0.15, send_gain: 1.5 }
+clap -> clap_s.in
+hats_lvl -> clap_s.level
+clap_s.fx -> room.in
+
+# ---- bass ----
+bass = sub { file: "../lib/synth-voice.sub", wave1: tri, wave2: pulse, blend: 0.12, sublvl: 0.7, sub_oct: 0,
+             cutoff: 210, res: 0.35, env_amt: 650, attack: 0.004, decay: 0.55, sustain: 0.25, release: 0.09,
+             track: 0.3 }
+song.voct7 -> bass.voct
+song.gate7 -> bass.gate
+song.vel7  -> bass.vel
+bass_s = sub { file: "../lib/strip.sub", gain: 0.95 }
+bass -> bass_s.in
+bass_lvl -> bass_s.level
+pump -> bass_s.duck
+
+# ---- the taps: what plays the ropes. Almost silent on their own ----
+tap = sub { file: "../lib/kit/rim.sub", tune: 340hz, decay: 0.3 }
+song.gate8 -> tap.trig
+song.vel8  -> tap.accent
+scrape_e = func { rise: 0.004, fall: 0.16, curve: exp }
+song.gate9 -> scrape_e.trig
+scrape_n = noise { color: pink, seed: 19 }
+scrape_a = vca { gain: 0 }
+scrape_n -> scrape_a.in : 0.8
+scrape_v = math { op: mult }
+scrape_e -> scrape_v.a
+song.vel9 -> scrape_v.b
+scrape_v -> scrape_a.cv
+tap_s = sub { file: "../lib/strip.sub", gain: 0.16, pos: 0.2 }
+tap -> tap_s.in
+tap_lvl -> tap_s.level
+
+# ---- the tape in front of the ropes: dotted eighth, long feedback ----
+tape_t = tempo { bpm: 124, beats: 0.75 }
+tape = delay { time: 0, feedback: 0.62, tone: 4500, mix: 0.6, slew: 0.3 }
+tape_t.seconds -> tape.time
+throw_lvl -> tape.feedback : 0.2
+strike = mix { levels: [0.5, 1, 0.25] }
+tap      -> strike.in1
+scrape_a -> strike.in2
+hat      -> strike.in3
+strike_v = vca { gain: 0 }
+strike.out_l -> strike_v.in
+tap_lvl -> strike_v.cv
+strike_v -> tape.in
+
+# ---- four ropes, one per chord tone, each slewed to its note ----
+ropes = mix { levels: [1, 1, 1, 1], pans: [-0.7, 0.35, -0.3, 0.75] }
+
+slack1 = func { rise: 0.17, fall: 0.28 }
+song.voct4 -> slack1.in
+rope1 = string { seed: 11, structure: 0.25, brightness: 0.6, damping: 0.4, position: 0.19 }
+slack1 -> rope1.v_oct
+tape -> rope1.in
+damp_lvl -> rope1.damping : 0.24
+rope1 -> ropes.in1
+
+slack2 = func { rise: 0.22, fall: 0.34 }
+song.cva4 -> slack2.in
+rope2 = string { seed: 12, structure: 0.25, brightness: 0.6, damping: 0.4, position: 0.24 }
+slack2 -> rope2.v_oct
+tape -> rope2.in
+damp_lvl -> rope2.damping : 0.24
+rope2 -> ropes.in2
+
+slack3 = func { rise: 0.27, fall: 0.40 }
+song.cvb4 -> slack3.in
+rope3 = string { seed: 13, structure: 0.25, brightness: 0.6, damping: 0.4, position: 0.29 }
+slack3 -> rope3.v_oct
+tape -> rope3.in
+damp_lvl -> rope3.damping : 0.24
+rope3 -> ropes.in3
+
+slack4 = func { rise: 0.32, fall: 0.46 }
+song.cvd4 -> slack4.in
+rope4 = string { seed: 14, structure: 0.25, brightness: 0.6, damping: 0.4, position: 0.34 }
+slack4 -> rope4.v_oct
+tape -> rope4.in
+damp_lvl -> rope4.damping : 0.24
+rope4 -> ropes.in4
+
+# a string that keeps being struck keeps getting louder: hold the bank level
+hold = compressor { threshold: -26, ratio: 4, knee: 8, attack: 15ms, release: 250ms, makeup: 6 }
+ropes.out_l -> hold.in_l
+ropes.out_r -> hold.in_r
+ropes_s = sub { file: "../lib/strip.sub", gain: 1.7, send_gain: 0.6 }
+hold.out_l -> ropes_s.in_l
+hold.out_r -> ropes_s.in_r
+ropes_lvl -> ropes_s.level
+pump -> ropes_s.duck
+ropes_s.fx -> room.in
+
+# ---- the fifth rope: the tune ----
+bow_e = adsr { attack: 0.05, decay: 0.5, sustain: 0.25, release: 0.25 }
+song.gate10 -> bow_e.gate
+bow_n = noise { color: pink, seed: 23 }
+bow_a = vca { gain: 0 }
+bow_n -> bow_a.in : 0.25
+bow_v = math { op: mult }
+bow_e -> bow_v.a
+song.vel10 -> bow_v.b
+bow_v -> bow_a.cv
+bend = func { rise: 0.09, fall: 0.14 }
+song.voct10 -> bend.in
+sway = lfo { freq: 4.3hz }
+tune = string { seed: 29, structure: 0.25, brightness: 0.62, damping: 0.72, position: 0.2 }
+bend -> tune.v_oct
+sway -> tune.v_oct : 0.003
+bow_a -> tune.in
+song.gate10 -> tune.strike
+tune_s = sub { file: "../lib/strip.sub", gain: 1.5, send_gain: 1.0 }
+tune -> tune_s.in
+tune_lvl -> tune_s.level
+pump -> tune_s.duck
+tune_s.fx -> room.in
+
+# ---- dust ----
+haze = sub { file: "haze.sub", seed: 17, rate: 9hz }
+haze_lvl -> haze.level
+haze.fx -> room.in : 0.5
+haze_s = sub { file: "../lib/strip.sub", gain: 1.8 }
+haze.l -> haze_s.in_l
+haze.r -> haze_s.in_r
+
+# ---- the room ----
+room = sub { file: "dub-room.sub", beats_a: 1, beats_b: 1.5, fb: 0.5, tone: 2600, size: 1.4, decay: 0.76 }
+124 -> room.bpm
+throw_lvl -> room.throw : 0.35
+wash -> room.duck
+room_s = sub { file: "../lib/strip.sub", gain: 0.8, width: 1.1 }
+room.l -> room_s.in_l
+room.r -> room_s.in_r
+
+# ---- master ----
+mast = sub { file: "../lib/master-chain.sub", key_bus: 0.35, clip_drive: 5, ceiling: -1, mid2_gain: 1.8, high_gain: 1.8 }
+kick_s.l -> mast.in_l
+kick_s.r -> mast.in_r
+hats_s.l -> mast.in_l
+hats_s.r -> mast.in_r
+clap_s.l -> mast.in_l
+clap_s.r -> mast.in_r
+bass_s.l -> mast.in_l
+bass_s.r -> mast.in_r
+tap_s.l -> mast.in_l
+tap_s.r -> mast.in_r
+ropes_s.l -> mast.in_l
+ropes_s.r -> mast.in_r
+tune_s.l -> mast.in_l
+tune_s.r -> mast.in_r
+haze_s.l -> mast.in_l
+haze_s.r -> mast.in_r
+room_s.l -> mast.in_l
+room_s.r -> mast.in_r
+kick -> mast.side_l : 0.7
+kick -> mast.side_r : 0.7
+1.1 -> mast.width
+# makeup follows the kick, or a kick-less section comes back louder than the drop
+glue_lvl = func { rise: 0.3, fall: 2 }
+form.cva1 -> glue_lvl.in
+2.5 -> mast.makeup
+glue_lvl -> mast.makeup : 4.5
+fade_l = vca { gain: 0 }
+fade_r = vca { gain: 0 }
+mast.l -> fade_l.in
+mast.r -> fade_r.in
+main_lvl -> fade_l.cv
+main_lvl -> fade_r.cv
+fade_l -> out.left
+fade_r -> out.right

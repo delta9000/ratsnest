@@ -1,0 +1,48 @@
+# haze.sub -- the air in the room: pink hiss that breathes, and vinyl crackle.
+# Stereo `l`/`r` for the mix; mono `fx` is the crackle alone, for the echoes,
+# so the dust picks up the track's rhythm.
+
+seed  = param { default: 5 }
+rate  = param { default: 7hz }      # crackles per second
+hiss  = param { default: 0.05 }
+pops  = param { default: 0.6 }
+
+level = input { default: 1 }
+l  = output {}
+r  = output {}
+fx = output {}
+
+nl = noise { color: pink, seed: seed }
+nr = noise { color: pink, seed: 77 }
+breath = lfo { freq: 0.043hz }
+fl = svf { cutoff: 2600, res: 0.2 }
+fr = svf { cutoff: 2600, res: 0.2 }
+nl -> fl.in
+nr -> fr.in
+breath -> fl.cutoff : 1200
+breath -> fr.cutoff : -900
+d  = dust { rate: rate, seed: seed }
+db = svf { cutoff: 2300, res: 0.35 }
+d -> db.in
+dc = svf { cutoff: 900, res: 0.5 }
+d2 = dust { rate: rate, seed: 31 }
+d2 -> dc.in
+vl = vca { gain: 0 }
+vr = vca { gain: 0 }
+level -> vl.cv
+level -> vr.cv
+fl.bp -> vl.in : hiss
+fr.bp -> vr.in : hiss
+db.bp -> vl.in : pops
+dc.bp -> vr.in : pops
+vl -> l.in
+vr -> r.in
+vf = vca { gain: 0 }
+level -> vf.cv
+db.bp -> vf.in : pops
+dc.bp -> vf.in : pops
+vf -> fx.in
+
+# Audition: `mise run play -- patches/echo-first/haze.sub`
+l -> demo.out.left
+r -> demo.out.right

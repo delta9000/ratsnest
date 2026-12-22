@@ -1,0 +1,38 @@
+# half-speed-ferry-form.trk -- the mix as lanes, one row per bar (149), slewed in the patch.
+# `>` ramps to the lane's next value.
+
+track kick   cva   # 1
+track hats   cva   # 2
+track bass   cva   # 3
+track skank  cva   # 4
+track cut    cva   # 5  organ filter
+track reed   cva   # 6
+track pad    cva   # 7
+track tape   cva   # 8  0 = full speed, 1 = half
+track throw  cva   # 9  echo feedback
+track haze   cva   # 10
+track main   cva   # 11
+
+pattern form 149
+#   | kick   | hats   | bass   | skank  | cut    | reed   | pad    | tape   | throw  | haze   | main
+000 | 0      | 0      | 0      | .4>    | .1>    | 0      | 0.4    | 0      | 0      | 1      | 1      # quay
+008 | .      | .2>    | .      | 0.8    | .      | .      | .      | .      | .      | .      | .
+014 | .      | .      | .      | .      | .      | .      | .      | 1      | .      | .      | .
+016 | 1      | 0.7    | 0.95   | .      | .2>    | .      | 0      | 0      | .      | 0.7    | .      # bass and kick
+031 | .      | .      | .      | .      | .      | .      | .      | 0.5    | 0.5    | .      | .
+032 | .      | 0.9    | .      | .      | .25>   | 0.9    | .      | 0      | 0      | .      | .      # melodica
+062 | .      | .      | .      | .      | .      | .      | .      | 1      | 0.5    | .      | .
+064 | 0.9    | 0.5    | 0.8    | 0.55   | .3>    | 0.65   | .3>    | 1      | 0.05   | 1      | .      # half speed
+078 | .      | .      | .      | .      | .      | .      | .      | 0      | .      | .      | .
+079 | .      | .      | .      | .      | 0.3    | .      | 0.6    | .      | 0.8    | .      | .
+080 | 1      | 1      | 1      | 1      | .3>    | 1      | 0.35   | .      | 0      | 0.7    | .      # full
+110 | .      | .      | .      | .      | .      | .      | .      | 1      | 0.5    | .      | .
+112 | .      | .      | .      | .      | .6>    | .      | .      | 0      | 0      | .      | .      # answer
+127 | .      | .      | .      | .      | .      | .      | .      | 0.5    | 0.7    | .      | .
+128 | .      | .      | .      | .      | .4>    | 0.7    | .      | 0      | 0      | .      | .
+136 | .      | .6>    | .      | .      | .      | 0      | .5>    | .      | .      | .      | .      # outro
+143 | .      | .      | .      | .      | 0.1    | .      | .      | 1      | 0.7    | .      | .
+144 | 0      | 0      | 0      | 0      | .      | .      | 0      | .      | .4>    | .      | 1>     # tail
+148 | .      | .      | .      | .      | .      | .      | .      | .      | 0      | 0      | 0
+
+order form

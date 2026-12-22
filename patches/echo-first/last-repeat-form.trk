@@ -1,0 +1,33 @@
+# last-repeat-form.trk -- the mix as lanes, one row per bar (127), slewed in the patch.
+# `>` ramps to the lane's next value.
+
+track wall   cva   # 1  the kick next door
+track bass   cva   # 2
+track pad    cva   # 3
+track hook   cva   # 4
+track throw  cva   # 5
+track catch  cva   # 6  the tape's record switch
+track loop   cva   # 7  what the tape plays back
+track wear   cva   # 8  how worn the tape is
+track haze   cva   # 9
+track main   cva   # 10
+
+pattern form 127
+#   | wall   | bass   | pad    | hook   | throw  | catch  | loop   | wear   | haze   | main
+000 | 0      | 0      | .4>    | 0      | 0      | 0      | 0      | 0      | 1      | 1      # the tune, slowly
+004 | .      | .      | .      | 0.8    | .      | .      | .      | .      | .      | .
+008 | .2>    | 0.6    | 0.8    | .      | .      | .      | .      | .      | .      | .
+016 | 0.8    | 0.9    | .      | .      | .      | .      | .      | .      | .      | .
+032 | .      | .      | 0.9    | 0.9    | .      | .      | .      | .      | 0.8    | .      # stairs
+048 | 1      | .      | .      | 1      | .      | .      | .      | .      | .      | .
+060 | 0.3    | .      | .      | .      | .      | .      | .      | .      | .      | .
+064 | 0      | 0.8    | 0.9    | 1      | .      | 1      | .      | .      | .8>    | .      # the phrase, in major, into the tape
+068 | .      | 0      | 0      | 0      | .      | 0      | 1      | 0      | .      | .      # nothing plays from here
+072 | .      | .      | .      | .      | .      | .      | .      | .05>   | .      | .
+100 | .      | .      | .      | .      | .      | .      | .95>   | .7>    | 1      | .
+112 | .      | .      | .      | .      | .      | .      | .6>    | 0.95   | .      | .
+116 | .      | .      | .      | .      | .      | .      | 0      | .      | .      | .      # dust
+122 | .      | .      | .      | .      | .      | .      | .      | .      | .      | 1>
+126 | .      | .      | .      | .      | .      | .      | .      | .      | 0      | 0
+
+order form

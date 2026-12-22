@@ -1,0 +1,105 @@
+# tonnage.trk -- one row per sixteenth, 126 BPM, A minor. The chord track is
+# only pitches: its rhythm is the `grate` lane in tonnage-form.trk.
+#
+#   Am9 | Fmaj7#11 | Bbmaj7 | Em7   (four bars each)
+
+track kick note vel len 1               # 1
+track hat  note vel len 1               # 2
+track ohat note vel len 1               # 3
+track harm note cva cvb cvd             # 4  held behind the grating
+track root note                         # 5  the root; the tail's sine holds it
+track rim  note vel len 1               # 6  a rim, far off
+track bass note vel from root           # 7
+track horn note vel                     # 8
+
+key A minor
+
+pattern harm 16x16 harm root
+1:00  | G3 B3 C4 E4  | A1
+5:00  | A3 B3 C4 E4  | F1
+9:00  | A3 Bb3 D4 F4 | Bb1
+13:00 | G3 B3 D4 E4  | E2
+15:00 | G3 B3 D4 E4  | E1
+
+pattern harm4 4x16 harm root
+1:00 | G3 B3 C4 E4  | A1
+
+pattern harm8 8x16 harm root
+1:00 | G3 B3 C4 E4  | A1
+5:00 | A3 Bb3 D4 F4 | Bb1
+
+pattern kick 16 kick
+lane kick 9... 9... 9... 9...
+
+pattern kick_t 16 kick
+lane kick 9... 9... 9... 9.4.
+
+pattern hat 16 hat
+lane hat  ..4. ..5. ..4. ..5.
+
+pattern hat_b 16 hat
+lane hat  2242 2252 2242 2354
+
+pattern ohat 16 ohat
+lane ohat ..5. ..5. ..5. ..6.
+
+pattern rim 3x16 rim
+1:07 | x .6
+2:13 | x?.7 .5
+3:04 | x@.2 .4
+
+pattern bass 16 bass
+02 | t1:2 .9
+06 | t1:1 .6
+07 | t1:2 .75
+10 | t1:2 .9
+14 | t1:1 .7
+
+pattern bass_b 16 bass
+02 | t1:2 .9
+06 | t1:1 .6
+07 | t1:2 .75
+10 | t1:2 .9
+13 | t1+12:1 .5
+14 | t1+7:1 .6
+
+# ---- the foghorn: "Stairs Under Water" at a quarter of the speed ----
+pattern horn 16x16 horn
+1:00  | E4 .8
+2:08  | ~C4
+4:00  | off
+5:00  | D4 .75
+6:08  | ~A3
+8:00  | off
+9:00  | E4 .8
+10:08 | ~C4
+11:08 | ~D4
+12:08 | off
+13:00 | G3 .8
+15:08 | off
+
+pattern horn4 4x16 horn
+1:00 | E4 .85
+2:08 | ~C4
+4:00 | off
+
+pattern horn8 8x16 horn
+1:00 | D4 .8
+2:08 | ~A3
+4:00 | off
+5:00 | A3 .8
+6:08 | ~D4
+8:08 | off
+
+section hull   harm
+section enter  harm+kick+hat+bass
+section plates harm+kick%8:kick_t+hat%4:hat_b+ohat+rim~+bass%4:bass_b
+section horns  harm+kick%8:kick_t+hat%2:hat_b+ohat+rim~+bass%4:bass_b+horn
+section open8  harm8+horn8
+section open4  harm4+horn4
+section full4  harm4+kick+hat_b+ohat+bass%4:bass_b
+section out    harm8+kick+hat+bass
+pattern hush 5x16 kick
+1:00 | off
+
+order hull enter plates*2 horns*2 open8 open4 horns*2 full4 out hush

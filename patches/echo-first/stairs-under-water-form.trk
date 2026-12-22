@@ -1,0 +1,36 @@
+# stairs-under-water-form.trk -- the mix as lanes, one row per bar (157), slewed in the patch.
+# `>` ramps to the lane's next value.
+
+track kick   cva   # 1
+track hats   cva   # 2
+track stab   cva   # 3
+track cut    cva   # 4  stab filter and length
+track bass   cva   # 5
+track hook   cva   # 6
+track throw  cva   # 7  echo feedback
+track haze   cva   # 8
+track main   cva   # 9  final fade
+
+pattern form 157
+#   | kick   | hats   | stab   | cut    | bass   | hook   | throw  | haze   | main
+000 | 0      | 0      | .5>    | .05>   | 0      | 0      | 0      | 1      | 1      # fog
+008 | .      | .      | 0.8    | .2>    | .      | 0.8    | .      | .      | .      # the hook, alone
+015 | .      | .      | .      | .      | .      | .      | 0.8    | .      | .
+016 | 1      | .3>    | .      | 0.25   | 0.9    | .      | 0      | 0.7    | .      # kick; one stair
+032 | .      | 0.7    | .      | .3>    | 1      | 0.9    | .      | .      | .      # two stairs
+047 | .      | .      | .      | .      | .      | .      | 0.7    | .      | .
+048 | .      | 0.9    | .      | .35>   | .      | 1      | 0      | .      | .      # three stairs
+079 | .      | .      | .      | 0.75   | .      | .      | 0.9    | .      | .
+080 | 0      | .2>    | 0.75   | .8>    | 0      | .      | .12>   | 1      | .      # break: the stairs go down
+095 | .      | 0.4    | .      | 0.25   | .      | .      | 0.8    | .      | .
+096 | 1      | 1      | 0.9    | .35>   | 1      | .      | 0      | 0.7    | .      # up again
+119 | .      | .      | .      | 0.95   | .      | .      | 0.6    | .      | .
+120 | .      | .      | .      | .95>   | .      | .      | 0      | .      | .
+135 | .      | .      | .      | 0.4    | .      | .      | 0.7    | .      | .
+136 | .      | .7>    | .      | .35>   | 0.9    | .9>    | 0      | .      | .      # outro
+144 | .      | .4>    | .      | .      | 0      | 0.6    | .      | .      | .
+151 | .      | 0      | .      | 0.05   | .      | 0      | 0.8    | .      | .
+152 | 0      | .      | 0      | .      | .      | .      | .5>    | .      | 1>     # tail
+156 | .      | .      | .      | .      | .      | .      | 0      | 0      | 0
+
+order form

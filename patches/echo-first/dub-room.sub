@@ -1,0 +1,107 @@
+# dub-room.sub -- the album's echo chamber: two tempo-locked tape echoes that
+# feed each other, a slow phase sweep on one of them, and a long hall behind.
+# Mono `in` (echoes and hall) and mono `verb` (hall only); stereo out, wet only.
+#
+# What the shared lib/tape-echo.sub does not have, and these tracks need:
+#   throw    feedback added to both lines (a lane: 0.3 is a dub throw)
+#   stretch  multiplies both echo times (base 1). Moving it bends the pitch
+#            of what is in the line, as a varispeed tape does
+#   freeze   gate: the hall holds what it has
+#   duck     a gain on the whole return (duck.sub)
+#   wow and flutter on the tape speed, and a high-pass on the return, so
+#   the room never competes with the kick and the sub
+
+beats_a = param { default: 0.75 }
+beats_b = param { default: 1.5 }
+fb      = param { default: 0.55 }
+cross   = param { default: 0.22 }    # each line into the other
+tone    = param { default: 2200 }    # darkening per repeat
+size    = param { default: 1.8 }
+decay   = param { default: 0.8 }
+hp      = param { default: 190 }
+wow     = param { default: 0.0005 }  # seconds
+wet     = param { default: 0.55 }    # echoes into the hall
+slew    = param { default: 0.25 }    # tape inertia, seconds
+
+in      = input {}
+verb    = input {}
+bpm     = input { default: 120 }
+throw   = input {}
+stretch = input { default: 1 }
+freeze  = input {}
+duck    = input { default: 1 }
+l = output {}
+r = output {}
+
+ta = tempo { bpm: 0, beats: beats_a }
+tb = tempo { bpm: 0, beats: beats_b }
+bpm -> ta.bpm
+bpm -> tb.bpm
+sa = math { op: mult }
+sb = math { op: mult }
+ta.seconds -> sa.a
+stretch -> sa.b
+tb.seconds -> sb.a
+stretch -> sb.b
+
+ea = delay { time: 0, feedback: fb, tone: tone, mix: 1, slew: slew }
+eb = delay { time: 0, feedback: fb, tone: tone, mix: 1, slew: slew }
+sa -> ea.time
+sb -> eb.time
+drift  = lfo { freq: 0.61hz }
+flutter = random { rate: 5hz, seed: 41 }
+unwow = math { op: sub, a: 0 }       # the other line bends the other way
+drift -> unwow.b
+drift -> ea.time : wow
+unwow -> eb.time : wow
+flutter -> eb.time : 0.0001
+throw -> ea.feedback
+throw -> eb.feedback : 0.8
+in -> ea.in : 0.8
+in -> eb.in : 0.6
+ea -> eb.in : cross
+eb -> ea.in : cross
+
+sweep = phaser { stages: 6, rate: 0.07hz, depth: 0.7, feedback: 0.3, mix: 0.45, spread: 0.4 }
+eb -> sweep.in
+
+hall = reverb { model: hall, size: size, decay: decay, damp: 0.5, mix: 1, predelay: 0.03,
+                bandwidth: 0.7, mod_rate: 0.3, mod_depth: 20 }
+ea    -> hall.in_l : wet
+sweep -> hall.in_r : wet
+in    -> hall.in_l : 0.2
+in    -> hall.in_r : 0.2
+verb  -> hall.in_l : 0.7
+verb  -> hall.in_r : 0.7
+freeze -> hall.freeze
+
+ret = mix { levels: [0.75, 0.75, 1, 1], pans: [-0.75, 0.75, -1, 1] }
+ea    -> ret.in1
+sweep -> ret.in2
+hall.out_l -> ret.in3
+hall.out_r -> ret.in4
+cut = eq { hp_freq: hp, mid1_freq: 420, mid1_gain: -2, mid1_q: 0.7 }
+ret.out_l -> cut.in_l
+ret.out_r -> cut.in_r
+gl = vca { gain: 0 }
+gr = vca { gain: 0 }
+cut.out_l -> gl.in
+cut.out_r -> gr.in
+duck -> gl.cv
+duck -> gr.cv
+gl -> l.in
+gr -> r.in
+
+# Audition: `mise run play -- patches/echo-first/dub-room.sub`
+demo.clk = clock { bpm: 30 }
+demo.env = func { rise: 0.003, fall: 0.6, curve: exp }
+demo.clk -> demo.env.trig
+demo.osc = vco { wave: saw }
+demo.lp  = svf { cutoff: 900, res: 0.4 }
+demo.osc -> demo.lp.in
+demo.amp = vca { gain: 0 }
+demo.lp.lp -> demo.amp.in
+demo.env -> demo.amp.cv
+demo.amp -> in : 0.6
+l -> demo.out.left
+r -> demo.out.right

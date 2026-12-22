@@ -1,0 +1,82 @@
+# dub-chord.sub -- the dub techno stab: four notes, two saws each, summed into
+# ONE resonant filter, so the chord behaves like a single struck object (a
+# filter per voice, as in poly-pad, sounds like four synths instead).
+#
+#   st = sub { file: "dub-chord.sub", cutoff: 260 }
+#   song.gate2 -> st.gate           # rising edge strikes
+#   song.vel2  -> st.vel            # louder AND brighter
+#   song.voct2 -> st.p1             # ... cva2/cvb2/cvd2 -> p2/p3/p4
+#   lane       -> st.cut : 1500     # Hz onto the filter floor
+#   lane       -> st.long : 1       # seconds onto the decay
+#
+# Main out peaks near 0.5 at vel 0.8. Mono: widen it after, or let the echo.
+
+cutoff  = param { default: 260 }     # filter floor, Hz
+env_amt = param { default: 1500 }    # filter sweep at vel 1, Hz
+res     = param { default: 0.42 }
+attack  = param { default: 0.004 }
+decay   = param { default: 0.9 }     # -60 dB time
+grit    = param { default: 7 }       # saturation, dB
+hp      = param { default: 170 }
+detune  = param { default: 0.006 }
+
+gate = input {}
+vel  = input { default: 1 }
+p1   = input {}
+p2   = input {}
+p3   = input {}
+p4   = input {}
+cut  = input {}
+long = input {}
+main = output {}
+
+ch = chord { n: 4, vel: 0 }
+gate -> ch.gate
+vel  -> ch.vel
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+tone = voice { notes: ch }
+tone.a = vco { wave: saw }
+tone.b = vco { wave: saw }
+ch.voct -> tone.a.v_oct
+ch.voct -> tone.b.v_oct
+detune  -> tone.b.v_oct
+
+env = func { rise: attack, fall: decay, curve: exp }
+gate -> env.trig
+long -> env.fall
+hit = sh {}
+vel  -> hit.in
+gate -> hit.trig
+sweep = math { op: mult }
+env -> sweep.a
+hit -> sweep.b
+
+filt = ladder { cutoff: cutoff, res: res, drive: 0.4 }
+tone.a -> filt.in : 0.2
+tone.b -> filt.in : 0.2
+sweep -> filt.cutoff : env_amt
+cut   -> filt.cutoff
+amp = vca { gain: 0 }
+filt  -> amp.in : 1.6
+sweep -> amp.cv
+warm = saturate { drive: grit, bias: 0.2 }
+amp -> warm.in_l
+thin = svf { cutoff: hp }
+warm.out_l -> thin.in
+thin.hp -> main.in
+
+# Audition: `mise run play -- patches/echo-first/dub-chord.sub`
+demo.clk = clock { bpm: 60 }
+demo.clk -> gate
+demo.c1 = stepseq { steps: [F3v] }
+demo.c2 = stepseq { steps: [A3v] }
+demo.c3 = stepseq { steps: [C4v] }
+demo.c4 = stepseq { steps: [E4v] }
+demo.c1.cv -> p1
+demo.c2.cv -> p2
+demo.c3.cv -> p3
+demo.c4.cv -> p4
+main -> demo.out.in

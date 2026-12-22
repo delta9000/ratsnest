@@ -1,0 +1,36 @@
+# wet-rope-form.trk -- the mix as lanes, one row per bar (157), slewed in the patch.
+# `>` ramps to the lane's next value.
+
+track kick   cva   # 1
+track hats   cva   # 2
+track bass   cva   # 3
+track tap    cva   # 4  the percussion that excites the strings
+track ropes  cva   # 5
+track damp   cva   # 6  how long the ropes ring
+track tune   cva   # 7
+track throw  cva   # 8  tape feedback
+track haze   cva   # 9
+track main   cva   # 10
+
+pattern form 157
+#   | kick   | hats   | bass   | tap    | ropes  | damp   | tune   | throw  | haze   | main
+000 | 0      | 0      | 0      | .5>    | .5>    | .1>    | 0      | 0      | 1      | 1      # taps in the dark
+015 | .      | .      | .      | 0.9    | 0.8    | .      | .      | 0.7    | .      | .
+016 | 1      | .3>    | 0.8    | .      | .      | .2>    | .      | 0      | 0.7    | .      # kick
+032 | .      | 0.8    | 1      | .      | 0.9    | .3>    | .      | .      | .      | .      # ropes
+047 | .      | .      | .      | .      | .      | .      | .      | 0.8    | .      | .
+048 | .      | .      | .      | 1      | .      | .5>    | .      | 0      | .      | .
+064 | .      | 0.9    | .      | .      | .      | 0.4    | 0.9    | .      | .      | .      # tune
+087 | .      | .      | .      | .      | .      | 0.9    | .      | 0.9    | .      | .
+088 | 0      | 0      | 0      | .      | 1      | .9>    | 1      | 0.4    | 1      | .      # break: long ropes
+103 | .      | .      | .      | .      | .      | 0.3    | .      | 1      | .      | .
+104 | 1      | 1      | 1      | .      | .      | .4>    | 0      | 0      | 0.7    | .      # all
+112 | .      | .      | .      | .      | .      | .      | 1      | .      | .      | .
+135 | .      | .      | .      | .      | .      | 0.8    | .      | 0.8    | .      | .
+136 | .      | .      | .      | .      | .      | .6>    | 0      | 0      | .      | .
+144 | .      | .5>    | 0      | .      | .      | .9>    | 0.6    | .      | .      | .      # loose
+151 | .      | 0      | .      | .      | .      | 1      | .      | 0.9    | .      | .
+152 | 0      | .      | .      | 0      | .      | .      | 0      | .4>    | .      | 1>     # tail
+156 | .      | .      | .      | .      | .      | .      | .      | 0      | 0      | 0
+
+order form

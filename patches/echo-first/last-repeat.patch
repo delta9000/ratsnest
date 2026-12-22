@@ -1,0 +1,244 @@
+# last-repeat -- beatless, 118 BPM on paper, D minor to D major, 126 bars
+# (~4:16). Track 8, the end of "The Echo Arrives First".
+#
+# The first track's tune comes back at half speed over a pad, its stairs of
+# echoes climbing again, with the kick only heard through a wall. Then the
+# chord turns major for four bars, and those four bars are caught in a pair
+# of tape loops exactly four bars long. After that nothing plays. You hear
+# the same phrase twelve more times while the machine wears it out: the tape
+# loses its top on every pass, a sample-rate crusher eats what is left
+# (`crush`, 14 bits down to 3), and one side runs slightly slower than the
+# other, so the image slides apart. The last thing in the album is the dust.
+#
+#   tune 32 | stairs 32 | the phrase 4 | repeats 48 | dust 10
+
+t    = transport { bpm: 118, division: 4, bars: 4 }
+song = tracker { file: "last-repeat.trk", seed: 23 }
+form = tracker { file: "last-repeat-form.trk" }
+t.clock -> song.clock
+t.bar   -> form.clock
+
+wall_lvl  = func { rise: 4, fall: 6 }
+bass_lvl  = func { rise: 1.5, fall: 4 }
+pad_lvl   = func { rise: 5, fall: 5 }
+hook_lvl  = func { rise: 2, fall: 3 }
+throw_lvl = func { rise: 1, fall: 2 }
+catch_lvl = func { rise: 0.02, fall: 0.02 }
+loop_lvl  = func { rise: 0.1, fall: 3 }
+wear_lvl  = func { rise: 8, fall: 8 }
+haze_lvl  = func { rise: 5, fall: 5 }
+main_lvl  = func { rise: 0.5, fall: 3 }
+form.cva1 -> wall_lvl.in
+form.cva2 -> bass_lvl.in
+form.cva3 -> pad_lvl.in
+form.cva4 -> hook_lvl.in
+form.cva5 -> throw_lvl.in
+form.cva6 -> catch_lvl.in
+form.cva7 -> loop_lvl.in
+form.cva8 -> wear_lvl.in
+form.cva9 -> haze_lvl.in
+form.cva10 -> main_lvl.in
+
+wash = sub { file: "../lib/duck.sub", depth_db: -3, release: 0.7 }
+song.gate1 -> wash.trig
+wall_lvl -> wash.amount
+
+# ---- the kick, next door: only its room, low-passed ----
+kick = sub { file: "round-kick.sub", tune: 46hz }
+song.gate1 -> kick.trig
+song.vel1  -> kick.accent
+wall = reverb { model: hall, size: 1.1, decay: 0.6, damp: 0.8, mix: 1, predelay: 0.02 }
+kick -> wall.in_l : 0.7
+kick -> wall.in_r : 0.7
+wall_ll = svf { cutoff: 170 }
+wall_lr = svf { cutoff: 170 }
+wall.out_l -> wall_ll.in
+wall.out_r -> wall_lr.in
+wall_s = sub { file: "../lib/strip.sub", gain: 0.8, width: 0 }
+wall_ll.lp -> wall_s.in_l
+wall_lr.lp -> wall_s.in_r
+wall_lvl -> wall_s.level
+
+# ---- a sine under it ----
+bass = sub { file: "../lib/synth-voice.sub", wave1: sine, blend: 0, sublvl: 0.3, sub_oct: 0, cutoff: 300,
+             env_amt: 0, attack: 0.25, decay: 3, sustain: 0.7, release: 1.2, curve: lin, glide: 0.1 }
+song.voct4 -> bass.voct
+song.gate4 -> bass.gate
+song.vel4  -> bass.vel
+bass_s = sub { file: "../lib/strip.sub", gain: 0.3 }
+bass -> bass_s.in
+bass_lvl -> bass_s.level
+wash -> bass_s.duck
+
+# ---- pad ----
+pad = sub { file: "../lib/poly-pad.sub", n: 4, attack: 2.2, decay: 2, sustain: 0.8, release: 3.5, cutoff: 480,
+            res: 0.12, hp: 150, detune: 0.007 }
+song.gate2 -> pad.gate
+song.voct2 -> pad.p1
+song.cva2  -> pad.p2
+song.cvb2  -> pad.p3
+song.cvd2  -> pad.p4
+breath = lfo { freq: 0.061hz }
+breath -> pad.cut : 220
+pad_c = chorus { rate: 0.17, depth: 0.6 }
+pad -> pad_c.in_l
+pad -> pad_c.in_r
+pad_s = sub { file: "../lib/strip.sub", gain: 1.0, send_gain: 0.5, width: 1.3 }
+pad_c.out_l -> pad_s.in_l
+pad_c.out_r -> pad_s.in_r
+pad_lvl -> pad_s.level
+wash -> pad_s.duck
+pad_s.fx -> room.verb
+
+# ---- the tune and its stairs, as in track 1 ----
+hook = sub { file: "tine.sub", decay: 3 }
+song.voct5 -> hook.voct
+song.gate5 -> hook.gate
+song.vel5  -> hook.vel
+hook_s = sub { file: "../lib/strip.sub", gain: 0.36, send_gain: 0.9 }
+hook -> hook_s.in
+hook_lvl -> hook_s.level
+hook_s.fx -> room.verb
+
+step1 = sub { file: "tine.sub", decay: 3, top: 2600 }
+song.voct6 -> step1.voct
+song.gate6 -> step1.gate
+song.vel6  -> step1.vel
+step1_s = sub { file: "../lib/strip.sub", gain: 0.4, pos: 0.55, send_gain: 0.9 }
+step1 -> step1_s.in
+hook_lvl -> step1_s.level
+step1_s.fx -> room.verb
+
+step2 = sub { file: "tine.sub", decay: 3, top: 2000 }
+song.voct7 -> step2.voct
+song.gate7 -> step2.gate
+song.vel7  -> step2.vel
+step2_s = sub { file: "../lib/strip.sub", gain: 0.4, pos: -0.6, send_gain: 0.9 }
+step2 -> step2_s.in
+hook_lvl -> step2_s.level
+step2_s.fx -> room.verb
+
+step3 = sub { file: "tine.sub", decay: 3, top: 1500 }
+song.voct8 -> step3.voct
+song.gate8 -> step3.gate
+song.vel8  -> step3.vel
+step3_s = sub { file: "../lib/strip.sub", gain: 0.4, pos: 0.75, send_gain: 0.9 }
+step3 -> step3_s.in
+hook_lvl -> step3_s.level
+step3_s.fx -> room.verb
+
+# ---- dust ----
+haze = sub { file: "haze.sub", seed: 5, rate: 7hz }
+haze_lvl -> haze.level
+haze.fx -> room.in : 0.3
+haze_s = sub { file: "../lib/strip.sub", gain: 2.6 }
+haze.l -> haze_s.in_l
+haze.r -> haze_s.in_r
+
+# ---- the room ----
+room = sub { file: "dub-room.sub", fb: 0.5, tone: 1800, size: 2.6, decay: 0.86 }
+118 -> room.bpm
+throw_lvl -> room.throw : 0.35
+wash -> room.duck
+room_s = sub { file: "../lib/strip.sub", gain: 0.9, width: 1.1 }
+room.l -> room_s.in_l
+room.r -> room_s.in_r
+
+# ---- the machine: four bars of tape, joined end to end ----
+loop_t = tempo { bpm: 118, beats: 16 }
+warp = lfo { freq: 0.31hz }
+
+reel_l = delay { time: 0, feedback: 1, tone: 5200, mix: 1, slew: 0.4 }
+loop_t.seconds -> reel_l.time : 1
+warp -> reel_l.time : 0.0011
+catch_l = vca { gain: 0 }
+wall_s.l -> catch_l.in
+bass_s.l -> catch_l.in
+pad_s.l -> catch_l.in
+hook_s.l -> catch_l.in
+step1_s.l -> catch_l.in
+step2_s.l -> catch_l.in
+step3_s.l -> catch_l.in
+room_s.l -> catch_l.in
+catch_lvl -> catch_l.cv
+thin_l = svf { cutoff: 170 }
+catch_l -> thin_l.in
+thin_l.hp -> reel_l.in
+worn_l = crush { bits: 14, rate: 20000 }
+reel_l  -> worn_l.in
+wear_lvl -> worn_l.bits : -11
+wear_lvl -> worn_l.rate : -17400
+dull_l = svf { cutoff: 9000 }
+worn_l  -> dull_l.in
+wear_lvl -> dull_l.cutoff : -7000
+
+reel_r = delay { time: 0, feedback: 1, tone: 4700, mix: 1, slew: 0.4 }
+loop_t.seconds -> reel_r.time : 1.0006
+warp -> reel_r.time : -0.0009
+catch_r = vca { gain: 0 }
+wall_s.r -> catch_r.in
+bass_s.r -> catch_r.in
+pad_s.r -> catch_r.in
+hook_s.r -> catch_r.in
+step1_s.r -> catch_r.in
+step2_s.r -> catch_r.in
+step3_s.r -> catch_r.in
+room_s.r -> catch_r.in
+catch_lvl -> catch_r.cv
+thin_r = svf { cutoff: 170 }
+catch_r -> thin_r.in
+thin_r.hp -> reel_r.in
+worn_r = crush { bits: 14, rate: 20000 }
+reel_r  -> worn_r.in
+wear_lvl -> worn_r.bits : -11
+wear_lvl -> worn_r.rate : -17400
+dull_r = svf { cutoff: 9000 }
+worn_r  -> dull_r.in
+wear_lvl -> dull_r.cutoff : -7000
+
+# the lows get a mono reel of their own, so they do not slide apart
+reel_m = delay { time: 0, feedback: 1, tone: 900, mix: 1, slew: 0.4 }
+loop_t.seconds -> reel_m.time
+low_m = svf { cutoff: 170 }
+catch_l -> low_m.in : 0.5
+catch_r -> low_m.in : 0.5
+low_m.lp -> reel_m.in
+reel_m -> dull_l.in
+reel_m -> dull_r.in
+loop_s = sub { file: "../lib/strip.sub", gain: 1.0 }
+dull_l.lp -> loop_s.in_l
+dull_r.lp -> loop_s.in_r
+loop_lvl -> loop_s.level
+
+# ---- master ----
+mast = sub { file: "../lib/master-chain.sub", key_bus: 1, comp_thr: -18, comp_ratio: 2, clip_drive: 2, clip_blend: 0.2, ceiling: -1 }
+wall_s.l -> mast.in_l
+wall_s.r -> mast.in_r
+bass_s.l -> mast.in_l
+bass_s.r -> mast.in_r
+pad_s.l -> mast.in_l
+pad_s.r -> mast.in_r
+hook_s.l -> mast.in_l
+hook_s.r -> mast.in_r
+step1_s.l -> mast.in_l
+step1_s.r -> mast.in_r
+step2_s.l -> mast.in_l
+step2_s.r -> mast.in_r
+step3_s.l -> mast.in_l
+step3_s.r -> mast.in_r
+haze_s.l -> mast.in_l
+haze_s.r -> mast.in_r
+room_s.l -> mast.in_l
+room_s.r -> mast.in_r
+loop_s.l -> mast.in_l
+loop_s.r -> mast.in_r
+1.1 -> mast.width
+7 -> mast.makeup
+fade_l = vca { gain: 0 }
+fade_r = vca { gain: 0 }
+mast.l -> fade_l.in
+mast.r -> fade_r.in
+main_lvl -> fade_l.cv
+main_lvl -> fade_r.cv
+fade_l -> out.left
+fade_r -> out.right
