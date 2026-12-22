@@ -18,4 +18,20 @@ inline void flush_denormals_on_this_thread() {
 #endif
 }
 
+// The same for one scope, for a host's thread: its own mode comes back after.
+class ScopedFlushDenormals {
+ public:
+  ScopedFlushDenormals() { flush_denormals_on_this_thread(); }
+  ScopedFlushDenormals(const ScopedFlushDenormals&) = delete;
+  ScopedFlushDenormals& operator=(const ScopedFlushDenormals&) = delete;
+#if defined(__SSE2__)
+  ~ScopedFlushDenormals() { _mm_setcsr(saved_); }
+
+ private:
+  unsigned saved_ = _mm_getcsr();
+#else
+  ~ScopedFlushDenormals() {}
+#endif
+};
+
 }  // namespace ms::rt

@@ -18,7 +18,7 @@ class RtRunner;
 // allocation, no locks, no I/O, drop-on-full.
 //
 // Lifecycle: constructed once by the play path (src/main.cpp) alongside the
-// PipewireOut audio stream, and lives for the whole play session. A patch
+// PipewireOut audio stream, and made again only if PipeWire drops it. A patch
 // hot-reload swaps engines inside RtRunner; it never touches this object, so
 // the port and any patchbay connection to a controller survive edits (midi
 // spec §4). The offline render path never constructs a MidiIn.

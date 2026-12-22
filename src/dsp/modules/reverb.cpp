@@ -274,21 +274,21 @@ class Reverb final : public Module {
 
   void copy_state_from(const Module& other) override {
     const auto& o = static_cast<const Reverb&>(other);
-    // RT-called: one bounded copy. Same-rate migration means equal sizes;
-    // min() is defense if they ever differ (then positions stay our own).
+    // RT-called: one bounded copy. A `size` or `model` edit lays the lines out
+    // differently: then positions stay our own, since one past a shorter line's
+    // end would never wrap and dwrite would run off the arena.
     const std::size_t n = std::min(arena_.size(), o.arena_.size());
     std::copy_n(o.arena_.begin(), n, arena_.begin());
     if (arena_.size() == o.arena_.size()) {
       for (int i = 0; i < kLineCount; ++i) ln_[i].pos = o.ln_[i].pos;
+      for (int i = 0; i < kFdn; ++i) fdn_[i].pos = o.fdn_[i].pos;
+      for (int c = 0; c < 2; ++c) {
+        pre_[c].pos = o.pre_[c].pos;
+        er_[c].pos = o.er_[c].pos;
+        for (int d = 0; d < 2; ++d) diff_[c][d].pos = o.diff_[c][d].pos;
+      }
     }
-    for (int c = 0; c < 2; ++c) pre_[c].pos = o.pre_[c].pos;
-    for (int c = 0; c < 2; ++c) er_[c].pos = o.er_[c].pos;
-    for (int c = 0; c < 2; ++c)
-      for (int d = 0; d < 2; ++d) diff_[c][d].pos = o.diff_[c][d].pos;
-    for (int i = 0; i < kFdn; ++i) {
-      fdn_[i].pos = o.fdn_[i].pos;
-      fdn_lp_[i] = o.fdn_lp_[i];
-    }
+    std::copy(std::begin(o.fdn_lp_), std::end(o.fdn_lp_), std::begin(fdn_lp_));
     lp_r_ = o.lp_r_;
     lp_in_ = o.lp_in_;
     lpA_ = o.lpA_;

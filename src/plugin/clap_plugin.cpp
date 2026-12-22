@@ -28,6 +28,7 @@
 #include "graph/subs.h"
 #include "io/watcher.h"
 #include "plugin/host_clock.h"
+#include "rt/denormal.h"
 
 namespace {
 
@@ -115,6 +116,15 @@ void say(const Instance& s, clap_log_severity sev, const std::string& msg) {
   else std::fprintf(stderr, "ratsnest: %s\n", msg.c_str());
 }
 
+// Aims the watcher at the patch plus the files it pulled in.
+void watch(Instance& s, const std::vector<std::string>& files) {
+  std::vector<std::string> want{s.desc->path};
+  want.insert(want.end(), files.begin(), files.end());
+  if (s.watcher && want == s.watched) return;
+  s.watched = std::move(want);
+  s.watcher = std::make_unique<ms::io::PatchWatcher>(s.watched);
+}
+
 // Same line:col form as `ratsnest check`; the last good graph keeps playing.
 // A good load re-aims the watcher at the patch plus every file it pulled in.
 bool report(Instance& s, const Controller::LoadResult& res) {
@@ -122,12 +132,7 @@ bool report(Instance& s, const Controller::LoadResult& res) {
     say(s, CLAP_LOG_ERROR, (d.file.empty() ? s.desc->path : d.file) + ":" +
         std::to_string(d.line) + ":" + std::to_string(d.col) + ": error: " + d.msg);
   if (!res.ok || res.deferred) return false;  // deferred: a later on_timer applies it
-  std::vector<std::string> want{s.desc->path};
-  want.insert(want.end(), res.files.begin(), res.files.end());
-  if (!s.watcher || want != s.watched) {
-    s.watched = std::move(want);
-    s.watcher = std::make_unique<ms::io::PatchWatcher>(s.watched);
-  }
+  watch(s, res.files);
   return true;
 }
 
@@ -163,7 +168,8 @@ bool p_activate(const clap_plugin_t* p, double rate, uint32_t, uint32_t) {
   s.clock_ns = 0;
   s.runner = std::make_unique<RtRunner>(rate);
   s.ctl = std::make_unique<Controller>(*s.runner, rate);
-  load(s);  // a bad patch still activates: silence until a good save
+  watch(s, {});  // before the load, so a patch that fails it can still be fixed
+  load(s);       // a bad patch still activates: silence until a good save
   return true;
 }
 
@@ -261,6 +267,7 @@ clap_process_status p_process(const clap_plugin_t* p, const clap_process_t* pr) 
   Instance& s = *self(p);
   if (pr->audio_outputs_count == 0 || pr->audio_outputs[0].channel_count == 0)
     return CLAP_PROCESS_ERROR;
+  const ms::rt::ScopedFlushDenormals ftz;
   push_events(s, pr);
   if (pr->audio_inputs_count > 0) push_audio(s, pr->audio_inputs[0], pr->frames_count);
   float** out = pr->audio_outputs[0].data32;
