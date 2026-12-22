@@ -1,0 +1,94 @@
+# the-echo-arrives-first.trk -- one row per sixteenth, 120 BPM, E minor. The
+# melody is written once. `rot -3` starts a copy three rows early (an echo
+# before the sound), `rot 3` three rows late.
+#
+#   Em9 | Cmaj9 | Am9 | Bm7   (two bars each)
+
+track kick  note vel len 1              # 1
+track hat   note vel len 1              # 2
+track ohat  note vel len 1              # 3
+track harm  note cva cvb cvd            # 4  the chord, silent
+track root  note                        # 5  the root, silent
+track stab  note vel cva cvb cvd len 1 from harm   # 6
+track bass  note vel from root          # 7
+track swell note vel cva cvb cvd from harm         # 8  half a bar up to a stab
+track hook  note vel len 3              # 9  copies keep this length, wherever they go
+track pre3  note vel len 3              # 10 nine rows early
+track pre2  note vel len 3              # 11 six
+track pre1  note vel len 3              # 12 three
+track post1 note vel                    # 13 three rows late
+track post2 note vel                    # 14 six
+track post3 note vel                    # 15 nine
+
+key E minor
+
+pattern harm 8x16 harm root
+1:00 | G3 B3 D4 Fs4 | E2
+3:00 | G3 B3 D4 E4  | C2
+5:00 | G3 B3 C4 E4  | A1
+7:00 | Fs3 A3 B3 D4 | B1
+
+pattern kick 16 kick
+lane kick 9... 9... 9... 9...
+
+pattern hat 16 hat
+lane hat  ..5. ..6. ..5. ..6.
+
+pattern hat_r 16 hat
+lane hat  2.53 2.6. 2.53 2.64
+
+pattern ohat 16 ohat
+lane ohat .... ..4. .... ..6.
+
+# ---- the stab lands where the swell stops ----
+pattern swell 2x16 swell
+1:14 | t1 .7 t2 t3 t4
+2:06 | off
+
+pattern stab 2x16 stab
+2:06 | t1 .85 t2 t3 t4
+
+pattern stab_b 2x16 stab
+1:03 | t1?.6 .45 t2 t3 t4
+2:06 | t1 .85 t2 t3 t4
+2:09 | t1 .5  t2 t3 t4
+
+pattern bass 2x16 bass
+1:02 | t1:4 .85
+1:07 | t1:2 .55
+1:10 | t1:5 .9
+2:03 | t1:2 .6
+2:07 | t1-5:2 .7
+2:10 | t1:5 .9
+
+# ---- the melody: long gaps, so there is room on both sides of each note ----
+pattern hook 8x16 hook
+1:10 | B4 .85
+2:06 | G4 .7
+3:02 | A4 .8
+3:14 | E4 .75
+5:10 | B4 .85
+6:06 | D5 .8
+7:02 | A4 .75
+7:14 | Fs4 .75
+
+pattern early3 = hook rot -9 to pre3 vel .35
+pattern early2 = hook rot -6 to pre2 vel .6
+pattern early1 = hook rot -3 to pre1 vel .95
+pattern late1  = hook rot 3  to post1 vel .65
+pattern late2  = hook rot 6  to post2 vel .45
+pattern late3  = hook rot 9  to post3 vel .32
+
+# ---- eight bars each ----
+section swells harm+swell+early3+early2+early1
+section swell2 harm+swell+early3+early2+early1+stab+hook
+section enter  harm+kick+hat+swell+stab+bass+early3+early2+early1+hook
+section early  harm+kick+hat%4:hat_r+ohat+swell+stab+bass+early3+early2+early1+hook
+section mirror harm+swell+stab+early3+early2+early1+hook+late1+late2+late3
+section late   harm+kick+hat%2:hat_r+ohat+stab_b+bass+hook+late1+late2+late3
+section both   harm+kick+hat_r+ohat+swell+stab_b+bass+early3^2d+early2^2d+early1^2d+hook+late1+late2+late3
+section out    harm+kick+hat+stab+bass+hook+late1+late2+late3
+pattern hush 5x16 kick
+1:00 | off
+
+order swells swell2 enter*2 early*4 mirror*2 late*4 both*3 out*2 hush

@@ -137,7 +137,7 @@ All resolved when the file loads; the ports never change.
   |---|---|
   | `rev` | Plays it backwards. Whole notes flip: each keeps its length and starts where it used to end, slurs stay slurs, ramps run the other way. |
   | `rot N` | Moves everything N rows later (earlier if negative), wrapping round. |
-  | `to <track>` | Puts a one-track pattern on another track, which must declare every field the pattern writes, and the same `from` if it uses chord tones. |
+  | `to <track>` | Puts a one-track pattern on another track, which must declare every field the pattern writes, and the same `from` if it uses chord tones. Notes keep the length they had on the source track; the new track's `len` does not apply. |
   | `vel G` | Multiplies every velocity by G (0..1). A note with none written counts as 1. |
 
   ```text

@@ -1,0 +1,122 @@
+# nobodys-lighthouse.trk -- one row per sixteenth, 123 BPM, F sharp minor.
+# The tune is written once; the other voices of the round are copies of it,
+# a bar late (`rot 16`), moved by scale steps in the order list.
+#
+#   F#m9 | Dmaj9 | Amaj7 | E6/9   (two bars each)
+
+track kick note vel len 1               # 1
+track hat  note vel len 1               # 2
+track ohat note vel len 1               # 3
+track harm note cva cvb cvd             # 4  the chord; the pad holds it
+track root note                         # 5  the root, silent
+track stab note vel cva cvb cvd len 1 from harm   # 6
+track bass note vel from root           # 7
+track arp  note vel len 1 from harm     # 8  a free loop of 10 rows
+track hook note vel                     # 9
+track two  note vel                     # 10
+track three note vel                    # 11
+track clap note vel len 1               # 12
+
+key Fs minor
+
+pattern harm 8x16 harm root
+1:00 | A3 Cs4 E4 Gs4  | Fs1
+3:00 | A3 Cs4 E4 Fs4  | D2
+5:00 | Gs3 Cs4 E4 A4  | A1
+7:00 | Gs3 B3 E4 Fs4  | E2
+
+pattern harm4 4x16 harm root
+1:00 | A3 Cs4 E4 Fs4  | D2
+3:00 | Gs3 B3 E4 Fs4  | E2
+
+pattern kick 16 kick
+lane kick 9... 9... 9... 9...
+
+pattern hat 16 hat
+lane hat  ..5. ..6. ..5. ..63
+
+pattern hat_b 16 hat
+lane hat  2253 2263 2253 2464
+
+pattern ohat 16 ohat
+lane ohat ..4. ..5. ..4. ..6.
+
+pattern clap 2x16 clap
+lane clap .... 6... .... 6... .... 6... .... 6..3
+
+pattern stab 2x16 stab
+1:06 | t1 .8  t2 t3 t4
+2:03 | t1 .45 t2 t3 t4
+2:10 | t1 .65 t2 t3 t4
+
+pattern stab_far 2x16 stab
+1:06 | t1 .8  t2 t3 t4
+
+pattern bass 2x16 bass
+1:02 | t1:2 .85
+1:06 | t1:3 .9
+1:10 | t1:2 .7
+1:14 | t1:1 .8
+2:02 | t1:2 .85
+2:06 | t1:3 .9
+2:11 | t1+7:1 .55
+2:12 | t1+12:2 .6
+2:14 | t1:2 .8
+
+# ---- ten rows against sixteen ----
+pattern arp 10 arp
+00 | t1 .8
+01 | t3 .5
+02 | t4 .65
+03 | t2+12 .55
+04 | t3 .45
+05 | t1+12 .75
+06 | t4 .5
+07 | t2 .4
+08 | t3 .7
+09 | t4 .45
+
+# ---- the tune ----
+pattern hook 8x16 hook
+1:00 | Cs5:5 .8
+1:06 | E5:4 .65
+1:10 | Gs5:11 .85
+2:06 | Fs5:6 .7
+2:12 | E5:4 .6
+3:00 | Fs5:5 .8
+3:06 | E5:4 .65
+3:10 | Cs5:14 .85
+4:10 | B4:6 .6
+5:00 | Cs5:5 .8
+5:06 | E5:4 .65
+5:10 | A5:11 .9
+6:06 | Gs5:6 .7
+6:12 | E5:4 .6
+7:00 | Fs5:5 .8
+7:06 | Gs5:4 .65
+7:10 | E5:20 .85
+
+pattern hook4 4x16 hook
+1:00 | Fs5:5 .8
+1:06 | E5:4 .65
+1:10 | Cs5:14 .85
+3:00 | Fs5:5 .8
+3:06 | Gs5:4 .65
+3:10 | E5:20 .85
+
+pattern two   = hook rot 16 to two vel .72
+pattern three = hook rot 16 to three vel .75
+
+section beam  harm+arp~+stab_far
+section kick1 harm+kick+hat+stab_far+bass+arp~
+section tune  harm+kick+hat%4:hat_b+ohat+stab+bass+arp~+hook
+section round harm+kick+hat%2:hat_b+ohat+clap+stab+bass+arp~+hook+two^2d
+section calm  harm+arp~+stab_far+hook+two^2d
+section calm4 harm4+arp~+stab_far+hook4+hat_b
+section peak  harm+kick+hat_b+ohat+clap+stab+bass+arp~+hook+two^2d+three^-5d
+section out   harm+kick+hat+stab_far+bass+arp~+hook
+section out4  harm4+kick+hat+stab_far+arp~
+pattern hush 5x16 kick
+1:00 | off
+
+order beam*2 kick1*2 tune*4 round*4 calm*2 calm4 peak*4 out out4 hush

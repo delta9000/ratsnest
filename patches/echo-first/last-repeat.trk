@@ -1,0 +1,81 @@
+# last-repeat.trk -- one row per sixteenth, 118 BPM. "Stairs Under Water" at
+# half speed: the same notes, twice as long, with each written echo six rows
+# after the last. The final four bars are in D major, and then the score ends.
+#
+#   Dm9 | Bbmaj9 | Gm9 | Am7   (four bars each) ... Dmaj9
+
+track kick note vel len 1               # 1
+track harm note cva cvb cvd             # 2  the pad
+track root note                         # 3  the root, silent
+track bass note vel from root           # 4
+track hook note vel                     # 5
+track s1   note vel                     # 6
+track s2   note vel                     # 7
+track s3   note vel                     # 8
+
+key D minor
+
+pattern harm 16x16 harm root
+1:00  | F3 A3 C4 E4  | D2
+5:00  | F3 A3 C4 D4  | Bb1
+9:00  | F3 A3 Bb3 D4 | G1
+13:00 | E3 G3 A3 C4  | A1
+
+pattern kick 16 kick
+lane kick 9... 9... 9... 9...
+
+pattern bass 4x16 bass
+1:00 | t1:40 .8
+3:08 | t1+7:12 .5
+4:04 | t1:10 .7
+
+pattern hook 8x16 hook
+1:00 | A4:16 .85
+1:12 | F4:12 .65
+2:04 | G4:16 .75
+3:04 | D4:24 .8
+5:00 | A4:16 .8
+5:12 | F4:12 .6
+6:04 | G4:16 .7
+7:04 | C4:24 .8
+
+pattern hook_b 8x16 hook
+1:00 | D5:16 .85
+1:12 | C5:12 .65
+2:04 | A4:16 .75
+3:04 | F4:24 .8
+5:00 | G4:16 .8
+5:12 | A4:12 .6
+6:04 | F4:16 .7
+7:04 | E4:24 .8
+
+pattern s1a = hook   rot 6  to s1 vel .62
+pattern s2a = hook   rot 12 to s2 vel .42
+pattern s3a = hook   rot 18 to s3 vel .3
+pattern s1b = hook_b rot 6  to s1 vel .62
+pattern s2b = hook_b rot 12 to s2 vel .42
+pattern s3b = hook_b rot 18 to s3 vel .3
+
+# ---- the same stairs, in major, once ----
+key D major
+
+pattern end 4x16 harm root
+1:00 | Fs3 A3 Cs4 E4 | D2
+
+pattern last 4x16 hook
+1:00 | A4:16 .85
+1:12 | Fs4:12 .7
+2:04 | G4:16 .75
+3:04 | D4:24 .85
+
+pattern l1 = last rot 6  to s1 vel .62
+pattern l2 = last rot 12 to s2 vel .42
+pattern l3 = last rot 18 to s3 vel .3
+
+section tune   harm+hook+bass+kick
+section stairs harm+hook%2:hook_b+s1a%2:s1b^2d+s2a%2:s2b^4d+s3a%2:s3b^6d+bass+kick
+section phrase end+last+l1^2d+l2^4d+l3^6d+bass
+pattern hush 1x16
+1:00 | off | off | off | off | off | off | off | off
+
+order tune*2 stairs*2 phrase hush*59

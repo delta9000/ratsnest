@@ -1,0 +1,121 @@
+# sevens-on-the-pier.trk -- one row per sixteenth, 122 BPM, G minor. The
+# layers marked `~` run free: they loop on their own length for the whole
+# song and take their notes from whatever chord is sounding.
+#
+#   Gm9 | Ebmaj9 | Cm9 | Dm7   (two bars each)
+
+track kick note vel len 1               # 1
+track hat  note vel len 1               # 2
+track ohat note vel len 1               # 3
+track harm note cva cvb cvd             # 4  the chord, silent
+track root note                         # 5  the root, silent
+track stab note vel cva cvb cvd len 1 from harm   # 6
+track bass note vel from root           # 7
+track sev  note vel from harm           # 8  7 rows
+track bell note vel from harm           # 9  11 rows
+track wood note vel len 1               # 10 5 rows
+track lead note vel                     # 11
+
+key G minor
+
+pattern harm 8x16 harm root
+1:00 | F3 A3 Bb3 D4 | G1
+3:00 | F3 G3 Bb3 D4 | Eb2
+5:00 | Eb3 G3 Bb3 D4 | C2
+7:00 | F3 A3 C4 D4  | D2
+
+# seven bars on the dominant, for the kick in sevens
+pattern pedal 7x16 harm root
+1:00 | F3 A3 C4 D4  | D2
+3:00 | F3 G3 C4 D4  | D2
+5:00 | F3 A3 C4 E4  | D2
+7:00 | G3 A3 C4 E4  | D2
+
+pattern kick 16 kick
+lane kick 9... 9... 9... 9...
+
+pattern kick7 7 kick
+lane kick 9......
+
+pattern hat 16 hat
+lane hat  ..5. ..6. ..5. .462
+
+pattern hat_b 16 hat
+lane hat  3252 3363 3252 3375
+
+pattern ohat 16 ohat
+lane ohat .... ..5. .... ..6.
+
+# ---- the free loops ----
+pattern sevens 7 sev
+00 | t1+12 .85
+02 | t3+12 .55
+03 | t2+12 .7
+05 | t4+12 .6
+
+pattern sevens_b 7 sev
+00 | t4+12 .85
+01 | t2+12 .4
+03 | t1+24 .7
+05 | t3+12 .6
+06 | t2+12 .4
+
+pattern elevens 11 bell
+00 | t4+12 .8
+04 | t2+24 .55
+07 | t3+12 .6
+
+pattern fives 5 wood
+00 | x .8
+03 | x?.6 .45
+
+# ---- stabs and bass, in four ----
+pattern stab 2x16 stab
+1:06 | t1 .8 t2 t3 t4
+2:10 | t1 .6 t2 t3 t4
+
+pattern stab_b 2x16 stab
+1:03 | t1 .55 t2 t3 t4
+1:06 | t1 .8  t2 t3 t4
+2:03 | t1?.5 .4 t2 t3 t4
+2:10 | t1 .7  t2 t3 t4
+
+pattern bass 2x16 bass
+1:02 | t1:3 .85
+1:06 | t1:2 .6
+1:11 | t1:4 .9
+2:02 | t1:3 .85
+2:06 | t1+12:1 .5
+2:11 | t1:3 .9
+2:14 | t1+7:2 .6
+
+# ---- the slow line: eight bars, mostly holding ----
+pattern lead 8x16 lead
+1:04 | D5:20 .7
+2:12 | C5:4 .5
+3:00 | ~Bb4:22 .7
+4:08 | G4:8 .55
+5:00 | A4:12 .7
+5:12 | ~Bb4:18 .7
+6:14 | C5:2 .5
+7:00 | ~A4:24 .75
+
+# ---- eight bars each, except the pedal ----
+section alone  harm+sevens~+stab+fives~
+section four   harm+kick+hat+sevens~+stab+bass+fives~
+section bells  harm+kick+hat%4:hat_b+ohat+sevens~+elevens~+stab%4:stab_b+bass+fives~
+section line   harm+kick+hat%2:hat_b+ohat+sevens~+elevens~+stab%2:stab_b+bass+fives~+lead
+section break  harm+sevens~+elevens~+stab+fives~
+pattern harm4 4x16 harm root
+1:00 | Eb3 G3 Bb3 D4 | C2
+3:00 | F3 A3 C4 D4   | D2
+section break4 harm4+sevens~+elevens~+stab+fives~
+section turn   pedal+kick7+sevens~+elevens~+fives~+hat_b
+section drop   harm+kick+hat_b+ohat+sevens_b~+elevens~+stab_b+bass+fives~
+section dropl  harm+kick+hat_b+ohat+sevens_b~+elevens~+stab_b+bass+fives~+lead^2d
+section out    harm+kick+hat+sevens~+elevens~+stab+bass+fives~
+section out4   harm4+kick+hat+sevens~+fives~+stab
+pattern hush 5x16 kick
+1:00 | off
+
+order alone*2 four*2 bells*2 line*3 bells break break4 turn drop dropl*3 drop out out4 hush

@@ -1,0 +1,39 @@
+# round-kick.sub -- a dub techno kick: a soft sine thud with almost no click.
+# It is felt more than heard, and leaves the top of the mix to the echoes.
+#   `trig` strikes, `accent` (latched) sets the level. Peaks near 0.9.
+
+tune  = param { default: 47hz }
+decay = param { default: 0.62 }    # -60 dB time
+bend  = param { default: 1.9 }     # octaves of pitch drop
+top   = param { default: 1800 }    # low-pass, Hz
+
+trig   = input {}
+accent = input { default: 1 }
+main   = output {}
+
+hit = sh {}
+accent -> hit.in
+trig   -> hit.trig
+aenv = func { rise: 0.0015, fall: decay, curve: exp }
+penv = func { rise: 0.0003, fall: 0.11, curve: exp }
+trig -> aenv.trig
+trig -> penv.trig
+osc = vco { freq: tune, wave: sine }
+trig -> osc.sync
+penv -> osc.v_oct : bend
+amp = vca { gain: 0 }
+osc  -> amp.in
+aenv -> amp.cv
+body = drive { amount: 0.13, mode: soft, quality: clean }
+amp -> body.in
+lp = svf { cutoff: top }
+body -> lp.in
+fader = vca { gain: 0 }
+lp.lp -> fader.in
+hit   -> fader.cv
+fader -> main.in
+
+# Audition: `mise run play -- patches/echo-first/round-kick.sub`
+demo.clk = clock { bpm: 120 }
+demo.clk -> trig
+main -> demo.out.in

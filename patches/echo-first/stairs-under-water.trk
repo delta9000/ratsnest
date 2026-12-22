@@ -1,0 +1,109 @@
+# stairs-under-water.trk -- one row per sixteenth, 118 BPM, D minor. The hook
+# is written once; its three echoes are copies of it, each three rows later,
+# and the order list says how far up the scale each one stands.
+#
+#   Dm9 | Bbmaj9 | Gm9 | Am7   (two bars each)
+
+track kick note vel len 1               # 1
+track hat  note vel len 1               # 2
+track ohat note vel len 1               # 3
+track harm note cva cvb cvd             # 4  the chord, silent; stab reads it
+track root note                         # 5  the root, silent; bass reads it
+track stab note vel cva cvb cvd len 1 from harm   # 6
+track bass note vel from root           # 7
+track hook note vel                     # 8
+track s1   note vel                     # 9   first repeat
+track s2   note vel                     # 10  second
+track s3   note vel                     # 11  third
+track rim  note vel len 1               # 12  only heard through the echoes
+
+key D minor
+
+pattern harm 8x16 harm root
+1:00 | F3 A3 C4 E4  | D2
+3:00 | F3 A3 C4 D4  | Bb1
+5:00 | F3 A3 Bb3 D4 | G1
+7:00 | E3 G3 A3 C4  | A1
+
+pattern kick 16 kick
+lane kick 9... 9... 9... 9...
+
+pattern hat 16 hat
+lane hat  ..5. ..6. ..5. ..62
+
+pattern hat_b 16 hat
+lane hat  2.52 ..63 .252 3.64
+
+pattern ohat 2x16 ohat
+lane ohat .... .... .... .... .... .... .... ..6.
+
+pattern rim 4x16 rim
+1:07 | x?.7 .5
+2:12 | x .7
+4:03 | x?.6 .6
+4:12 | x@.2 .5
+
+# ---- stabs: the rhythm is here, the notes come from harm ----
+pattern stab_far 2x16 stab
+1:06 | t1 .75 t2 t3 t4
+
+pattern stab 2x16 stab
+1:06 | t1 .8  t2 t3 t4
+2:03 | t1?.6 .45 t2 t3 t4
+2:10 | t1 .6  t2 t3 t4
+
+pattern stab_r = stab rot 2
+
+# ---- bass: around the kick, not on it ----
+pattern bass 2x16 bass
+1:02 | t1:3 .85
+1:07 | t1:2 .6
+1:10 | t1:4 .9
+2:02 | t1:3 .85
+2:07 | t1:2 .55
+2:10 | t1:2 .9
+2:13 | t1+7:2 .6
+
+# ---- the hook (A F G D C), and an answer ----
+pattern hook 4x16 hook
+1:00 | A4:8 .85
+1:06 | F4:6 .65
+1:10 | G4:8 .75
+2:02 | D4:12 .8
+3:00 | A4:8 .8
+3:06 | F4:6 .6
+3:10 | G4:8 .7
+4:02 | C4:12 .8
+
+pattern hook_b 4x16 hook
+1:00 | D5:8 .85
+1:06 | C5:6 .65
+1:10 | A4:8 .75
+2:02 | F4:12 .8
+3:00 | G4:8 .8
+3:06 | A4:6 .6
+3:10 | F4:8 .7
+4:02 | E4:12 .8
+
+# ---- the repeats ----
+pattern s1a = hook   rot 3 to s1 vel .62
+pattern s2a = hook   rot 6 to s2 vel .42
+pattern s3a = hook   rot 9 to s3 vel .3
+pattern s1b = hook_b rot 3 to s1 vel .62
+pattern s2b = hook_b rot 6 to s2 vel .42
+pattern s3b = hook_b rot 9 to s3 vel .3
+
+# ---- eight bars each ----
+section fog    harm+stab_far+rim
+section fog2   harm+stab_far+hook+rim
+section one    harm+kick+hat+stab_far+bass+hook+s1a^2d+rim
+section two    harm+kick+hat%4:hat_b+ohat+stab+bass+hook%2:hook_b+s1a%2:s1b^2d+s2a%2:s2b^4d+rim
+section three  harm+kick+hat%2:hat_b+ohat+stab%4:stab_r+bass+hook%2:hook_b+s1a%2:s1b^2d+s2a%2:s2b^4d+s3a%2:s3b^6d+rim
+section down   harm+stab_far+hook%2:hook_b^7d+s1a%2:s1b^5d+s2a%2:s2b^3d+s3a%2:s3b^1d+rim
+section wide   harm+kick+hat_b+ohat+stab%4:stab_r+bass+hook%2:hook_b+s1a%2:s1b^4d+s2a%2:s2b^7d+s3a%2:s3b^9d+rim
+section out1   harm+kick+hat+stab_far+bass+hook+s1a^2d+s2a^4d+rim
+section out2   harm+kick+hat+stab_far+hook+s1a^2d+rim
+pattern hush 5x16 kick
+1:00 | off
+
+order fog fog2 one*2 two*2 three*4 down*2 three*3 wide*2 out1 out2 hush

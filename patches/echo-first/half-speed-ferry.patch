@@ -1,0 +1,213 @@
+# half-speed-ferry -- dub in twelve: four beats of triplets at 112 BPM, A flat
+# major leaning on F minor, 148 bars (~5:17). Track 5 of "The Echo Arrives
+# First".
+#
+# The tape machine is the soloist. `stretch` multiplies both echo times, and
+# the lines glide to the new length the way a varispeed motor does, so
+# whatever is in them bends in pitch: at the end of a section the tape drops
+# to half speed, the last chord sinks an octave and its echoes come back twice
+# as far apart, then the motor catches up and everything rises again. The
+# echoes are two and four triplets long, so against the three-to-a-beat
+# drums the repeats make a slow cross rhythm.
+#
+# An organ skank on beats two and four, a bass line that is the real tune, and
+# a melodica over it. In the break the kick drops to one stroke a bar.
+#
+# Twelve rows a bar: `bpm: 84, beats: 3, division: 4` is the same clock as
+# 112 dotted-quarter beats.
+#
+#   quay 16 | bass 16 | melodica 32 | half speed 16 | full 32 | answer 16 | outro 16 | tail 4
+
+t    = transport { bpm: 84, beats: 3, division: 4, bars: 4 }
+song = tracker { file: "half-speed-ferry.trk", seed: 13 }
+form = tracker { file: "half-speed-ferry-form.trk" }
+t.clock -> song.clock
+t.bar   -> form.clock
+
+kick_lvl  = func { rise: 0.1, fall: 0.3 }
+hats_lvl  = func { rise: 3, fall: 2 }
+bass_lvl  = func { rise: 0.3, fall: 1 }
+skank_lvl = func { rise: 3, fall: 3 }
+cut_lvl   = func { rise: 4, fall: 3 }
+reed_lvl  = func { rise: 1.5, fall: 3 }
+pad_lvl   = func { rise: 6, fall: 6 }
+tape_lvl  = func { rise: 0.05, fall: 0.05 }
+throw_lvl = func { rise: 0.5, fall: 1 }
+haze_lvl  = func { rise: 5, fall: 5 }
+main_lvl  = func { rise: 0.5, fall: 2 }
+form.cva1 -> kick_lvl.in
+form.cva2 -> hats_lvl.in
+form.cva3 -> bass_lvl.in
+form.cva4 -> skank_lvl.in
+form.cva5 -> cut_lvl.in
+form.cva6 -> reed_lvl.in
+form.cva7 -> pad_lvl.in
+form.cva8 -> tape_lvl.in
+form.cva9 -> throw_lvl.in
+form.cva10 -> haze_lvl.in
+form.cva11 -> main_lvl.in
+
+pump = sub { file: "../lib/duck.sub", depth_db: -4, release: 0.36 }
+song.gate1 -> pump.trig
+wash = sub { file: "../lib/duck.sub", depth_db: -6, release: 0.45 }
+song.gate1 -> wash.trig
+
+# ---- drums ----
+kick = sub { file: "round-kick.sub", tune: 43.7hz }
+song.gate1 -> kick.trig
+song.vel1  -> kick.accent
+kick_s = sub { file: "../lib/strip.sub", gain: 0.6 }
+kick -> kick_s.in
+kick_lvl -> kick_s.level
+
+hat = sub { file: "../lib/kit/hat_model.sub", decay: 0.06s, tone: 7khz }
+song.gate2 -> hat.trig
+song.vel2  -> hat.accent
+ohat = sub { file: "../lib/kit/hat_model.sub", decay: 0.2s, tone: 6khz }
+song.gate3 -> ohat.trig
+song.vel3  -> ohat.accent
+hats = mix { levels: [0.8, 0.7], pans: [0.3, -0.15] }
+hat  -> hats.in1
+ohat -> hats.in2
+hats_s = sub { file: "../lib/strip.sub", gain: 1.8, send_gain: 0.1 }
+hats.out_l -> hats_s.in_l
+hats.out_r -> hats_s.in_r
+hats_lvl -> hats_s.level
+pump -> hats_s.duck
+hats_s.fx -> room.in
+
+rim = sub { file: "../lib/kit/rim.sub", tune: 390hz, decay: 0.38 }
+song.gate9 -> rim.trig
+song.vel9  -> rim.accent
+rim_s = sub { file: "../lib/strip.sub", gain: 0.7, pos: 0.2, send_gain: 0.9 }
+rim -> rim_s.in
+hats_lvl -> rim_s.level
+rim_s.fx -> room.in
+
+# ---- bass: the tune ----
+bass = sub { file: "../lib/synth-voice.sub", wave1: tri, blend: 0, sublvl: 0.8, sub_oct: 0, cutoff: 260,
+             res: 0.15, env_amt: 380, attack: 0.012, decay: 1.4, sustain: 0.55, release: 0.12, track: 0.4,
+             glide: 0.05 }
+song.voct7 -> bass.voct
+song.gate7 -> bass.gate
+song.vel7  -> bass.vel
+bass_s = sub { file: "../lib/strip.sub", gain: 0.43 }
+bass -> bass_s.in
+bass_lvl -> bass_s.level
+pump -> bass_s.duck
+
+# ---- organ skank: four drawbar notes through one filter ----
+org_ch = chord { n: 4, vel: 0 }
+song.gate6 -> org_ch.gate
+song.vel6  -> org_ch.vel
+song.voct6 -> org_ch.p1
+song.cva6  -> org_ch.p2
+song.cvb6  -> org_ch.p3
+song.cvd6  -> org_ch.p4
+org = voice { notes: org_ch }
+org.o = additive { levels: [0.5, 0.4, 0.22, 0.2, 0, 0.1, 0, 0.12], gain: 0 }
+org.e = adsr { attack: 0.004, decay: 0.12, sustain: 0.75, release: 0.07 }
+org_ch.voct -> org.o.v_oct
+org_ch.gate -> org.e.gate
+org.a = math { op: mult }
+org.e -> org.a.a
+org_ch.vel -> org.a.b
+org.a -> org.o.gain
+org_f = ladder { cutoff: 700, res: 0.3, drive: 0.6 }
+org.o -> org_f.in : 0.3
+cut_lvl -> org_f.cutoff : 2200
+drift1 = lfo { freq: 0.037hz }
+drift1 -> org_f.cutoff : 160
+org_h = svf { cutoff: 260 }
+org_f -> org_h.in
+skank_s = sub { file: "../lib/strip.sub", gain: 2.1, pos: -0.15, send_gain: 0.9 }
+org_h.hp -> skank_s.in
+skank_lvl -> skank_s.level
+pump -> skank_s.duck
+skank_s.fx -> room.in
+
+# ---- melodica: two reeds, a breathy vibrato ----
+reed = sub { file: "../lib/synth-voice.sub", wave1: pulse, wave2: pulse, blend: 0.4, detune: 0.007, pw: 0.5,
+             cutoff: 1500, res: 0.1, slope: 0, env_amt: 900, attack: 0.045, decay: 0.8, sustain: 0.75,
+             release: 0.12, vib: 0.006, vib_rate: 5.1hz, hp: 320hz }
+song.voct8 -> reed.voct
+song.gate8 -> reed.gate
+song.vel8  -> reed.vel
+reed_s = sub { file: "../lib/strip.sub", gain: 0.3, pos: 0.15, send_gain: 1.0 }
+reed -> reed_s.in
+reed_lvl -> reed_s.level
+pump -> reed_s.duck
+reed_s.fx -> room.in
+
+# ---- a warm bed under the break ----
+pad = sub { file: "../lib/poly-pad.sub", n: 4, attack: 1.2, release: 2.5, cutoff: 520, res: 0.12, hp: 160,
+            detune: 0.007 }
+song.gate4 -> pad.gate
+song.voct4 -> pad.p1
+song.cva4  -> pad.p2
+song.cvb4  -> pad.p3
+song.cvd4  -> pad.p4
+pad_c = chorus { rate: 0.23, depth: 0.6 }
+pad -> pad_c.in_l
+pad -> pad_c.in_r
+pad_s = sub { file: "../lib/strip.sub", gain: 1.5, send_gain: 0.3, width: 1.3 }
+pad_c.out_l -> pad_s.in_l
+pad_c.out_r -> pad_s.in_r
+pad_lvl -> pad_s.level
+pump -> pad_s.duck
+pad_s.fx -> room.verb
+
+# ---- dust ----
+haze = sub { file: "haze.sub", seed: 29, rate: 10hz }
+haze_lvl -> haze.level
+haze.fx -> room.in : 0.5
+haze_s = sub { file: "../lib/strip.sub", gain: 2.2 }
+haze.l -> haze_s.in_l
+haze.r -> haze_s.in_r
+
+# ---- the room ----
+room = sub { file: "dub-room.sub", beats_a: 0.5, beats_b: 1, fb: 0.6, tone: 2400, size: 1.7, decay: 0.8, wow: 0.0009, slew: 0.55 }
+84 -> room.bpm
+throw_lvl -> room.throw : 0.35
+wash -> room.duck
+tape_lvl -> room.stretch           # base 1: the lane adds, so 1 is half speed
+room_s = sub { file: "../lib/strip.sub", gain: 0.95, width: 1.1 }
+room.l -> room_s.in_l
+room.r -> room_s.in_r
+
+# ---- master ----
+mast = sub { file: "../lib/master-chain.sub", key_bus: 0.35, clip_drive: 5, ceiling: -1, mid2_gain: 1.8, high_gain: 1.8 }
+kick_s.l -> mast.in_l
+kick_s.r -> mast.in_r
+hats_s.l -> mast.in_l
+hats_s.r -> mast.in_r
+rim_s.l -> mast.in_l
+rim_s.r -> mast.in_r
+bass_s.l -> mast.in_l
+bass_s.r -> mast.in_r
+skank_s.l -> mast.in_l
+skank_s.r -> mast.in_r
+reed_s.l -> mast.in_l
+reed_s.r -> mast.in_r
+pad_s.l -> mast.in_l
+pad_s.r -> mast.in_r
+haze_s.l -> mast.in_l
+haze_s.r -> mast.in_r
+room_s.l -> mast.in_l
+room_s.r -> mast.in_r
+kick -> mast.side_l : 0.7
+kick -> mast.side_r : 0.7
+1.1 -> mast.width
+# makeup follows the kick, or a kick-less section comes back louder than the drop
+glue_lvl = func { rise: 0.3, fall: 2 }
+form.cva1 -> glue_lvl.in
+4.5 -> mast.makeup
+glue_lvl -> mast.makeup : 4
+fade_l = vca { gain: 0 }
+fade_r = vca { gain: 0 }
+mast.l -> fade_l.in
+mast.r -> fade_r.in
+main_lvl -> fade_l.cv
+main_lvl -> fade_r.cv
+fade_l -> out.left
+fade_r -> out.right
