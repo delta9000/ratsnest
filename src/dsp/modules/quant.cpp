@@ -62,7 +62,9 @@ public:
           for (int d = 0; d < count; ++d) {
             const double dist =
                 std::abs(o * 12 + degrees[static_cast<size_t>(d)] - semis);
-            if (dist < distance) {
+            // Rising order, so a tie keeps the lower note; the margin holds
+            // that through the rounding of a v/oct float.
+            if (dist < distance - 1e-4) {
               distance = dist;
               best = o * count + d;
             }

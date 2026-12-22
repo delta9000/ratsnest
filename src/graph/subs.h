@@ -26,21 +26,22 @@ SubExpansion expand_subs(dsl::PatchAst& ast, const std::string& patch_dir,
                          const FileReader& read, Diags& errors);
 
 // Reads each `tracker`'s `file:` (resolved against the declaring file's
-// directory, like a sub), reports .trk errors as file:line:col, and embeds
+// directory, like a sub), reports .trk errors and warnings as file:line:col, and embeds
 // the song as config `text`. Every path named is appended to `files`,
 // readable or not, so the watcher hot-reloads .trk edits. See graph/trackfile.cpp.
 void embed_tracker_files(dsl::PatchAst& ast, const std::string& patch_dir,
                          const FileReader& read, std::vector<std::string>& files,
-                         Diags& errors);
+                         Diags& errors, Diags& warnings);
 
 // Patch text to graph: parse, expand subpatches against the patch file's
 // directory, compile. `ast` keeps the expanded patch for a second compile;
 // `files` lists the subpatch and tracker files it names, whether or not they
-// could be read. Errors are in compiled.errors.
+// could be read. Errors are in compiled.errors; `warnings` are the trackers'.
 struct PatchBuild {
   dsl::PatchAst ast;
   std::vector<std::string> files;
   SubOutputs sub_outputs;
+  Diags warnings;
   CompileResult compiled;
 };
 PatchBuild build_patch(std::string_view src, const std::string& patch_path, double rate,

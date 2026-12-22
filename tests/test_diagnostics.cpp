@@ -129,13 +129,14 @@ TEST_CASE("subpatch instances: unknown ports and params list the interface") {
 
 TEST_CASE("a literal's unit must match what the input measures") {
   // hz, s and bpm scale by 1: without the check, each of these ran silently.
-  CHECK(has(only(diagnose("o = vco { freq: 2s }\no -> out.in\n")), "expects a frequency"));
+  CHECK(has(only(diagnose("o = vco { freq: 2bpm }\no -> out.in\n")), "expects a frequency"));
+  CHECK(has(only(diagnose("o = vco { freq: 0s }\no -> out.in\n")), "expects a frequency"));
   CHECK(has(only(diagnose("e = adsr { attack: 440hz }\ne -> out.in\n")), "expects a time"));
   CHECK(has(only(diagnose("l = lfo { freq: 120bpm }\nl -> out.in\n")), "not a tempo"));
   CHECK(has(only(diagnose("o = vco { freq: A4v }\no -> out.in\n")), "not a v/oct pitch"));
   CHECK(has(only(diagnose("o = vco { v_oct: A4 }\no -> out.in\n")), "expects a v/oct pitch"));
   CHECK(has(only(diagnose("c = clock { bpm: 2hz }\nc -> out.in\n")), "expects a tempo"));
-  const Diags cable = diagnose("o = vco\n3ms -> o.freq\no -> out.in\n");
+  const Diags cable = diagnose("o = vco\n3bpm -> o.freq\no -> out.in\n");
   REQUIRE(cable.size() == 1);
   CHECK(cable[0].line == 2);
   CHECK(cable[0].col == 1);
@@ -158,17 +159,17 @@ TEST_CASE("units carry through subpatch params and input defaults") {
   CHECK(diagnose(patch("v.decay -> v.env.fall\nv.osc -> v.main.in\n"
                        "a = sub { def: v }\na.main -> out.in\n").c_str()).empty());
   CHECK(has(only(diagnose(patch("v.decay -> v.env.fall\nv.osc -> v.main.in\n"
-                                "a = sub { def: v, pitch: 3s }\na.main -> out.in\n").c_str())),
+                                "a = sub { def: v, pitch: 3bpm }\na.main -> out.in\n").c_str())),
             "expects a frequency"));
   // A param used as a cable source keeps its unit.
   CHECK(has(only(diagnose(patch("v.pitch -> v.env.rise\nv.decay -> v.env.fall\n"
                                 "v.osc -> v.main.in\na = sub { def: v }\na.main -> out.in\n").c_str())),
             "expects a time"));
   // An unfed input's default drives its targets; a mismatch reports at the default.
-  const Diags d = diagnose(patch("v.decay -> v.osc.freq\nv.osc -> v.main.in\n"
+  const Diags d = diagnose(patch("v.decay -> v.osc.v_oct\nv.osc -> v.main.in\n"
                                  "a = sub { def: v }\na.main -> out.in\n").c_str());
   REQUIRE(d.size() == 1);
-  CHECK(has(d[0].msg, "expects a frequency"));
+  CHECK(has(d[0].msg, "expects a v/oct pitch"));
   CHECK(d[0].line == 3);
 }
 
@@ -210,4 +211,20 @@ TEST_CASE("a cable depth takes the unit of the input it drives, through a sub to
   REQUIRE(!b.compiled.ok());
   CHECK_MESSAGE(b.compiled.errors[0].msg.find("not a time") != std::string::npos,
                 b.compiled.errors[0].msg);
+}
+
+TEST_CASE("a time on a frequency input is its period") {
+  auto r = ms::graph::build_patch("l = lfo { freq: 50s }\nm = lfo { freq: 0 }\n4s -> m.freq : 2\nl -> out.in\nm -> out.in\n",
+                                  "t.patch", 48000.0);
+  REQUIRE(r.compiled.ok());
+  for (const auto& n : r.compiled.graph->nodes) {
+    if (n.name == "l") CHECK(n.input_base[0] == doctest::Approx(0.02f));
+    if (n.name == "m") CHECK(n.input_base[0] == doctest::Approx(0.5f));
+  }
+}
+
+TEST_CASE("an enum value wins over a param of the same name") {
+  const std::string body = "soft = param { default: 0.3 }\nmain = output {}\nc = clipper { mode: soft, mix: soft }\n"
+                           "0.5 -> c.in_l\nc -> main.in\nmain -> demo.out.in\n";
+  CHECK(diagnose(body.c_str()).empty());
 }

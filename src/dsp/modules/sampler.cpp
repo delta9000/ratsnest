@@ -13,12 +13,18 @@ constexpr InputInfo kIns[] = {
     {"trig", 0.0f},
     {"pitch", 0.0f},
     {"level", 1.0f},
+    {"start", 0.0f, false},
 };
 constexpr const char* kLoop[] = {"off", "on", nullptr};
 constexpr ConfigInfo kCfg[] = {
     {"file", nullptr, ConfigKind::Text},   // arbitrary path string (quoted in the patch)
     {"loop", kLoop},
+    {"slices", nullptr},
 };
+std::string validate(const Config& cfg) {
+  const double n = cfg_num(cfg, "slices", 1.0);
+  return n >= 1.0 && n <= 1024.0 && n == std::floor(n) ? "" : "slices must be an integer in 1..1024";
+}
 // Retrigger crossfade and loop-seam / end-of-file slew, seconds.
 constexpr float kFade = 0.005f;
 constexpr OutputInfo kOuts[] = {
@@ -31,6 +37,7 @@ class Sampler final : public Module {
   void init(double rate, const Config& cfg) override {
     engine_rate_ = static_cast<float>(rate);
     loop_ = (cfg_str(cfg, "loop", "off") == "on");
+    slices_ = std::clamp(std::floor(cfg_num(cfg, "slices", 1.0)), 1.0, 1024.0);
     mips_.clear();
     len_ = 0;
     file_rate_ = engine_rate_;
@@ -52,8 +59,12 @@ class Sampler final : public Module {
         build_mips(std::move(mono));
       }
     }
+    lo_ = 0.0;
+    end_ = static_cast<double>(len_);
     pos_ = 0.0;
-    playing_ = len_ > 0;  // play once at load; trig can restart
+    // Plays once at load, from `start`; trig can restart. A chopped file waits.
+    playing_ = len_ > 0 && slices_ == 1.0;
+    unread_ = playing_;
     trig_edge_ = RisingEdge{};
     fade_ = kFade * engine_rate_;
     old_left_ = 0.0f;
@@ -71,14 +82,10 @@ class Sampler final : public Module {
     const double step = static_cast<double>(file_rate_ / engine_rate_) *
                         std::pow(2.0, static_cast<double>(pitch));
 
-    // Rising edge on trig restarts playback from the beginning at full
-    // level; a voice still playing moves to the fade head and dies out.
-    if (trig_edge_(trig)) {
-      if (playing_) { old_pos_ = pos_; old_left_ = fade_; }
-      seam_ = false;  // the fade head carries the old voice instead
-      pos_ = 0.0;
-      playing_ = len_ > 0;
-    }
+    // Rising edge on trig restarts playback from `start` at full level.
+    const bool hit = trig_edge_(trig);
+    if ((hit || unread_) && len_ > 0) begin(ins[3], playing_ && !unread_);
+    unread_ = false;
 
     float out = 0.0f;
     float eos = 0.0f;
@@ -87,9 +94,9 @@ class Sampler final : public Module {
     if (playing_) {
       out = read(pos_, mip);
       pos_ += step;
-      playing_ = loop_ || pos_ < static_cast<double>(len_);  // one-shot ends
+      playing_ = loop_ || pos_ < end_;  // one-shot ends
       eos = static_cast<float>(!playing_);
-      pos_ = std::fmod(pos_, static_cast<double>(len_));
+      if (pos_ >= end_) pos_ = lo_ + std::fmod(pos_ - lo_, end_ - lo_);
     }
     // A loop wrap or the end of the file is a seam: slew its step out.
     if (seam_) seam_dc_.jump(last_, out, fade_);
@@ -110,6 +117,7 @@ class Sampler final : public Module {
     const auto& o = static_cast<const Sampler&>(other);
     pos_ = o.pos_;
     playing_ = o.playing_;
+    unread_ = o.unread_ && playing_;
     trig_edge_ = o.trig_edge_;
     old_pos_ = std::min(o.old_pos_, static_cast<double>(len_) - 1.0);
     old_left_ = o.old_left_;
@@ -128,9 +136,35 @@ class Sampler final : public Module {
       pos_ = 0.0;
       playing_ = true;
     }
+    if (len_ > 0) enter(pos_ / static_cast<double>(len_) * slices_);
   }
 
  private:
+  // The bounds of the slice that position `at`, counted in slices, falls in.
+  // The margin keeps a slice number a shade under its integer in its slice.
+  void enter(double at) {
+    const double slice = static_cast<double>(len_) / slices_;
+    const double n = std::min(std::floor(at + 1e-4), slices_ - 1.0);
+    lo_ = n * slice;
+    end_ = (n + 1.0) * slice;
+  }
+  // Starts a voice at `start`, counted in slices. At the top of a whole file
+  // the voice still sounding moves to the fade head and dies out under it.
+  // Anywhere else the step from the old voice to the new is slewed out, so a
+  // break played back slice by slice in order is the break.
+  void begin(float start, bool sounding) {
+    const double at = static_cast<double>(sanitize_clamp(start, 0.0f, static_cast<float>(slices_)));
+    const double from = pos_;
+    enter(at);
+    const double slice = end_ - lo_, n = std::round(at);
+    pos_ = std::min((std::abs(at - n) < 1e-4 ? n : at) * slice, static_cast<double>(len_) - 1.0);
+    seam_ = slices_ > 1.0 || pos_ > 0.0;
+    playing_ = true;
+    last_ += seam_dc_.offset;  // with what is left of the last slew
+    if (seam_ || !sounding) return;
+    old_pos_ = from;
+    old_left_ = fade_;
+  }
   // Mip levels: level k is the file low-passed and decimated k times by
   // two, so reading it at step / 2^k keeps partials below Nyquist. Built
   // once at load (init may allocate); level 0 is the file itself. Each level
@@ -215,8 +249,10 @@ class Sampler final : public Module {
   bool loop_ = false;
   std::vector<std::vector<float>> mips_;  // level 0 = the file, len_ frames + guard
   size_t len_ = 0;
-  double pos_ = 0.0;
+  double slices_ = 1.0;
+  double pos_ = 0.0, lo_ = 0.0, end_ = 0.0;  // the head, and its slice's bounds
   bool playing_ = false;
+  bool unread_ = false;  // playing since load, `start` not yet read
   RisingEdge trig_edge_;
   float fade_ = 0.0f;      // kFade in samples
   double old_pos_ = 0.0;   // fade head: the retriggered voice dying out
@@ -230,6 +266,6 @@ std::unique_ptr<Module> make() { return std::make_unique<Sampler>(); }
 
 }  // namespace
 
-const ModuleInfo sampler_info{"sampler", kIns, kCfg, kOuts, &make};
+const ModuleInfo sampler_info{"sampler", kIns, kCfg, kOuts, &make, false, false, &validate};
 
 }  // namespace ms::dsp

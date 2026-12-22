@@ -94,3 +94,22 @@ TEST_CASE("numeric cable depth leaves depth_ident empty") {
   CHECK(r.ast.cables[0].depth_ident.empty());
   CHECK(r.ast.cables[0].depth == doctest::Approx(0.5));
 }
+
+TEST_CASE("a port list writes one cable per port") {
+  auto r = parse("verb.out_[l, r] -> out.[left, right] : 0.5\nosc -> bus.in_[l, r]\nm.[a, b] -> n.x\n");
+  REQUIRE(r.ok());
+  REQUIRE(r.ast.cables.size() == 6);
+  CHECK(r.ast.cables[0].src.module == "verb.out_l");
+  CHECK(r.ast.cables[0].dst.module == "out.left");
+  CHECK(r.ast.cables[1].src.module == "verb.out_r");
+  CHECK(r.ast.cables[1].dst.module == "out.right");
+  CHECK(r.ast.cables[1].depth == doctest::Approx(0.5));
+  CHECK(r.ast.cables[2].src.module == "osc");
+  CHECK(r.ast.cables[3].dst.module == "bus.in_r");
+  CHECK(r.ast.cables[5].src.module == "m.b");
+  CHECK(r.ast.cables[5].dst.module == "n.x");
+  for (const char* bad : {"a.[l, r] -> b.[x, y, z]\n", "a.[l, -> b\n", "a.[] -> b\n", "a.[l r] -> b\n", "a.[l, r\n", "a.[l, r].x -> b\n"}) {
+    CAPTURE(bad);
+    CHECK(parse(bad).errors.size() == 1);
+  }
+}

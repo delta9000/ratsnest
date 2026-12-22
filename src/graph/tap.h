@@ -5,6 +5,10 @@
 // default ports resolve exactly as an ordinary cable's source would. The
 // capture nodes are sinks: they never feed the mix, so the patch's own
 // output is unchanged. Offline only; the render loop reads their outputs.
+//
+// `node -> node` taps the patch's own cables between the two instead, after
+// their gains: what one part adds to a bus. Either side may be empty (any),
+// so `-> bus` is all that reaches it.
 #include <string>
 #include <string_view>
 #include <vector>
@@ -14,12 +18,12 @@ namespace ms::graph {
 
 struct Tap {
   std::string name;      // the take's name: `<out-stem>.<name>.wav`
-  std::string endpoint;  // `node[.port]`, as a cable source is written
-  bool stereo = false;   // the endpoint has `l`/`r` or `out_l`/`out_r`
+  std::string endpoint;  // `node[.port]`, as a cable source is written, or `node -> node`
+  bool stereo = false;   // the endpoint has `l`/`r` or `out_l`/`out_r`, or a cable a sided port
   std::vector<int> nodes;  // capture nodes in the built graph: l, then r if stereo
 };
 
-// `NAME[=node[.port]]`; a bare NAME taps the node of that name.
+// `NAME[=node[.port]]` or `NAME=node->node`; a bare NAME taps the node of that name.
 Tap parse_tap(std::string_view arg);
 
 // Why the taps cannot be written ("" if they can): a name that is empty,

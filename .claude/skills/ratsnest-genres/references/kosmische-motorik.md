@@ -223,7 +223,7 @@ apart (±0.3) and leave kick, snare and pad centred.
   the freeze section and the guitar chain wholesale.
 - `patches/permafrost.patch` — motorik's structure at 118 BPM with a
   two-cloud freeze relay; also the cleanest kick/hat/bass staging in the repo.
-- `patches/lib/sym-drone.sub` — the sustained bed as one line.
+- `patches/lib/sym-drone.sub` — the sustained bed as one line, with `hold: 1`.
 - `patches/lib/kit/rim.sub` and `snare.sub` — physically modelled versions of
   move 1's noise-and-bandpass placeholders; contract is `trig` / `accent` /
   `tune` / `decay`.

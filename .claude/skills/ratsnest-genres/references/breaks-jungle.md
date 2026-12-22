@@ -34,7 +34,7 @@ into a voice for ratchets — see move 4.
 
 | Element | Modules | Starting values |
 |---|---|---|
-| break | `sampler` + `stepseq` | `loop: off`, per-slice `trig`, `pitch` from `cv` |
+| break | `sampler` + `stepseq` or `tracker` | `slices: 16`, `start` picks the slice, `pitch` repitches it |
 | kit resynth | `lib/kit/*.sub` | kick `tune: 44hz`, snare `snap: 0.7`, hat `decay: 0.1` |
 | smear | `grains` | `size: 0.09`, `density: 26`, `jitter: 0.25` |
 | reese | 3× `vco{saw}` + `svf.bp` subtract | detune ±0.006 v/oct, notch 420 Hz `res: 0.72` |
@@ -47,8 +47,7 @@ into a voice for ratchets — see move 4.
 ### 1. Chop the break with a gate lane, repitch with the CV lane
 
 One `stepseq` does both jobs: `gates` decides *where* a slice restarts,
-`steps` carries the repitch for that slice in v/oct. This is the whole
-technique — the sample plays from its head on every trigger, so a dense gate
+`steps` carries the repitch for that slice in v/oct. With no `start`, the sample plays from its head on every trigger, so a dense gate
 lane stutters the front of the break and a sparse one lets phrases run.
 
 ```text
@@ -67,6 +66,16 @@ brk -> chop_hp.in            # read .hp — the break owns nothing below 180
 string **must be quoted** and resolves beside the declaring file, with the working directory as a fallback.
 No file = silence, not a crash; `check` still says ok, so confirm the path
 yourself.
+
+To re-order the break, cut it: `sampler { slices: 16 }` plays the sixteenth
+that `start` names on each `trig`. A tracker lane writes both, a character per
+row (`0`–`9`, then `a`–`z` for 10..35):
+
+```text
+brk = sampler { file: "samples/amen.wav", slices: 16 }
+song.gate1 -> brk.trig       # lane brk     x.xx x..x x.x. xx.x
+song.cva1  -> brk.start      # lane brk.cva 0.23 4..7 0.a. c4.4
+```
 
 ### 2. Resynthesise the kit underneath (or instead)
 

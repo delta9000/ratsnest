@@ -58,8 +58,10 @@ mise run render -- song.patch -d 60s -o take.wav --stats 8s \
 
 This writes `take.kick.wav`, `take.bass.wav` and `take.f.wav`. `NAME` alone
 taps the node of that name; `NAME=node.port` names a port. A tap reads the
-endpoint before any cable gain. One render with a tap per part gives every
-part's level per section, which turns mixing into arithmetic.
+endpoint before any cable gain; `--tap 'bass=bass_strip->bus'` reads the cables
+between two nodes after their gains, which is the part as the mix hears it. With
+several taps the render ends with one table of every part's loudness per window,
+which turns mixing into arithmetic.
 
 ## Render from later in a piece
 
@@ -98,6 +100,11 @@ Numbers catch clipping, buried parts and dropouts. They cannot tell you
 whether a filter sweep happened or a section works musically.
 [Patch craft](../explanation/patch-craft.md#verify-timbre-not-just-level)
 has a band-split check for timbre.
+
+## Proofread a tracker score
+
+`ratsnest check song.trk` prints the song's length in rows and each track's
+range and longest note; `--notes` lists every note as it will be played.
 
 ## Choose a duration for a tracker score
 

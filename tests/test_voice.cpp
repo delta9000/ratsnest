@@ -284,3 +284,30 @@ TEST_CASE("patches without voice decls are passed through unchanged") {
   CHECK(has_cable(ast, "b", "a.in"));
   CHECK(has_cable(ast, "a", "out.in"));
 }
+
+TEST_CASE("each voice draws its own random stream; the first keeps the seed as written") {
+  const auto ast = go("poly = alloc { n: 3 }\nlead = voice { notes: poly }\n"
+                      "lead.a = noise { seed: 5 }\nlead.b = noise\nlead.p = piano { seed: 4 }\nlead.v = vco\n");
+  const auto seed = [&](const std::string& name) {
+    for (const auto& m : ast.modules)
+      if (m.name == name)
+        for (const auto& p : m.params)
+          if (p.name == "seed") return p.value.num;
+    return -1.0;
+  };
+  CHECK(seed("lead.a#0") == 5.0);
+  CHECK(seed("lead.a#1") == 7924.0);
+  CHECK(seed("lead.a#2") == 15843.0);
+  CHECK(seed("lead.b#0") == -1.0);  // unset: the module's default, 1
+  CHECK(seed("lead.b#1") == 7920.0);
+  CHECK(seed("lead.p#2") == 4.0);   // a piano's seed builds the instrument
+  CHECK(seed("lead.v#1") == -1.0);  // no such config
+}
+
+TEST_CASE("a voice group with n and no notes is plain copies") {
+  const auto ast = go("bed = voice { n: 8 }\nbed.o = vco\nbed.f = svf\nbed.o -> bed.f.in\nbed.f -> out.in\n");
+  CHECK(ast.modules.size() == 16);
+  CHECK(ast.cables.size() == 16);
+  CHECK(diags("bed = voice { n: 17 }\nbed.o = vco\n").size() == 1);
+  CHECK(diags("bed = voice\nbed.o = vco\n").size() == 1);
+}

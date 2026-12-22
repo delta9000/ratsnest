@@ -5,6 +5,7 @@
 tune   = param { default: 190hz }   # batter head fundamental
 decay  = param { default: 0.35 }    # 0..1 ring amount onto modal.damping
 snap   = param { default: 0.5 }     # wires + attack snap vs body
+dyn    = param { default: 0.5 }    # how far a soft accent drops: 0.5 = 6 dB, 1 = to silence
 trig   = input {}
 accent = input { default: 0.7 }
 main   = output {}
@@ -40,9 +41,10 @@ km = mix { levels: [1.0, 1.0, 1.0] }
 body -> km.in1
 wamp -> km.in2 : snap
 samp -> km.in3 : snap
-lvl = vca { gain: 0.5 }
+lvl = vca { gain: 1 }
 km.out_l -> lvl.in
-acc -> lvl.cv : 0.5
+acc -> lvl.cv : dyn        # gain = 1 - dyn * (1 - acc)
+dyn -> lvl.cv : -1
 lvl -> main.in : 1.1
 
 # Audition: `mise run play -- patches/lib/kit/snare.sub`

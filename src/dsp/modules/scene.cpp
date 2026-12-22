@@ -13,7 +13,9 @@ constexpr InputInfo kIns[] = {{"clock", 0.f, false},
                               {"launch", 0.f, false},
                               {"reset", 0.f, false},
                               {"hold", 0.f, false}};
-constexpr ConfigInfo kCfg[] = {{"bars", nullptr, ConfigKind::Numbers}};
+constexpr const char *kEnd[] = {"wrap", "hold", nullptr};
+constexpr ConfigInfo kCfg[] = {{"bars", nullptr, ConfigKind::Numbers},
+                               {"end", kEnd}};
 constexpr OutputInfo kOuts[] = {{"index"}, {"trig"}, {"bar"}, {"pending"}};
 std::string validate(const Config &cfg) {
   const auto &v = cfg_arr(cfg, "bars");
@@ -30,6 +32,7 @@ public:
     bars_ = cfg_arr(cfg, "bars");
     if (bars_.empty())
       bars_ = {4};
+    hold_last_ = cfg_str(cfg, "end", "wrap") == "hold";
   }
   void process(const float *in, float *out) override {
     const bool clock = in[0] > .5f, launch = in[2] > .5f, reset = in[3] > .5f;
@@ -91,7 +94,8 @@ private:
     if (++bar_ < static_cast<int>(bars_[static_cast<size_t>(index_)]))
       return false;
     bar_ = 0;
-    if (!unheld)
+    if (!unheld ||
+        (hold_last_ && index_ + 1 == static_cast<int>(bars_.size())))
       return false;
     index_ = (index_ + 1) % static_cast<int>(bars_.size());
     return true;
@@ -99,7 +103,7 @@ private:
 
   std::vector<double> bars_;
   int index_ = -1, bar_ = 0, pending_ = -1, request_ = -1;
-  bool clock_ = false, launch_ = false, reset_ = false;
+  bool hold_last_ = false, clock_ = false, launch_ = false, reset_ = false;
 };
 std::unique_ptr<Module> make() { return std::make_unique<Scene>(); }
 } // namespace

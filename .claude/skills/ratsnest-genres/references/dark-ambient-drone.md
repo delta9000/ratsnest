@@ -203,8 +203,8 @@ crescendo back into a plateau.
   four periods on so nothing moves in step.
 - `patches/shadow-lattice.patch` — read the header for how to keep generative
   material *dark and locked* rather than busy.
-- `patches/lib/sym-drone.sub` — set `damp: 0.95` and it crosses over to
-  infinite sustain; the coupled second string is your first buried layer.
+- `patches/lib/sym-drone.sub` — set `hold: 1` and it sustains for
+  ever; the coupled second string is your first buried layer.
 
 ## How to break it
 

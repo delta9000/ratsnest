@@ -48,7 +48,7 @@ void check_tracks(const dsl::PatchAst& ast, const dsl::ModuleDecl& m, int tracks
 
 void embed(const dsl::PatchAst& ast, dsl::ModuleDecl& m, const dsl::ParamDecl& pf,
            const std::string& patch_dir, const FileReader& read,
-           std::vector<std::string>& files, Diags& errors) {
+           std::vector<std::string>& files, Diags& errors, Diags& warnings) {
   const std::filesystem::path dir =
       m.file.empty() ? std::filesystem::path(patch_dir)
                      : std::filesystem::path(m.file).parent_path();
@@ -65,6 +65,10 @@ void embed(const dsl::PatchAst& ast, dsl::ModuleDecl& m, const dsl::ParamDecl& p
     errors.push_back(std::move(d));
   }
   if (!song.ok()) return;
+  for (Diag d : song.warnings) {
+    d.file = path;
+    warnings.push_back(std::move(d));
+  }
   check_tracks(ast, m, song.song.tracks, pf.value.str, errors);
   set_text(m, pf, std::move(text));
 }
@@ -73,14 +77,14 @@ void embed(const dsl::PatchAst& ast, dsl::ModuleDecl& m, const dsl::ParamDecl& p
 
 void embed_tracker_files(dsl::PatchAst& ast, const std::string& patch_dir,
                          const FileReader& read, std::vector<std::string>& files,
-                         Diags& errors) {
+                         Diags& errors, Diags& warnings) {
   for (auto& m : ast.modules) {
     if (m.type != "tracker") continue;
     auto pf = std::find_if(m.params.begin(), m.params.end(),
                            [](const dsl::ParamDecl& p) { return p.name == "file"; });
     if (pf == m.params.end() || pf->value.str.empty()) continue;
     const dsl::ParamDecl file = *pf;  // set_text may grow params
-    embed(ast, m, file, patch_dir, read, files, errors);
+    embed(ast, m, file, patch_dir, read, files, errors, warnings);
   }
 }
 

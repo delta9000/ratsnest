@@ -183,6 +183,7 @@ musical clock. BPM counts quarter notes. Config `beats` is quarter notes per bar
 (1..32), `bars` is bars per phrase (1..256), and `division` is subdivisions per
 quarter note (1 or an even integer through 32). Thus 6/8 uses `beats: 3`, and
 `division: 2` produces eighth notes. This is a quarter-note count, not a meter label.
+For 5/8 or 7/8 count eighths instead: `beats: 5` at twice the BPM.
 
 Outputs `clock`, `beat`, `bar`, and `phrase` are **one-sample pulses**, including
 at the first running sample. `gate` is high for half of each subdivision;
@@ -219,11 +220,12 @@ and `swing` still apply. Example: `transport { follow: midi, division: 4 }`.
 
 `scene { bars: [4,8,4], request: -1, hold: 0 }` advances an arrangement from
 bar-clock edges. Config `bars` requires 1..64 positive integer durations
-(1..65536 bars each). Connect `transport.bar` to `clock`.
+(1..65536 bars each); config `end` is `wrap` (default) or `hold`. Connect `transport.bar` to `clock`.
 
 Outputs: zero-based `index`, entry pulse `trig`, zero-based local `bar`, and
 `pending` (-1 means none). First clock enters scene zero; durations expire into
-the next scene and the final scene wraps. Connect `index` to addressed `switch`
+the next scene and the final scene wraps to the first, or with `end: hold`
+stays on for good. Connect `index` to addressed `switch`
 modules to select section harmony, density, levels, and freeze controls from one
 shared address. Switches support eight alternatives each; larger forms can nest them.
 
@@ -433,7 +435,7 @@ clocked random values use `noise -> sh` or `turing`.
 `quant { scale: [0,2,3,5,7,9,10], root: 0, transpose: 0 }` — inputs `in`
 v/oct, root semitones relative to A, transpose v/oct; outputs quantized `out`
 and one-sample `changed`. Scale entries are integer semitones reduced modulo 12;
-an empty scale is chromatic. Ties snap down. Fractional scale entries are rejected.
+an empty scale is chromatic. Ties snap down, in every octave. Fractional scale entries are rejected.
 
 Config `mode: continuous` (default) updates every sample. `mode: clock` captures
 pitch, root, mask, and degree only on rising `clock`; output starts at zero and
@@ -591,7 +593,8 @@ input exactly. Examples: `switch { mode: seq, n: 4 }` (audio),
 ## `turing`
 
 `turing { len: 8, prob: .1, seed: 1 }` — inputs `clock`, `write`, `clear`,
-length `1..16`, mutation probability. Outputs normalized low-byte `out`,
+length `1..16`, mutation probability. Outputs `out` (the last eight
+bits as 0..1; a shorter loop repeats inside them, so it spans the range too),
 one-sample `trig` when a high bit enters (named `pulse` before 2026-11), and current `bit1..bit8` gates. Prob 0 locks a
 loop; write forces a high incoming bit; clear zeros the whole register.
 
@@ -935,8 +938,8 @@ f.env -> m.lvl2 : -0.4
 
 ## `sampler`
 
-`sampler { file: "kick.wav", loop: off }` — WAV file playback. Inputs `trig` 0,
-`pitch` 0 (v/oct, clamped ±24), linear `level` 1; outputs `out`, `eos`. Loads the file at graph
+`sampler { file: "kick.wav", loop: off, slices: 1 }` — WAV file playback. Inputs `trig` 0,
+`pitch` 0 (v/oct, clamped ±24), linear `level` 1, `start` 0; outputs `out`, `eos`. Loads the file at graph
 build (mixing any channel count to mono) and plays it back with 4-point
 Hermite interpolation. Playback rate is `(file_rate / engine_rate) * 2^pitch`, so a file
 recorded at any rate plays at correct pitch and `+1 v/oct` doubles it. Faster
@@ -957,6 +960,19 @@ clicks. Quote the WAV path. Relative paths start in the directory of the
 declaring patch or subpatch. If the file is absent there, existing paths from
 the working directory still work. Absolute paths work directly. A missing,
 empty or unreadable WAV reports its path and produces silence. Reads PCM 16/24/32-bit and 32-bit float WAVs.
+
+**Chopping.** `start` is read on each `trig` and says where to begin. With
+`slices: N` (1..1024) the file is N equal pieces, `start` is the piece's number
+from 0, and only that piece plays (`loop: on` loops it); a sliced file waits
+for its first `trig`, and a number past the last piece is silent. With one
+slice `start` is a fraction of the file and playback runs to its end. Slices
+played in order at pitch 0 give back the original without gaps or clicks.
+
+```text
+brk = sampler { file: "samples/break.wav", slices: 32 }
+song.gate1 -> brk.trig      # lane brk.cva 0123 4a6. ...
+song.cva1 -> brk.start
+```
 
 ```text
 s = sampler { file: "samples/loop.wav", loop: on }
@@ -1055,7 +1071,8 @@ freeze buffer + grain scheduler + 64-voice grain player) with the blend
 section left to cables (`xfade`/`mix` for dry/wet, `delay` or a patched
 feedback loop, `reverb`, `stereo`). Mono `in`, stereo out. Inputs: `in` 0,
 `freeze` gate 0 (halts recording; grains keep reading; unfreeze crossfades
-back over ~5 ms), rising-edge `trig` (seeds exactly one grain), `position`
+back over ~5 ms; frozen from the first sample it holds an empty buffer and is
+silent, so let it record before the gate rises), rising-edge `trig` (seeds exactly one grain), `position`
 0.5 (0 = newest audio / file start, 1 = oldest / file end — freezing never
 re-maps it), `scatter` 0 (per-grain random position offset), `size` 0.1 s
 (5 ms..2 s, capped at a quarter buffer), `pitch` 0 v/oct (±4 oct, plain
@@ -1067,7 +1084,8 @@ center), `reverse` gate (latched per grain; plays the window backward).
 Outputs `out_l`, `out_r`, and a one-sample `onset` pulse per seeded grain.
 Configs: `secs` buffer length 0.25..60 s; `file` (quoted WAV path) preloads
 the buffer (same path rules as `sampler`), disables the record head, and makes `in`/`freeze` inert (missing
-file = silence); `seed` makes every random draw repeatable. All grain
+file = silence) — for even slices of a break, `sampler { slices: }` is
+simpler; `seed` makes every random draw repeatable. All grain
 parameters latch at onset, so `sh`/`random` into `position`/`pitch` with a
 clocked `trig` gives per-grain modulation compositionally. Extra seeds beyond
 64 voices drop silently; output is loudness-normalized (`1/√N`). Determinism
@@ -1145,7 +1163,9 @@ octave stretch, 0 = equal temperament; full stretch is about -20 cents at A0
 and +30 at C8), `pedal` 0 (`0..1`: lifts this note's damper, continuously,
 so half-pedal works), `noise` 1 (action noises, `0..4`; 0 = strings only). Output `out` (the strings' force on the bridge: patch
 it into a `soundboard`). `voct`, `vel`, `hardness`, `detune`, `decay` and
-`stretch` are read at the strike only; there is no pitch bend.
+`stretch` are read at the strike only; there is no pitch bend. A `voct` that
+jumps to another key while `gate` is held (a tracker slur, `~E4`) strikes that
+key at the current `vel`; bends and glides do nothing.
 
 What it models, per key (designs are computed once at init):
 

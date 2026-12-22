@@ -33,6 +33,7 @@
 #include "graph/tap.h"
 #include "io/loudness.h"
 #include "io/smf.h"
+#include "io/trk.h"
 #include "io/wav.h"
 #include "io/watcher.h"
 #include "rt/denormal.h"
@@ -43,6 +44,8 @@ int usage() {
   std::fprintf(stderr,
       "usage:\n"
       "  ratsnest check  <patch>             validate; errors print as file:line:col\n"
+      "  ratsnest check  <song.trk> [--notes]  validate a tracker song on its own and\n"
+      "                                      print its length and tracks, or every note\n"
       "  ratsnest render <patch> [options]   offline render to a stereo WAV\n"
       "      -d <dur>          length (default 10s)\n"
       "      --start <dur>     begin the take this far in (the skipped part still runs)\n"
@@ -53,6 +56,8 @@ int usage() {
       "                        timeline per window (default 10s)\n"
       "      --tap NAME[=node[.port]]  also write <out>.NAME.wav from that endpoint (stereo\n"
       "                        if it has l/r or out_l/out_r) and print its stats; repeatable\n"
+      "      --tap 'NAME=node->node'   the same for the cables between two nodes, after their\n"
+      "                        gains: what a part adds to a bus\n"
       "      --midi <file.mid>  play a Standard MIDI File into the patch's midi modules\n"
 #ifdef RATSNEST_PIPEWIRE
       "  ratsnest play   <patch> [options]   live PipeWire output; hot-reloads on save\n"
@@ -190,14 +195,20 @@ int cmd_plugins(int argc, char** argv) {
   return 0;
 }
 
+// A flag the command does not take, or one missing its value.
+bool bad_option(const char* arg) {
+  std::fprintf(stderr, "error: unknown option '%s', or it is missing its value\n", arg);
+  return false;
+}
+
 // ---- loading ----------------------------------------------------------------
 
 // Diagnostics without a file of their own belong to the patch itself.
-void report(const std::string& patch, const ms::Diags& ds) {
+void report(const std::string& patch, const ms::Diags& ds, const char* kind = "error") {
   for (const auto& d : ds)
-    std::fprintf(stderr, "%s:%d:%d: error: %s\n",
+    std::fprintf(stderr, "%s:%d:%d: %s: %s\n",
                  d.file.empty() ? patch.c_str() : d.file.c_str(),
-                 d.line, d.col, d.msg.c_str());
+                 d.line, d.col, kind, d.msg.c_str());
 }
 
 // Reads and builds the patch; false after printing why it failed.
@@ -220,15 +231,89 @@ std::unique_ptr<ms::graph::Graph> take_graph(const std::string& path, ms::graph:
   return std::move(b.compiled.graph);
 }
 
-// Returns compiled graph or nullptr after printing diagnostics.
-std::unique_ptr<ms::graph::Graph> load(const std::string& path, double rate) {
-  std::string src;
-  ms::graph::PatchBuild b;
-  return build(path, rate, src, b) ? take_graph(path, b) : nullptr;
+// One note of a flattened song: the rows it sounds, from `row`.
+struct SongNote { int track, row, rows; };
+
+// Every note, in song order. A slur starts a new one.
+std::vector<SongNote> song_notes(const ms::io::TrkSong& song) {
+  std::vector<SongNote> notes;
+  std::vector<int> last(static_cast<size_t>(song.tracks), -1);  // each track's sounding note
+  for (int row = 0; row < song.length(); ++row)
+    for (int t = 0; t < song.tracks; ++t) {
+      const ms::io::TrkRow* r = &song.rows[static_cast<size_t>(row * song.tracks + t)];
+      int& n = last[static_cast<size_t>(t)];
+      const bool starts = r->on && (n < 0 || r->retrig || std::abs(r->voct - (r - song.tracks)->voct) > 1e-4f);
+      if (starts) {
+        n = static_cast<int>(notes.size());
+        notes.push_back({t, row, 0});
+      }
+      if (!r->on) n = -1;
+      else ++notes[static_cast<size_t>(n)].rows;
+    }
+  return notes;
 }
 
-int cmd_check(const std::string& patch) {
-  if (!load(patch, 48000.0)) return 1;
+// `row 64 (step 2, verse row 0)`.
+std::string song_place(const ms::io::TrkParse& p, int row) {
+  const auto& at = p.song.step_start;
+  const auto step = static_cast<size_t>(std::upper_bound(at.begin(), at.end(), row) - at.begin() - 1);
+  return "row " + std::to_string(row) + " (step " + std::to_string(step) + ", " +
+         p.pattern_names[static_cast<size_t>(p.song.step_pattern[step])] + " row " + std::to_string(row - at[step]) + ")";
+}
+
+void print_tracks(const ms::io::TrkParse& p, const std::vector<SongNote>& notes) {
+  for (int t = 0; t < p.song.tracks; ++t) {
+    int count = 0;
+    float lo = 1e9f, hi = -1e9f;
+    SongNote longest{t, 0, 0};
+    for (const SongNote& n : notes) {
+      if (n.track != t) continue;
+      const float v = p.song.rows[static_cast<size_t>(n.row * p.song.tracks + t)].voct;
+      ++count;
+      lo = std::min(lo, v);
+      hi = std::max(hi, v);
+      if (n.rows > longest.rows) longest = n;
+    }
+    std::printf("%3d %-12s %5d notes", t + 1, p.track_names[static_cast<size_t>(t)].c_str(), count);
+    if (count)
+      std::printf("  %s..%s  longest %d row(s) from %s", ms::dsl::note_name(lo).c_str(), ms::dsl::note_name(hi).c_str(),
+                  longest.rows, song_place(p, longest.row).c_str());
+    std::printf("\n");
+  }
+}
+
+// A .trk on its own: its errors and warnings, then its shape or its notes.
+int check_song(const std::string& path, bool list) {
+  std::string text;
+  if (!ms::graph::read_text_file(path, text)) {
+    std::fprintf(stderr, "error: cannot read '%s'\n", path.c_str());
+    return 1;
+  }
+  const ms::io::TrkParse p = ms::io::parse_trk(text);
+  report(path, p.errors);
+  if (!p.ok()) return 1;
+  report(path, p.warnings, "warning");
+  const std::vector<SongNote> notes = song_notes(p.song);
+  std::printf("%d rows in %d steps, %s\n", p.song.length(), p.song.steps(),
+              p.song.loop < 0 ? "then it ends" : ("looping from step " + std::to_string(p.song.loop)).c_str());
+  if (!list) return print_tracks(p, notes), 0;
+  for (const SongNote& n : notes) {
+    const auto& r = p.song.rows[static_cast<size_t>(n.row * p.song.tracks + n.track)];
+    std::printf("%-12s %-4s vel %.2f  %d row(s)  %s\n", p.track_names[static_cast<size_t>(n.track)].c_str(),
+                ms::dsl::note_name(r.voct).c_str(), static_cast<double>(r.vel), n.rows, song_place(p, n.row).c_str());
+  }
+  return 0;
+}
+
+int cmd_check(const std::string& path, int argc, char** argv) {
+  const bool song = path.ends_with(".trk"), notes = argc == 4 && !std::strcmp(argv[3], "--notes");
+  if (argc > 3 && !(song && notes)) return bad_option(argv[3]), usage();
+  if (song) return check_song(path, notes);
+  std::string src;
+  ms::graph::PatchBuild b;
+  if (!build(path, 48000.0, src, b)) return 1;
+  report(path, b.warnings, "warning");
+  take_graph(path, b);
   std::printf("ok\n");
   return 0;
 }
@@ -244,12 +329,6 @@ double parse_duration(const std::string& s) {
   for (const auto& [u, k] : {std::pair{"", 1.0}, {"s", 1.0}, {"ms", 0.001}, {"m", 60.0}})
     if (n > 0 && unit == u) return v * k;
   return std::nan("");
-}
-
-// A flag the command does not take, or one missing its value.
-bool bad_option(const char* arg) {
-  std::fprintf(stderr, "error: unknown option '%s', or it is missing its value\n", arg);
-  return false;
 }
 
 // --rate: a whole number of Hz in 8000..384000. Anything else is an error
@@ -438,6 +517,7 @@ class RenderFile {
   }
 
   const char* path() const { return path_.c_str(); }
+  double window_lufs(size_t i) const { return windows_[i].lufs; }
   void print_stats(size_t frames, size_t win, const RenderOpts& o) const {
     if (!stats_) return;
     const double n = 2.0 * static_cast<double>(frames);
@@ -497,10 +577,23 @@ bool render_blocks(ms::engine::Engine& engine, const RenderOpts& o, size_t frame
   return true;
 }
 
+// Every tap's loudness beside the mix's, a line per window.
+void print_balance(const RenderOpts& o, const std::deque<RenderFile>& files, size_t frames, size_t win) {
+  std::printf("\nLUFS per window\n%9s", "mix");
+  for (const auto& t : o.taps) std::printf(" %9.9s", t.name.c_str());
+  for (size_t i = 0; i * win < frames; ++i) {
+    std::printf("\n");
+    for (const RenderFile& f : files) std::printf("%9.1f ", f.window_lufs(i));
+    std::printf(" %.1fs", o.start_sec + static_cast<double>(i * win) / o.rate);
+  }
+  std::printf("\n");
+}
+
 bool render_files(ms::engine::Engine& engine, const RenderOpts& o, size_t frames, size_t win,
                   MidiFeed& midi, size_t skip) {
   std::deque<RenderFile> files;
-  files.emplace_back(o.out_path, 2, o.stats);
+  const bool balance = o.taps.size() > 1;
+  files.emplace_back(o.out_path, 2, o.stats || balance);
   for (const auto& t : o.taps) {
     auto path = std::filesystem::path(o.out_path).replace_extension("." + t.name + ".wav");
     files.emplace_back(path.string(), t.nodes.size(), true);
@@ -521,6 +614,7 @@ bool render_files(ms::engine::Engine& engine, const RenderOpts& o, size_t frames
                 tap.stereo ? "stereo" : "mono", files[t + 1].path());
     files[t + 1].print_stats(frames, win, o);
   }
+  if (balance) print_balance(o, files, frames, win);
   return true;
 }
 
@@ -854,7 +948,7 @@ int main(int argc, char** argv) {
   if (cmd == "plugins") return cmd_plugins(argc, argv);
   if (argc < 3) return usage();
   const std::string patch = argv[2];
-  if (cmd == "check") return cmd_check(patch);
+  if (cmd == "check") return cmd_check(patch, argc, argv);
   if (cmd == "render") return cmd_render(patch, argc, argv);
   if (cmd == "play") return cmd_play(patch, argc, argv);
   return usage();
