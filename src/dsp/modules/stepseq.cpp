@@ -36,7 +36,7 @@ class StepSeq final : public Module {
       l = std::isfinite(l) ? std::clamp(std::round(l), 1.0,
           static_cast<double>(std::numeric_limits<int>::max())) : 1.0;
     dir_ = cfg_enum(cfg, "dir", kDirs);
-    rng_ = cfg_seed(cfg);
+    rng_.seed(cfg_seed(cfg));
   }
   void process(const float* ins, float* outs) override {
     const int len = live_len(ins[2]);
@@ -58,7 +58,7 @@ class StepSeq final : public Module {
   }
   void copy_state_from(const Module& other) override {
     const auto& o = static_cast<const StepSeq&>(other);
-    rng_ = o.rng_; index_ = o.index_; direction_ = o.direction_; tick_ = o.tick_;
+    rng_.carry(o.rng_); index_ = o.index_; direction_ = o.direction_; tick_ = o.tick_;
     active_ = o.active_; clock_edge_ = o.clock_edge_; reset_edge_ = o.reset_edge_;
   }
  private:
@@ -101,7 +101,7 @@ class StepSeq final : public Module {
       case 0: return (index_ + 1) % len;
       case 1: return index_ < 0 ? len - 1 : (index_ + len - 1) % len;
       case 2: return pingpong(len);
-      default: return static_cast<int>(xorshift32(rng_) % static_cast<std::uint32_t>(len));
+      default: return static_cast<int>(xorshift32(rng_.state) % static_cast<std::uint32_t>(len));
     }
   }
   int pingpong(int len) {
@@ -124,7 +124,7 @@ class StepSeq final : public Module {
   std::vector<double> lens_;
   std::vector<double> ties_;
   std::vector<double> vels_;
-  std::uint32_t rng_ = 0x9E3779B9u;
+  SeededRng rng_;
   int dir_ = 0, index_ = -1, direction_ = 1, tick_ = 0;
   bool active_ = false;
   RisingEdge clock_edge_, reset_edge_;

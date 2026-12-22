@@ -53,12 +53,12 @@ void embed(const dsl::PatchAst& ast, dsl::ModuleDecl& m, const dsl::ParamDecl& p
       m.file.empty() ? std::filesystem::path(patch_dir)
                      : std::filesystem::path(m.file).parent_path();
   const std::string path = (dir / pf.value.str).lexically_normal().string();
+  if (std::find(files.begin(), files.end(), path) == files.end()) files.push_back(path);
   std::string text;
   if (!read(path, text)) {
     errors.push_back({pf.line, pf.col, "cannot read tracker file '" + path + "'", m.file});
     return;
   }
-  if (std::find(files.begin(), files.end(), path) == files.end()) files.push_back(path);
   io::TrkParse song = io::parse_trk(text);
   for (Diag d : song.errors) {
     d.file = path;

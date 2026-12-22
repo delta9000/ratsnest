@@ -165,12 +165,8 @@ bool to_value(std::string_view s, float& out) {
     const std::string v = s.back() == 'v' ? std::string(s) : std::string(s) + "v";
     if (!dsl::note_num(v, d)) return false;
   } else {
-    const std::string str(s);
-    char* end = nullptr;
-    d = std::strtod(str.c_str(), &end);
-    if (str.empty() || end != str.c_str() + str.size() || !std::isfinite(d) ||
-        std::abs(d) > 1e6)
-      return false;
+    const size_t n = dsl::scan_number(s, d);
+    if (n == 0 || n != s.size() || !std::isfinite(d) || std::abs(d) > 1e6) return false;
   }
   out = static_cast<float>(d);
   return true;

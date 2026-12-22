@@ -226,14 +226,15 @@ class DcBlocker {
 // Marsaglia xorshift32; see docs/attribution.md. Zero state is forbidden.
 class Rng {
  public:
-  explicit Rng(uint32_t seed = 1u) : s_(seed ? seed : 1u) {}
-  void seed(uint32_t s) { s_ = s ? s : 1u; }
+  explicit Rng(uint32_t s = 1u) { seed(s); }
+  void seed(uint32_t s) { rng_.seed(s ? s : 1u); }
+  void carry(const Rng& o) { rng_.carry(o.rng_); }
   float bipolar() {
-    return static_cast<float>(xorshift32(s_)) * (2.0f / 4294967296.0f) - 1.0f;
+    return static_cast<float>(xorshift32(rng_.state)) * (2.0f / 4294967296.0f) - 1.0f;
   }
 
  private:
-  uint32_t s_;
+  SeededRng rng_;
 };
 
 // Noise-burst pluck exciter (Rings Plucker): a period-scaled white-noise
@@ -280,7 +281,7 @@ class Plucker {
   void copy_from(const Plucker& o) {
     comb_.copy_from(o.comb_);
     svf_ = o.svf_;
-    rng_ = o.rng_;
+    rng_.carry(o.rng_);
     remaining_ = o.remaining_;
     comb_period_ = o.comb_period_;
     comb_gain_ = o.comb_gain_;

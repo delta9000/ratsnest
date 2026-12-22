@@ -459,13 +459,15 @@ ParamMap bind_params(Ctx& ctx, const dsl::ModuleDecl& decl, const std::string& p
   return params;
 }
 
-// Prefix every body name (and every config value naming one) with `inst.`.
+// Prefix every body name with `inst.`, and the module a voice's `notes:` names.
+// Other identifiers are enum values: `saw = vco { wave: saw }` keeps its wave.
 void stamp_body(dsl::PatchAst& body, const std::string& inst, const std::string& body_file) {
   std::unordered_set<std::string> internal;
   for (const auto& m : body.modules) internal.insert(m.name);
   for (auto& m : body.modules) {
     for (auto& p : m.params)
-      if (p.value.kind == dsl::Value::Kind::Ident && internal.count(p.value.str))
+      if (m.type == "voice" && p.value.kind == dsl::Value::Kind::Ident &&
+          internal.count(p.value.str))
         p.value.str = inst + "." + p.value.str;
     m.name = inst + "." + m.name;
     if (m.file.empty()) m.file = body_file;
@@ -537,6 +539,7 @@ const dsl::PatchAst* load_file(Ctx& ctx, const std::string& path, const dsl::Par
                                const std::string& file) {
   auto it = ctx.cache.find(path);
   if (it != ctx.cache.end()) return &it->second;
+  if (ctx.file_set.insert(path).second) ctx.files.push_back(path);
   std::string src;
   if (!ctx.read(path, src)) {
     ctx.err(file, pf.line, pf.col, "cannot read subpatch '" + path + "'");
@@ -547,7 +550,6 @@ const dsl::PatchAst* load_file(Ctx& ctx, const std::string& path, const dsl::Par
     for (const auto& d : pr.errors) ctx.err(path, d.line, d.col, d.msg);
     return nullptr;
   }
-  if (ctx.file_set.insert(path).second) ctx.files.push_back(path);
   return &ctx.cache.emplace(path, std::move(pr.ast)).first->second;
 }
 
@@ -726,9 +728,9 @@ SubExpansion expand_subs(dsl::PatchAst& ast, const std::string& patch_dir,
     handle_demo(ctx, "", work, /*top=*/true);
     if (!ctx.failed()) Splice(ctx, "", "", "", top).run(work, work);
   }
+  out.files = std::move(ctx.files);  // on failure too: the fix may be in one
   if (!ctx.failed()) {
     ast = std::move(work);
-    out.files = std::move(ctx.files);
     out.outputs = std::move(ctx.outputs);
   }
   return out;

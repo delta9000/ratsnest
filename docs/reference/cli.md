@@ -111,7 +111,8 @@ boundary clamps output to ±1; nothing inside the graph does.
   are unchanged carry their state across (filter memory, envelope phase,
   sequencer and tracker position).
 - A patch that fails to parse or compile prints `file:line:col` errors and
-  the previous graph keeps playing (design rule 6).
+  the previous graph keeps playing (design rule 6). The files that edit
+  names are watched too, so fixing the mistake in a `.sub` or `.trk` reloads.
 - A folder that is deleted or replaced (a git checkout) is watched again when
   its path comes back, and its files reload.
 

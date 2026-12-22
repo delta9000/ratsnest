@@ -1,5 +1,6 @@
 #pragma once
 #include <chrono>
+#include <memory>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -34,6 +35,22 @@ class PatchWatcher {
   std::vector<DirWatch> watches_;
   bool pending_ = false;
   std::chrono::steady_clock::time_point deadline_{};
+};
+
+// What a live session watches: the patch plus the files its last load named.
+class WatchList {
+ public:
+  explicit WatchList(std::string patch);
+  // `keep` holds on to the files already watched: until an edit takes, the
+  // graph playing still comes from them, and the mistake may be in the new ones.
+  void set(std::vector<std::string> files, bool keep = false);
+  bool ok() const { return watcher_->ok(); }
+  bool poll_changed(int timeout_ms) { return watcher_->poll_changed(timeout_ms); }
+
+ private:
+  std::vector<std::string> paths_;  // sorted
+  std::string patch_;
+  std::unique_ptr<PatchWatcher> watcher_;
 };
 
 }  // namespace ms::io

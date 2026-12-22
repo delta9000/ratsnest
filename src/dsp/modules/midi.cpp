@@ -120,9 +120,22 @@ class Midi final : public Module {
       cc_target_[k] = o.cc_target_[k];
       cc_val_[k] = o.cc_val_[k];
     }
+    drop_untracked(o);
   }
 
  private:
+  // After an edit to `voices` or `channel`, lets go of the notes whose
+  // note-off this layout would not match to a voice, so none hangs. Mono to
+  // poly keeps the sounding note, in voice 0.
+  void drop_untracked(const Midi& o) {
+    const bool rechanneled = channel_ != o.channel_ && channel_ != 0;
+    if (rechanneled) pedal_ = false;
+    if (!rechanneled && voices_ == o.voices_) return;
+    stack_n_ = 0;
+    for (int i = rechanneled || voices_ == 1 ? 0 : voices_; i < kMaxVoices; ++i)
+      gate_[i] = sustained_[i] = false;
+  }
+
   static float note_voct(int note) { return static_cast<float>(note - 57) / 12.f; }
   static float vel_norm(int vel) { return static_cast<float>(vel) / 127.f; }
 
@@ -273,6 +286,8 @@ class Midi final : public Module {
         if (stack_[i].note < stack_[sel].note) sel = i;
     }
     gate_[0] = true;  // legato: never gaps (restore does not retrigger)
+    note_[0] = stack_[sel].note;  // these two only for a reload into poly
+    sustained_[0] = stack_[sel].released;
     voct_[0] = note_voct(stack_[sel].note);
     vel_[0] = stack_[sel].vel;
   }

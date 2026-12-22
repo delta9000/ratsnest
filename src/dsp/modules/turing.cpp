@@ -18,8 +18,9 @@ constexpr OutputInfo kOuts[] = {{"out"}, {"trig"}, {"bit1"}, {"bit2"},
 class Turing final : public Module {
  public:
   void init(double, const Config& cfg) override {
-    rng_ = cfg_seed(cfg);
-    reg_ = static_cast<std::uint16_t>(rng_ ^ (rng_ >> 16));
+    const std::uint32_t seed = cfg_seed(cfg);
+    rng_.seed(seed);
+    reg_ = static_cast<std::uint16_t>(seed ^ (seed >> 16));
   }
   void process(const float* ins, float* outs) override {
     const bool rising = clock_edge_(ins[0]);
@@ -45,11 +46,11 @@ class Turing final : public Module {
   }
   void copy_state_from(const Module& other) override {
     const auto& o = static_cast<const Turing&>(other);
-    rng_ = o.rng_; reg_ = o.reg_; clock_edge_ = o.clock_edge_;
+    rng_.carry(o.rng_); reg_ = o.reg_; clock_edge_ = o.clock_edge_;
  }
  private:
-  float draw() { return unit_float(xorshift32(rng_)); }
-  std::uint32_t rng_ = 0x9E3779B9u;
+  float draw() { return unit_float(xorshift32(rng_.state)); }
+  SeededRng rng_;
   std::uint16_t reg_ = 1;
   RisingEdge clock_edge_;
 };

@@ -226,3 +226,25 @@ TEST_CASE("sampler: pitching up does not fold partials back below Nyquist") {
   CHECK(tone(play(fast.string(), 0.0f, 2000, 4800), 18000.0, 48000.0) < kFloor);
   for (const auto& f : {hp, lp, fast}) std::filesystem::remove(f);
 }
+
+TEST_CASE("sampler: an edit that makes it playable starts it without a trig") {
+  auto path = write_fixture("ratsnest_edit.wav", std::vector<float>(1000, 0.5f), 48000);
+  auto shorter = write_fixture("ratsnest_edit_short.wav", std::vector<float>(100, 0.5f), 48000);
+  const float ins[3] = {0.0f, 0.0f, 1.0f};
+  auto after = [&](const std::string& f0, const char* loop0, const std::string& f1,
+                   const char* loop1) {
+    auto a = make_sampler(f0, loop0), b = make_sampler(f1, loop1);
+    float outs[2];
+    for (int i = 0; i < 2500; ++i) a->process(ins, outs);
+    b->copy_state_from(*a);
+    for (int i = 0; i < 500; ++i) b->process(ins, outs);
+    return outs[0];
+  };
+  const std::string p = path.string();
+  CHECK(after("missing.wav", "on", p, "on") == doctest::Approx(0.5f));  // file name fixed
+  CHECK(after(p, "off", p, "on") == doctest::Approx(0.5f));             // loop turned on
+  CHECK(after(p, "on", shorter.string(), "on") == doctest::Approx(0.5f));
+  CHECK(after(p, "off", p, "off") == 0.0f);  // a finished one-shot stays finished
+  std::filesystem::remove(path);
+  std::filesystem::remove(shorter);
+}

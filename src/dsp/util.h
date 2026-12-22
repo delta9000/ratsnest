@@ -123,4 +123,18 @@ inline std::uint32_t cfg_seed(const Config& cfg) {
   return s ? s : 0x9E3779B9u;
 }
 
+// A module's random stream. A hot reload carries it on where it was, unless
+// the edit changed the seed: then the new seed's stream starts.
+class SeededRng {
+ public:
+  void seed(std::uint32_t s) { seed_ = state = s; }
+  void carry(const SeededRng& o) {
+    if (seed_ == o.seed_) state = o.state;
+  }
+  std::uint32_t state = 0x9E3779B9u;  // never zero
+
+ private:
+  std::uint32_t seed_ = 0x9E3779B9u;
+};
+
 }  // namespace ms::dsp
