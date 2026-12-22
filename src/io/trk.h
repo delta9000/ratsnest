@@ -2,6 +2,7 @@
 // The `.trk` song format read by the `tracker` module; see
 // docs/superpowers/specs/2026-10-21-tracker-design.md. Parsing and flattening
 // run off the audio thread; the result is plain arrays the module indexes.
+#include <string>
 #include <string_view>
 #include <vector>
 #include "dsl/diag.h"
@@ -37,7 +38,9 @@ struct TrkSong {
 
 struct TrkParse {
   TrkSong song;
-  Diags errors;  // the first error, with line:col; file left empty
+  Diags errors;    // the first error, with line:col; file left empty
+  Diags warnings;  // what is legal but probably not meant, without errors
+  std::vector<std::string> track_names, pattern_names;
   bool ok() const { return errors.empty(); }
 };
 

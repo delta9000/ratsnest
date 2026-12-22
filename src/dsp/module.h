@@ -25,6 +25,7 @@ struct ConfigInfo {
   const char* const* enum_vals;
   ConfigKind kind = ConfigKind::Number;
   double def = 0.0;  // a Number config's default, where code outside the module needs it
+  bool per_voice = true;  // a `seed`: each voice of a group draws its own stream
 };
 struct OutputInfo { const char* name; };
 

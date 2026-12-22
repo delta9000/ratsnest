@@ -7,6 +7,7 @@ usage error.
 
 ```text
 ratsnest check    <patch>
+ratsnest check    <song.trk> [--notes]
 ratsnest render   <patch> [options]
 ratsnest play     <patch> [options]
 ratsnest describe [module_type]
@@ -28,9 +29,21 @@ Parses, expands subpatches and voice groups, and type-checks the patch
 without running it. Errors print as `file:line:col: error: ...`; a
 misspelled module, port, parameter, enum value or subpatch port comes with
 its closest valid name. A mistake in a `.trk` file reports against that file.
-Warns (without failing) when nothing is cabled into `out`. Exits 1 on any
+Warns (without failing) when nothing is cabled into `out`, and about
+patterns never played or notes left ringing in a tracker song
+([Warnings](tracker-format.md#warnings)). Exits 1 on any
 error. A clean check establishes that the patch is valid, not that it sounds
 right.
+
+```sh
+ratsnest check song.trk            # length, steps, and each track's notes
+ratsnest check song.trk --notes    # every note: track, pitch, velocity, rows, place
+```
+
+A tracker song can be checked on its own. It prints the song's length in rows
+and steps, and per track the number of notes, the range and the longest note
+with where it starts. `--notes` lists the notes as the synth will play them,
+after every copy, transposition and overlay.
 
 ## `render`
 
@@ -50,6 +63,7 @@ deterministic: the same patch, options and seeds give the same bytes
 | `--rate <hz>` | `48000` | Sample rate. Modules sound the same at any rate ([Signal conventions](patch-syntax.md#signal-conventions)). |
 | `--bits 16\|24\|32` | `32` | `32` is float and keeps headroom above 0 dBFS. `16`/`24` write integer PCM with TPDF dither from a fixed seed, so a take's bytes repeat. |
 | `--stats [<dur>]` | window `10s` | Print peak (dBFS), true peak (dBTP), integrated loudness (LUFS, ITU-R BS.1770-4 gating), loudness range (LU, EBU Tech 3342), RMS and DC, then a timeline of RMS, peak and LUFS per window. |
+| `--tap 'NAME=node->node'` | | The same, for what the patch's own cables carry from one node to another, after their gains. Either side may be left out: `--tap 'verb=->rev'` is all that enters `rev`. |
 | `--tap NAME[=node[.port]]` | | Also write `<out-stem>.NAME.wav` from that endpoint and print its own stats table. Repeatable. `NAME` alone taps the node of that name. |
 | `--midi <file.mid>` | | Play a Standard MIDI File (format 0 or 1, any tempo map) into every `midi` module, each event on its own sample. Without it, `midi` modules output their defaults offline. |
 
@@ -62,6 +76,14 @@ and `..`:
 ```sh
 ratsnest render x.patch -o take.wav --stats 8s --tap kick --tap pad=pad_s
 # writes take.wav, take.kick.wav and take.pad.wav
+```
+
+An arrow taps cables instead, so it hears a part at the level it has in the
+mix. With two or more taps a last table puts the loudness of each beside the
+mix's, a line per window:
+
+```sh
+ratsnest render x.patch -o take.wav --stats 8s --tap 'kick=kick_s->bus' --tap 'pad=pad_s->bus'
 ```
 
 Example `--stats` output:
@@ -162,7 +184,7 @@ with their range, current value and that value as a `p` base. See
 | `test` | build, then `ctest --test-dir build --output-on-failure` |
 | `test-san` | the tests under ASan + UBSan in `build-san/` |
 | `ci` | warnings-as-errors build and tests in `build-ci/`, after `test-san` |
-| `check -- <patch>` | `ratsnest check` |
+| `check -- <patch or .trk>` | `ratsnest check` |
 | `check-all` | `ratsnest check` on every `.patch` and `.sub` under `patches/` |
 | `render -- <patch> [opts]` | `ratsnest render` |
 | `play -- <patch> [opts]` | `ratsnest play` |

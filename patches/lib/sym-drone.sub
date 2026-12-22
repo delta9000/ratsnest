@@ -1,6 +1,8 @@
 # sym-drone.sub -- dual sympathetic Karplus strings + slow phaser.
 # Root + fifth, coupled at 0.08, long tails: the kosmische floor.
 # Single pitch in, so frozen grains derived from it stay in tune.
+# A strike dies away (gone in ~15 s at `damp: 0.93`); `hold: 1` bows both
+# strings with quiet noise, so the drone never stops, struck or not.
 tune   = param { default: E2 }
 damp   = param { default: 0.84 }
 damp2  = param { default: 0.88 }
@@ -9,6 +11,7 @@ pos2   = param { default: 0.35 }
 prate  = param { default: 0.18 }
 pdepth = param { default: 0.45 }
 pfb    = param { default: 0.15 }
+hold   = param { default: 0 }
 
 trig  = input {}
 root  = input { default: 0 }
@@ -25,6 +28,11 @@ root -> d.v_oct
 trig -> d2.strike
 fifth -> d2.v_oct
 d.out -> d2.in : 0.08
+bow = noise { color: pink, seed: 23 }
+bow_amp = vca { gain: hold }
+bow -> bow_amp.in : 0.05
+bow_amp -> d.in
+bow_amp -> d2.in
 
 drift = lfo { freq: 0.04hz, wave: sine }
 drift -> d.v_oct : 0.004

@@ -78,7 +78,8 @@ hard to write:
   where a semitone move would leave it.
 - **Made patterns** (`back = riff rev`) and **turns** (`riff%4:back`) vary a
   phrase by rule, so a part can answer or echo itself without a second copy
-  to keep in step when the first one changes.
+  to keep in step when the first one changes. Rows written on a made pattern
+  edit it, so a new ending costs two rows.
 - **Lanes**, **note lengths**, **ramps** and **sub-row timing** (`x@.15`,
   `x*3`, `x?.5`) write rhythm and feel in the cell instead of in extra
   patch modules.

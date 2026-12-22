@@ -44,8 +44,14 @@ cc -> tc.clock
 qa = quant { scale: [0, 2, 3, 5, 7, 8, 10], root: 7, mode: clock }
 qb = quant { scale: [0, 2, 3, 5, 7, 8, 10], root: 7, mode: clock }
 qc = quant { scale: [0, 2, 3, 5, 7, 8, 10], root: 7, mode: clock }
+# Short registers repeat inside turing's byte; taking the repeat back out keeps
+# the narrow range (0..0.75 and 0..0.18 octaves) this piece was written with.
 ta -> qa.in : 1.5
+ta.bit8 -> qa.in : -0.752941
 tb -> qb.in : 1.5
+tb.bit6 -> qb.in : -0.188235
+tb.bit7 -> qb.in : -0.376471
+tb.bit8 -> qb.in : -0.752941
 tc -> qc.in : 1.0
 0.58 -> qa.transpose
 0.25 -> qb.transpose
@@ -125,6 +131,7 @@ eu = euclid { steps: 13, hits: 5, rot: 2 }
 mclk -> eu.clock
 qm = quant { scale: [0, 2, 3, 5, 7, 8, 10], root: 7, mode: clock }
 ta -> qm.in : 1.2
+ta.bit8 -> qm.in : -0.602353
 1.0 -> qm.transpose
 eu.trig -> qm.clock
 mallet = sub { file: "../lib/mallet.sub", tune: A3, decay: 0.9s }

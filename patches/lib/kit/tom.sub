@@ -4,6 +4,7 @@
 tune   = param { default: 140hz }   # fundamental; instance per tom
 decay  = param { default: 0.6 }     # 0..1 ring amount onto modal.damping
 bend   = param { default: 0.3 }     # skin-tension bloop, octaves
+dyn    = param { default: 0.5 }    # how far a soft accent drops: 0.5 = 6 dB, 1 = to silence
 trig   = input {}
 accent = input { default: 0.7 }
 main   = output {}
@@ -22,9 +23,10 @@ penv = func { rise: 0.0003, fall: 0.08 }
 trig -> penv.trig
 penv -> body.v_oct : bend
 
-lvl = vca { gain: 0.5 }
+lvl = vca { gain: 1 }
 body -> lvl.in
-acc -> lvl.cv : 0.5
+acc -> lvl.cv : dyn        # gain = 1 - dyn * (1 - acc)
+dyn -> lvl.cv : -1
 lvl -> main.in : 1.7
 
 # Audition: `mise run play -- patches/lib/kit/tom.sub`

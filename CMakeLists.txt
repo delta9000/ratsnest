@@ -160,6 +160,12 @@ add_test(NAME cli_render
 add_test(NAME cli_check_rejects_bad_patch
   COMMAND ratsnest check ${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt)
 set_tests_properties(cli_check_rejects_bad_patch PROPERTIES WILL_FAIL TRUE)
+add_test(NAME cli_check_song
+  COMMAND ratsnest check ${CMAKE_CURRENT_SOURCE_DIR}/patches/tutorial/first-song.trk)
+set_tests_properties(cli_check_song PROPERTIES PASS_REGULAR_EXPRESSION "[0-9]+ rows in [0-9]+ steps.*longest")
+add_test(NAME cli_check_song_notes
+  COMMAND ratsnest check ${CMAKE_CURRENT_SOURCE_DIR}/patches/tutorial/first-song.trk --notes)
+set_tests_properties(cli_check_song_notes PROPERTIES PASS_REGULAR_EXPRESSION "vel [0-9.]+ +[0-9]+ row\\(s\\)  row 0 ")
 
 # SysEx voice converter (tools/syx2patch.py): unit tests plus a synthesized
 # 32-voice bank converted, checked and rendered by this build's binary.

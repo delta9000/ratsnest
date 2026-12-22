@@ -379,3 +379,26 @@ TEST_CASE("stepseq keeps its position in range when live length shrinks") {
     }
   }
 }
+
+TEST_CASE("turing spans its range and keeps its period at any length") {
+  for (int len = 1; len <= 16; ++len) {
+    CAPTURE(len);
+    float top = 0.0f;
+    for (int seed = 1; seed <= 40; ++seed) {
+      auto m = make("turing", {{"seed", number(seed)}});
+      float ins[5] = {0.0f, 0.0f, 0.0f, static_cast<float>(len), 0.0f};
+      float out[10] = {};
+      std::vector<float> y;
+      for (int i = 0; i < 80; ++i) {
+        ins[0] = 1.0f;
+        m->process(ins, out);
+        y.push_back(out[0]);
+        ins[0] = 0.0f;
+        m->process(ins, out);
+      }
+      for (size_t i = 16; i + static_cast<size_t>(len) < y.size(); ++i) REQUIRE(y[i] == y[i + static_cast<size_t>(len)]);
+      top = std::max(top, *std::max_element(y.begin() + 16, y.end()));
+    }
+    CHECK(top > 0.9f);
+  }
+}

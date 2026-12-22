@@ -135,8 +135,15 @@ class Expander {
   // Resolve the group's `notes:` module: its voice count and bank stems.
   void bind_notes(const dsl::ModuleDecl& voice, Group& g) {
     const dsl::ParamDecl* notes = find_param(voice, "notes");
+    if (const dsl::ParamDecl* n = find_param(voice, "n"); n && !notes) {  // plain copies, no bank
+      g.n = count_of(*n);
+      if (g.n < 1 || g.n > dsp::kBankWidth)
+        err(n->line, n->col, "voice '" + voice.name + "' n must be 1.." + std::to_string(dsp::kBankWidth), voice.file);
+      g.n = std::clamp(g.n, 1, dsp::kBankWidth);
+      return;
+    }
     if (!notes || notes->value.kind != dsl::Value::Kind::Ident) {
-      err(voice.line, voice.col, "voice '" + voice.name + "' requires 'notes:' naming a bank module",
+      err(voice.line, voice.col, "voice '" + voice.name + "' requires 'notes:' naming a bank module, or 'n:' for plain copies",
           voice.file);
       return;
     }
@@ -200,6 +207,18 @@ class Expander {
             groups_[gn].file);
   }
 
+  // Voice i's own random stream: the declared seed (else the default 1) moved
+  // on by a prime, so it does not land on a neighbour's small seed. Voice 0
+  // keeps the seed as written.
+  static void reseed(dsl::ModuleDecl& m, int i) {
+    const dsp::ModuleInfo* info = dsp::find_module(m.type);
+    const dsp::ConfigInfo* c = info ? info->config("seed") : nullptr;
+    if (!c || !c->per_voice) return;
+    auto p = std::find_if(m.params.begin(), m.params.end(), [](const auto& x) { return x.name == "seed"; });
+    if (p == m.params.end()) p = m.params.insert(p, {"seed", {dsl::Value::Kind::Num, 1.0, {}, {}}, m.line, m.col});
+    if (p->value.kind == dsl::Value::Kind::Num) p->value.num = std::abs(p->value.num) + 7919.0 * i;
+  }
+
   // Each member once per voice as `<member>#<i>`; voice decls dropped.
   std::vector<dsl::ModuleDecl> stamp_members() {
     std::vector<dsl::ModuleDecl> out;
@@ -210,6 +229,7 @@ class Expander {
       for (int i = 0; i < groups_[mg->second].n; ++i) {
         dsl::ModuleDecl copy = m;
         copy.name = m.name + "#" + std::to_string(i);
+        if (i > 0) reseed(copy, i);
         out.push_back(std::move(copy));
       }
     }

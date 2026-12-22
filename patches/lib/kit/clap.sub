@@ -3,6 +3,7 @@
 # modal voices' 0..1 ring amount.
 tune   = param { default: 1.1khz }  # bandpass centre
 decay  = param { default: 0.15s }   # tail length, seconds
+dyn    = param { default: 0.5 }    # how far a soft accent drops: 0.5 = 6 dB, 1 = to silence
 trig   = input {}
 accent = input { default: 0.7 }
 main   = output {}
@@ -42,9 +43,10 @@ cbp.bp -> amp.in
 benv -> amp.cv
 tenv -> amp.cv : 0.35
 
-lvl = vca { gain: 0.5 }
+lvl = vca { gain: 1 }
 amp -> lvl.in
-acc -> lvl.cv : 0.5
+acc -> lvl.cv : dyn        # gain = 1 - dyn * (1 - acc)
+dyn -> lvl.cv : -1
 lvl -> main.in : 2.0
 
 # Audition: `mise run play -- patches/lib/kit/clap.sub`

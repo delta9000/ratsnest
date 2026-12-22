@@ -153,3 +153,20 @@ TEST_CASE("tap: names must be distinct plain file-name parts") {
   const std::string dup = graph::check_taps({parse_tap("kick"), parse_tap("kick=bd")});
   CHECK(dup.find("'kick' is given twice") != std::string::npos);
 }
+
+TEST_CASE("tap: node -> node is the cables between them, after their gains") {
+  std::vector<graph::Tap> taps{graph::parse_tap("in=osc -> amp"), graph::parse_tap("all= -> amp"),
+                               graph::parse_tap("osc"), graph::parse_tap("dly"), graph::parse_tap("mix=bus->out")};
+  const Run run = render(taps, 4800);
+  CHECK_FALSE(taps[0].stereo);
+  CHECK(taps[4].stereo);
+  CHECK(run.taps[8] == run.l);
+  CHECK(run.taps[9] == run.r);
+  for (size_t i = 1; i < 4800; ++i) {
+    REQUIRE(run.taps[0][i] == run.taps[4][i] * 0.5f);
+    REQUIRE(run.taps[2][i] == doctest::Approx(run.taps[4][i] * 0.5f + run.taps[6][i] * 0.25f).epsilon(1e-3));
+  }
+  auto b = graph::build_patch(kPatch, "t.patch", 48000.0);
+  std::vector<graph::Tap> bad{graph::parse_tap("x=osc->bus")};
+  CHECK(graph::add_taps(b, kPatch, "t.patch", 48000.0, bad).find("no cable") != std::string::npos);
+}

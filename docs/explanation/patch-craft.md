@@ -432,11 +432,15 @@ counter-line in chord degrees through `quant`):
   `^N` moves a whole key change. `len 1` on a drum or pluck track and
   `lane hat x.x. 9x5x` write rhythm without an `off` row per hit; a trailing
   `>` ramps a level across a build. `pattern verse 4x16` lets labels read
-  `3:06`. The full list is [Tracker file format](../reference/tracker-format.md#composing-features).
+  `3:06`. A phrase that comes back changed is a copy with the change written
+  on it (`pattern b = a`, then the rows that differ). The full list is [Tracker file format](../reference/tracker-format.md#composing-features).
 
 - **No wrap hazard.** Without `|:` the song ends after its last row (gates
   fall, `end` goes high), so the guard-step arithmetic of the arrangement
   grid section is unnecessary. Add `|:` only for an endless loop.
+- **Proofread without rendering.** `ratsnest check song.trk` gives the length
+  in rows and each track's range and longest note (a note of 200 rows is a
+  missing length); `--notes` lists every note.
 - **Edit while it plays.** `play` watches the `.trk` files; a save keeps the
   current order step and row. A typo reports `song.trk:line:col` and the last
   good version keeps playing.

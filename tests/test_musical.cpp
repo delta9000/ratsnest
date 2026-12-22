@@ -629,3 +629,17 @@ TEST_CASE("transport follow: midi sounds a step it is located onto") {
   CHECK(r.output("beat") == 0.f);
   CHECK(r.output("beat_phase") == doctest::Approx(.75));
 }
+
+TEST_CASE("scene end: hold stays on the last scene instead of wrapping") {
+  Rig r("scene", {{"bars", arr({1, 1})}, {"end", str("hold")}});
+  float index = 0.0f;
+  for (int bar = 0; bar < 6; ++bar) {
+    r.in[0] = 1.f;
+    r.tick();
+    index = r.out[0];
+    CHECK(r.out[1] == (bar < 2 ? 1.f : 0.f));
+    r.in[0] = 0.f;
+    r.tick();
+  }
+  CHECK(index == 1.f);
+}
