@@ -56,9 +56,26 @@ drv -> metal.in
 wash = svf { cutoff: tone, res: 0.1 }
 drv -> wash.in
 
-# Choke: slam the level shut (cv sums, gain clamps at 0), recover in 50 ms.
+# Choke: shut the output for 50 ms (cv sums, gain clamps at 0) and stop the
+# envelopes and modes meanwhile.
 chk = func { rise: 0.0005, fall: 0.05 }
 choke -> chk.trig
+# `live` is 1 from a hit until a choke, 0 after it: while 0 the envelopes
+# collapse, so the tail is gone when the output opens again. A hit on the same
+# sample as a choke wins and keeps its tail.
+hit_p = func { rise: 0, fall: 0.0002 }
+cut_p = func { rise: 0, fall: 0.0002 }
+trig -> hit_p.trig
+choke -> cut_p.trig
+live = sh {}
+hit_p -> live.in
+hit_p -> live.trig
+cut_p -> live.trig
+dead = math { op: sub, a: 1 }
+live -> dead.b
+dead -> splash.fall : -100
+dead -> tenv.fall : -100
+chk -> metal.damping : -2   # the modes stop too
 
 lvl = vca { gain: 1 }
 metal -> lvl.in : 0.12

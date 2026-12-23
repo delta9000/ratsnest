@@ -52,6 +52,51 @@ For four-bar rows, clock the form from `clk.bar` through `div { by: 4 }`.
 If every order step of the notes is one section, `song.step_trig -> form.clock`
 gives one form row per step instead.
 
+### Or: put the faders in the sections
+
+A form file counts bars on its own, so inserting four bars of verse in the
+notes means inserting four rows in the form. To make the two impossible to
+misalign, keep the levels in the notes file as one-row patterns and layer one
+into each section. A track without `note` carries four levels, and a one-row
+layer holds for as long as its section lasts:
+
+```text
+# in song.trk
+track mixa vel cva cvb cvd      # drums, bass, pad, reverb send
+
+#             drums bass pad verb
+pattern mix_intro 1 mixa
+0 |           0     0    .8  .6
+pattern mix_verse 1 mixa
+0 |           .9    .8   .6  .3
+pattern mix_big 1 mixa
+0 |           1     .9   .9  .5
+pattern mix_build 64 mixa       # as long as its section, so it can ramp
+00 |          .9    .8   .6  .3
+48 |          .     .    .6> .3>
+
+section intro chords+mix_intro
+section verse chords+line+beat+mix_verse
+section build chords+line+beat+mix_build
+section big   chords^5+line+beat+mix_big
+
+order intro verse*2 build big
+```
+
+Here `mixa` is the file's fifth track, so the faders are `song.vel5`,
+`song.cva5`, `song.cvb5` and `song.cvd5`, and each goes through step 2's slew
+like a form column. `vel` takes 0..1, which is all a level needs. The ramp in
+`mix_build` runs to the next value written on that track, the first row of
+`big`. A second track, `mixb`, gives four more parts.
+
+| Use | When |
+|---|---|
+| one-row fader patterns | Levels belong to sections. You are still reordering, repeating or resizing them. |
+| a form file | Levels move across section lines or differ between two passes of the same section, or you want the whole mix as one sheet. |
+
+The two mix: a section-level fader times a slow form column through a `math
+{ op: mult }`.
+
 ## 2. Slew each level
 
 Tracker values step. Run each form column through a `func` with no trigger,

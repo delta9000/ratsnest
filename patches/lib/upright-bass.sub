@@ -1,0 +1,151 @@
+# upright-bass.sub -- a plucked double bass, one note at a time: a `string`
+# set going by a finger-shaped pulse, a wooden body, and a hand that stops
+# the note when the gate falls. Same cables as synth-voice.sub.
+#
+#   ub = sub { file: "lib/upright-bass.sub" }
+#   song.voct2 -> ub.voct
+#   song.gate2 -> ub.gate
+#   song.vel2  -> ub.vel
+#   ub -> ub_s.in
+#
+# Inputs: `voct` (v/oct, 0 = A3; the open strings are E1v A1v D2v G2v),
+# `gate` (a rising edge plucks, high lets it ring, falling damps it), `vel`
+# (0..1, default 1: level and brightness), `level` (0..1, default 1: a fader
+# after everything, for a form lane). Output `main`: mono audio.
+#
+# A new pitch without a new gate slides the ringing string to it with no
+# pluck (a hammer-on). A tracker's one-sample gap between notes re-plucks.
+#
+# Signal: the string's own `strike` is a noise burst, which left E1 with a
+# peak of -17 dBFS and a weak fundamental, so the pluck here is one smooth
+# triangular pulse into `string.in`. The pulse is wider on low notes and on
+# soft ones, which is what keeps the level even across the neck and makes a
+# soft note darker. A short noise (`finger`) adds the fingertip. The body is
+# three resonances added to the string: air at 60 Hz (Guettler et al., 2012,
+# put a double bass's Helmholtz resonance just above that), and wood modes at
+# 110 and 155 Hz (one test bass in A. W. Brown's 2004 dissertation).
+# Sources: docs/attribution.md.
+# Their gains and Qs are chosen by hand. `bloom` dips the level at the pluck
+# and lets it swell back.
+#
+# Measured, defaults, main -> out.in at unity, one held note, vel 1:
+#              E1     A1     E2     A2     D3     G3
+#   peak dBFS  -2.9   -1.9   -1.4   -1.7   -2.1   -2.7
+#   RMS, 1 s   -16.4  -15.6  -15.2  -15.0  -15.3  -16.3
+#   cents      -1.5   -1.9   -2.9   -3.7   -4.9   -6.2
+# The cents are `string`'s own flatness (a bare `string` gives the same to
+# 0.2 cents) and are not corrected here. At E1 the fundamental is the
+# strongest partial, with the 2nd 2 dB under it and the 4th 5 dB under.
+#   - decay: -20 dB about 1.1 s after the pluck (T60 3 s); `ring` 0.35 gives
+#     a T60 of 1.6 s, 0.55 gives 5 s, 0.65 gives 7.7 s.
+#   - swell: loudest 0.10-0.13 s after the pluck.
+#   - velocity, A1, 1 / .6 / .2: RMS -15.6 / -18.9 / -27.4, and the part above
+#     300 Hz falls a further 6 and 10 dB below the whole.
+#   - gate end: 11 dB down after 50 ms, silent after `release`, no click:
+#     above 2.5 kHz the output stays under -79 dBFS while the gate falls,
+#     where the plucks reach -38 to -45.
+#   - repeated notes vary by 1.6 dB in peak, from the noise.
+#   - 96 kHz: RMS within 0.3 dB, peak within 0.7 dB.
+# The demo (velocities .7-1) peaks at -2.0 dBFS, RMS -13.9.
+#
+# Not modelled: slap, string buzz against the fingerboard, vibrato, position
+# noise, double stops (use two instances).
+
+ring    = param { default: 0.45 }    # string damping: how long a held note lasts
+bright  = param { default: 0.55 }    # string brightness at vel 0
+pos     = param { default: 0.37 }    # pluck point, 0..0.5 of the string (lower = weaker fundamental)
+finger  = param { default: 0.4 }     # fingertip noise
+body    = param { default: 0.5 }     # body resonance level
+bloom   = param { default: 0.5 }     # level dip at the pluck, 0..1 (0 peaks at +1.5 dBFS)
+tone    = param { default: 1800hz }  # low-pass on the whole instrument
+release = param { default: 0.09 }    # seconds for the hand to stop the note
+
+voct  = input {}
+gate  = input {}
+vel   = input { default: 1 }
+level = input { default: 1 }
+main  = output {}
+
+# Pulse width: longer for low notes (0.7 octaves per octave) and soft ones.
+low = math { op: mult, b: -0.7 }
+voct -> low.a
+stretch = math { op: exp2 }
+low -> stretch.a
+wid = math { op: mult, b: 1.8 }
+stretch -> wid.a : 0.0006
+vel -> wid.b : -0.8
+pluck = func { rise: 0, fall: 0 }
+gate -> pluck.trig
+wid -> pluck.rise
+wid -> pluck.fall
+exc = vca { gain: 0 }
+pluck -> exc.in
+vel -> exc.cv
+
+# The string. The gate envelope holds its damping up; when the gate falls the
+# loop is damped and the output fades together.
+env = adsr { attack: 0, decay: 0, sustain: 1, release: release, curve: lin }
+gate -> env.gate
+str = string { seed: 3, structure: 0.25, brightness: bright, damping: 0, position: pos }
+voct -> str.v_oct
+exc -> str.in : 1.2
+env -> str.damping : ring
+vel -> str.brightness : 0.45
+voct -> str.brightness : 0.06
+
+# Fingertip noise, past the string.
+hiss = noise { color: pink, seed: 5 }
+nenv = func { rise: 0.002, fall: 0.03, curve: exp }
+gate -> nenv.trig
+nbur = vca { gain: 0 }
+hiss -> nbur.in
+nenv -> nbur.cv : finger
+tip = vca { gain: 0 }
+nbur -> tip.in
+vel -> tip.cv
+
+# The body.
+air  = svf { cutoff: 60hz, res: 0.5 }
+top  = svf { cutoff: 110hz, res: 0.6 }
+back = svf { cutoff: 155hz, res: 0.6 }
+str -> air.in
+str -> top.in
+str -> back.in
+wood = vca { gain: body }
+air.bp  -> wood.in
+top.bp  -> wood.in : 0.7
+back.bp -> wood.in : 0.4
+lp = svf { cutoff: tone }
+str  -> lp.in
+tip  -> lp.in
+wood -> lp.in
+
+# Bloom, damping hand, fader.
+dip = func { rise: 0.004, fall: 0.16 }
+gate -> dip.trig
+swell = math { op: sub, a: 1 }
+dip -> swell.b : bloom
+amp = vca { gain: 0 }
+lp.lp -> amp.in
+swell -> amp.cv
+hand = vca { gain: 0 }
+amp -> hand.in
+env -> hand.cv
+lvl = vca { gain: 0 }
+hand -> lvl.in
+level -> lvl.cv
+lvl -> main.in
+
+# Audition: a walking line in F at 132 BPM.
+# `mise run play -- patches/lib/upright-bass.sub`
+demo.clk = clock { bpm: 528 }        # sixteenths; each note is a quarter
+demo.seq = stepseq { steps: [F1v, A1v, C2v, D2v, Eb2v, D2v, C2v, A1v,
+                             Bb1v, D2v, F2v, D2v, C2v, G1v, E1v, C2v],
+                     lens:  [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+                     vels:  [.9, .7, .85, .7, .9, .7, .85, .75,
+                             .9, .7, .95, .7, .85, .7, 1, .75] }
+demo.clk -> demo.seq.clock
+demo.seq.cv -> voct
+demo.seq.gate -> gate
+demo.seq.vel -> vel
+main -> demo.out.in

@@ -37,7 +37,8 @@ Cents: `cents / 1200`. ±12 cents ≈ `±0.01`. A 1 Hz beat at 110 Hz ≈ `0.013
 Just intervals stop beating; tempered ones shimmer. On drones that matters —
 a just fifth is glassy and still, a tempered fifth pulses at ~0.6 Hz in the
 bass. Pick on purpose. `patches/lib/sym-drone.sub` uses 0.58333 by default;
-override `fifth: 0.58496` for the pure one.
+`fifth` is an input, not a param, so the pure one is a cable, not a key in the
+`sub` block: `0.58496 -> dr.fifth`.
 
 ## Chord lanes
 

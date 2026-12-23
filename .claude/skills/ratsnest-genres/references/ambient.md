@@ -35,7 +35,7 @@ five-primitive treatment; this card is the ambient dialect of it.
 | Element | Modules | Starting values |
 |---|---|---|
 | drone bed | two `vco { wave: tri }` + sine sub → `svf.lp` | 110 Hz pair, `0.0033` detune, cutoff 700 |
-| coupled drone | `sub { file: "lib/sym-drone.sub" }` | `hold: 1`, `fifth: 0.58496` (without `hold` a strike is gone in ~15 s) |
+| coupled drone | `dr = sub { file: "lib/sym-drone.sub" }` | `hold: 1`, then `0.58496 -> dr.fifth` for a pure fifth (without `hold` a strike is gone in ~15 s) |
 | events | `bern` → `modal.strike` / `string.strike` / `lpg.strike` | `prob: 0.38`, `damping: 0.88` |
 | pitch guardrail | `sh` → `quant` | scale `[0,2,5,7,9]` or `[0,1,5,7,10]` |
 | texture | `grains` with `size` 0.4–1.6 s, `density` 4–10 | `jitter: 0.9`, `spread: 0.85` |

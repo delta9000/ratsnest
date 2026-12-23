@@ -112,7 +112,9 @@ would add 400 ms to your dotted eighth. Pan the returns hard.
 Reich phasing with gear instead of tape: two sequencers on the same clock, one
 a step shorter. They realign every 240 eighths — thirty bars of slowly
 rotating relationship out of one pattern typed twice. `len` is an *input*, so
-the phasing length itself is an automation target.
+the phasing length itself is an automation target. For the tape version, where
+one player speeds up and locks in again, drift a second `transport`
+(`docs/how-to/recipes.md`, "Gradual phasing").
 
 ```text
 sq_b = stepseq { steps: [A2v, A3v, E3v, A2v, C3v, E3v, G3v, E3v,
@@ -220,8 +222,10 @@ not a 30 s probe.
    0.12 }` gating the AND makes the double-time arrive unpredictably; the
    piece stops being a machine and starts being played.
 3. **Make the delays fight.** Push the cross-feed to 0.45 with `tone: 900`.
-   It will self-oscillate into a drone; ride `feedback` from a lane and use it
-   as a section rather than an accident.
+   It self-oscillates into a drone that builds for about a minute and settles
+   near full scale (+2.5 dBFS peak, measured on move 2's pair); take the
+   returns down, ride `feedback` from a lane, and use it as a section rather
+   than an accident.
 4. **Let the sequence stop for eight bars.** The genre never does this. When
    only the delays remain, the pattern you hear is one nobody typed.
 5. **Detune the second voice by a comma, not a cent.** `0.0179` (a syntonic
