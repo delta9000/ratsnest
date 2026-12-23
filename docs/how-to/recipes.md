@@ -131,7 +131,9 @@ k -> out.in
 
 ## Guitar pedals from existing modules
 
-Several classic pedals need no new module — they compose from what's here:
+Several classic pedals need no new module — they compose from what's here.
+After any distortion, `lib/cabinet.sub` takes off the fizz above 5 kHz the way
+a guitar speaker does ([library page](../reference/subpatch-library.md#libcabinetsub)).
 
 - **Tremolo:** `lfo -> vca.cv` (1–25 Hz `lfo`; depth = cable gain).
 - **Ring mod:** `math { op: mult }` with an audio-rate carrier on the second
@@ -161,6 +163,145 @@ keep a base. `hat_model.sub` is a brighter, ring-modulated alternative with
 the same ports. The eight kit voices are listed in
 [Subpatch library](../reference/subpatch-library.md); a full groove is
 `patches/kit.patch`.
+
+## Slice a break that already swings
+
+A `sampler` with `slices: 16` cuts equal sixteenths. If the recording swings
+and the `transport` that triggers the slices has `swing` too, the swing is
+applied twice: every second hit is late inside its slice and the slice starts
+late as well. The slice before it runs out first, leaving a hole of `swing` ×
+one sixteenth (18 ms at 130 BPM and `swing: 0.16`).
+
+Cut in eighths instead. Every slice then starts on an even sixteenth, which
+swing never moves, and carries the recording's own swing inside it. The rest
+of the kit can keep the transport's:
+
+```text
+t    = transport { bpm: 130, division: 4, swing: 0.16 }
+song = tracker { file: "break.trk" }
+t.clock -> song.clock
+brk = sampler { file: "samples/break.wav", slices: 8 }   # one bar, in eighths
+song.gate1 -> brk.trig       # lane brk     x.x. x.x. x.x. x.x.
+song.cva1  -> brk.start      # lane brk.cva 0.1. 2.3. 4.5. 6.7.
+```
+
+Played in order, that gives the recording back. If you need sixteenth cuts,
+set `swing: 0` and let the break supply the feel. A break that was recorded
+straight can take sixteenth slices under a swung transport; the same short
+gaps then come with the swing.
+
+## Slides that survive `rev`
+
+A slide lane beside the notes has to be reversed by hand whenever the pattern
+is. A slur (`~A3`) needs no lane: `rev` keeps slurs as slurs. Glide only on those
+notes by asking, as each row starts, whether the gate was already up. A new
+note drops the gate for one sample, a slur does not:
+
+```text
+song = tracker { file: "acid.trk" }
+held = func { rise: 0.001, fall: 0 }   # 0 again at every new note
+song.gate1 -> held.in
+slur = sh {}                           # 1 on a slur, about 0 on a new note
+held -> slur.in
+song.row_trig -> slur.trig
+
+v = sub { file: "lib/synth-voice.sub" }
+song.voct1 -> v.voct
+song.gate1 -> v.gate
+slur -> v.pitch.rise : 0.12            # seconds per octave
+slur -> v.pitch.fall : 0.12
+```
+
+```text
+track acid note vel
+pattern riff 16
+00 | A2 .9
+02 | C3
+03 | ~A3             # slides up a sixth, 90 ms
+04 | off
+06 | E3              # after a rest: no slide
+08 | D3
+10 | ~G3             # slides
+12 | A2:2
+14 | C3:2
+pattern back = riff rev
+order riff back
+```
+
+`v.pitch` is the glide slew inside `synth-voice.sub`; leave its `glide` param
+at 0. The `held` slew matters: with the bare gate, a note that follows a rest
+slides too, because its gate rises on the same sample as the row. A new note
+written late with `@.3` while the last one is still sounding also slides,
+since the gate is still up when its row starts.
+
+## Hit film times
+
+Cues given in seconds need a clock that counts seconds. Give them their own
+tracker beside the song's, one row per tenth of a second:
+
+```text
+tick = clock { bpm: 600 }                 # 10 rows a second
+cues = tracker { file: "cues.trk" }
+tick -> cues.clock
+cues.gate1 -> boom.trig
+```
+
+```text
+track hit note len 1
+pattern reel1 1000        # 0:00 to 1:40; row = seconds x 10
+000 | x                   # 0:00.0
+124 | x@.5                # 0:12.45
+999 | x@.25               # 1:39.925
+pattern reel2 1000        # 1:40 to 3:20
+500 | x                   # 2:30.0
+order reel1 reel2
+```
+
+`@.5` lands a hit between two rows, so any time can be written. A pattern holds
+at most 1024 rows, which is 102.4 s; use 1000-row patterns, so that each
+starts on a round 100 s, and list them in `order`. The music keeps its own
+`transport` and tempo.
+
+## Gradual phasing
+
+Two players on one riff, the second pulling ahead until it locks in a
+sixteenth early, as in Steve Reich's tape and piano phasing. Give each player
+a `transport` and add a little tempo to the second for a counted number of
+bars:
+
+```text
+a    = transport { bpm: 144, beats: 3, division: 4 }
+b    = transport { bpm: 144, beats: 3, division: 4 }
+form = tracker { file: "phase-form.trk" }
+a.bar -> form.clock                  # one form row per bar of the first player
+form.cva1 -> b.bpm                   # sums onto 144
+one = tracker { file: "riff.trk" }
+two = tracker { file: "riff.trk" }
+a.clock -> one.clock
+b.clock -> two.clock
+```
+
+```text
+# phase-form.trk
+track push cva          # bpm added to the second player
+pattern form 24
+00 | 0
+04 | 1.5                # eight bars of drift
+12 | 0                  # locked, one sixteenth ahead
+order form
+```
+
+The gain over the drift is `push / bpm` × bars × beats per bar × 4 sixteenths.
+Turned round, one sixteenth takes
+
+```text
+push = bpm / (bars x beats x 4)      # 144 / (8 x 3 x 4) = 1.5
+```
+
+For a looping 12-row riff, twelve such drifts bring the two back into unison.
+After the eight bars above the two clocks pulse on the same sample again.
+Step the value without a slew, so the bars count exactly. Any other amount of
+tempo leaves the players between sixteenths.
 
 ## A dub echo room that follows the tempo (`lib/tape-echo.sub`)
 

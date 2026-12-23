@@ -63,7 +63,7 @@ arr_main.cv -> main_lvl.in
 chords = stepseq { steps: [0, -0.33333, -0.58333, -0.16667] }
 four_bar -> chords.clock
 
-sd = sub { file: "lib/sym-drone.sub" }
+sd = sub { file: "lib/sym-drone.sub", detune: 0.008 }
 half -> sd.trig
 chords.cv -> sd.root
 

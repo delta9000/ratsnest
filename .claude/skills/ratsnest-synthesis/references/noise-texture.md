@@ -213,8 +213,11 @@ and the listener hears a synth.
   that cables sum onto — `res: 0.86` plus a `0.09` cable is 0.95, not 0.09.
 - Beds are quieter than you think. Aim for a bed 25–40 dB under the mix; if
   you can clearly hear it as a separate element, it is 10 dB too loud.
-- `delay` feedback above 1 self-oscillates and will keep growing. 0.97 with a
-  `tone` roll-off is stable; 0.99 is not, without a limiter.
+- `delay` feedback above 1 self-oscillates, then settles: a tanh in the loop
+  holds each repeat within ±1, so the output never exceeds 1 plus the input's
+  own peak. At the 1.2 maximum, one noise burst settled at −2.6 dBFS peak and a
+  ±0.5 sine left running into it at +3.1 dBFS. That is a loud, steady drone,
+  so scale it down or limit it. At 0.99 and below the tail dies away.
 - White noise fed straight into a reverb eats the whole tank. Bandpass first.
 - `follow` has no sensitivity control — scale the source at the cable, and
   remember `env` is unclamped above 1 for hot inputs.

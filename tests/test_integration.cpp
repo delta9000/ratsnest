@@ -164,6 +164,71 @@ TEST_CASE("patches/lib/poly-pad.sub takes a pitch per voice up to chord's eight"
   CHECK(voices == 8);
 }
 
+namespace {
+// Mono render of a patch that lives beside the shipped ones, so `lib/...` resolves.
+std::vector<float> render_beside_patches(const std::string& src, size_t seconds) {
+  const auto root = std::filesystem::path(__FILE__).parent_path().parent_path();
+  auto b = graph::build_patch(src, (root / "patches" / "t.patch").string(), 48000.0);
+  INFO((b.compiled.ok() ? std::string() : b.compiled.errors[0].msg));
+  REQUIRE(b.compiled.ok());
+  engine::Engine e(std::move(b.compiled.graph));
+  std::vector<float> l(48000 * seconds), r(l.size());
+  e.process(l.data(), r.data(), l.size());
+  return l;
+}
+double rms_db(const std::vector<float>& x, size_t from_s, size_t to_s) {
+  double sq = 0.0;
+  for (size_t i = from_s * 48000; i < to_s * 48000; ++i) sq += double(x[i]) * x[i];
+  return 10.0 * std::log10(sq / (double(to_s - from_s) * 48000.0) + 1e-20);
+}
+}  // namespace
+
+TEST_CASE("patches/lib/sym-drone.sub: root transposes both strings alike") {
+  // An octave on `root` must equal an octave on `tune`, second string included.
+  auto drone = [](const std::string& tune, const std::string& root) {
+    return render_beside_patches("d = sub { file: \"lib/sym-drone.sub\", tune: " + tune +
+                                 " }\nc = clock { bpm: 60 }\nc -> d.trig\n" + root +
+                                 " -> d.root\nd.aux -> out.in\n", 2);
+  };
+  const auto by_root = drone("110hz", "1"), by_tune = drone("220hz", "0");
+  float worst = 0.0f, peak = 0.0f;
+  for (size_t i = 0; i < by_root.size(); ++i) {
+    worst = std::max(worst, std::abs(by_root[i] - by_tune[i]));
+    peak = std::max(peak, std::abs(by_tune[i]));
+  }
+  CHECK(peak > 0.01f);
+  CHECK(worst < 0.01f * peak);
+}
+
+TEST_CASE("patches/lib/poly-pad.sub: a velocity ramp swells a held chord") {
+  const auto x = render_beside_patches(
+      "p = sub { file: \"lib/poly-pad.sub\", n: 1 }\n1 -> p.gate\n"
+      "ramp = func { rise: 8, fall: 8 }\n1 -> ramp.in\nramp -> p.vel\np -> out.in\n", 8);
+  CHECK(rms_db(x, 7, 8) - rms_db(x, 2, 3) > 6.0);
+}
+
+TEST_CASE("patches/lib/club-master.sub: hold_back lowers a kick-less bed, not the full band") {
+  // The same bus with the hold-back on (the default) and off: a dense bed 6 dB
+  // down and alone loses gain, the bed at full level under the kick keeps it.
+  const std::string rig =
+      "m = sub { file: \"lib/club-master.sub\", hold_back: HOLD }\nn = noise { color: pink, seed: 1 }\n"
+      "s = saturate { drive: 12 }\nn -> s.in_l\ns.out_l -> m.in_l : BED\ns.out_l -> m.in_r : BED\n"
+      "c = clock { bpm: 120 }\nk = func { rise: .001, fall: .3, curve: exp }\nc -> k.trig\n"
+      "o = vco { freq: 52hz, wave: sine }\na = vca { gain: 0 }\no -> a.in\nk -> a.cv\n"
+      "a -> m.in_l : KICK\na -> m.in_r : KICK\na -> m.side_l : KICK\na -> m.side_r : KICK\n"
+      "m.l -> out.left\nm.r -> out.right\n";
+  auto level = [&](const std::string& bed, const std::string& kick, const std::string& hold) {
+    std::string p = rig;
+    for (const auto& [k, v] : {std::pair<std::string, std::string>{"BED", bed}, {"KICK", kick}, {"HOLD", hold}})
+      for (size_t at; (at = p.find(k)) != std::string::npos;) p.replace(at, k.size(), v);
+    return rms_db(render_beside_patches(p, 8), 6, 8);
+  };
+  const double alone = level("0.2", "0", "6"), band = level("0.4", "0.7", "6");
+  CHECK(alone < level("0.2", "0", "0") - 2.0);
+  CHECK(std::abs(band - level("0.4", "0.7", "0")) < 0.5);
+  CHECK(alone < band);
+}
+
 // `render --start` runs the graph from zero and throws the skipped samples
 // away -- a stateful graph has no seek. That is only honest if block size
 // cannot change the result, so pin it: a chunked skip followed by a capture

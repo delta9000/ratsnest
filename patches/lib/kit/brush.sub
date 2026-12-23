@@ -1,0 +1,89 @@
+# kit/brush.sub -- snare played with wire brushes. Two strokes share one head
+# and one set of snare wires: a soft tap (`trig` + `accent`, the kit voice
+# contract) and a stirred swish (`stir`, a held level 0..1: how fast the brush
+# moves). `stir` is silent at 0 and below, so drive it from a tracker lane or
+# an lfo; held still it is a steady hiss, and the motion is the player's.
+# Bessel membrane ratios (Fletcher & Rossing; docs/attribution.md), as in
+# snare.sub, and the same follower: the wires rattle as hard as the head moves.
+#
+# NOTE: decay is SECONDS: the time the TAP takes to fall 20 dB.
+#
+# Measured (main -> out.in at unity). One tap, default accent: peak -8.0 dBFS,
+# RMS over the first second -31.0; -20 dB at 0.13 s; centroid 4.3 kHz
+# (snare.sub: 11.5 kHz). Soft attack: loudest 6 ms in, and the first
+# millisecond is 18 dB below that (snare.sub: 2 dB). Accent 0 / 1 peaks at
+# -12.7 / -6.6. Stir 0.25 / 0.5 / 1 held: RMS -38.1 / -31.4 / -24.1, peak
+# -21.8 / -15.2 / -7.5. Taps at accent 1 over stir 1: peak -3.9.
+tune   = param { default: 200hz }   # head fundamental
+decay  = param { default: 0.12s }   # -20 dB time of the tap, seconds
+tone   = param { default: 3.5khz }  # centre of the brush noise
+wires  = param { default: 0.5 }     # snare rattle under both strokes
+dyn    = param { default: 0.5 }     # how far a soft accent drops: 0.5 = 6 dB, 1 = to silence
+trig   = input {}
+accent = input { default: 0.7 }
+stir   = input { default: 0 }       # held 0..1: how fast the brush moves on the head
+main   = output {}
+
+acc = sh {}
+accent -> acc.in
+trig -> acc.trig
+lvl = vca { gain: 1 }
+acc -> lvl.cv : dyn        # gain = 1 - dyn * (1 - acc)
+dyn -> lvl.cv : -1
+
+# Tap: the wires land over 4 ms, then lift.
+nz = noise { color: white, seed: 41 }
+tail = math { op: mult, a: decay, b: 2.4 }
+tenv = func { rise: 0.004, fall: 0, curve: exp }
+tail -> tenv.fall
+trig -> tenv.trig
+tenv -> lvl.in
+tap = vca { gain: 0 }
+nz -> tap.in
+lvl -> tap.cv
+
+# Stir: a hash of wire tips ticking over the head, denser and brighter as
+# the brush moves faster.
+speed = func { rise: 0.03, fall: 0.06 }
+stir -> speed.in
+tips = dust { rate: 3000, seed: 43 }
+speed -> tips.rate : 3000
+scrape = vca { gain: 0 }
+tips -> scrape.in
+speed -> scrape.cv
+
+# Both strokes meet the same head and the same snare wires.
+brush = svf { cutoff: tone, res: 0.2 }
+tap -> brush.in
+scrape -> brush.in : 0.9
+speed -> brush.cutoff : 1500
+lvl -> brush.cutoff : 1500    # a harder tap is brighter
+head = modal { ratios: [1, 1.594, 2.136, 2.296, 2.653, 2.918],
+               freq: tune, damping: 0.2, brightness: 0.4, position: 0.35 }
+tap -> head.in
+scrape -> head.in : 0.9
+
+fol = follow { mode: peak, attack: 0.003, release: 0.06 }
+head -> fol.in
+rattle = vca { gain: 0 }
+nz -> rattle.in
+fol.env -> rattle.cv : 8
+snares = svf { cutoff: 5.5khz, res: 0.4 }
+rattle -> snares.in
+
+sum = svf { cutoff: 9khz, res: 0 }
+brush.bp -> sum.in : 1.2
+head -> sum.in : 1.2
+snares.bp -> sum.in : wires
+sum.lp -> main.in
+
+# Audition: `mise run play -- patches/lib/kit/brush.sub` -- one swish per
+# beat at 110, taps on 2 and 4.
+demo.t = transport { bpm: 110 }
+demo.arm = lfo { freq: 0hz }
+demo.t.beat_phase -> demo.arm.phase : 0.5
+demo.arm -> stir : 0.8
+demo.pat = stepseq { gates: [0, 1] }
+demo.t.beat -> demo.pat.clock
+demo.pat.trig -> trig
+main -> demo.out.in

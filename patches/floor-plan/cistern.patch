@@ -65,11 +65,9 @@ drip_pan -> drip_s.pan : 0.8
 drips_lvl -> drip_s.level
 
 # ---- drone: sympathetic strings on the root ----
-drone = sub { file: "../lib/sym-drone.sub", tune: A3, damp: 0.9, damp2: 0.92, prate: 0.07 }
+drone = sub { file: "../lib/sym-drone.sub", tune: A3, damp: 0.9, damp2: 0.92, prate: 0.07, detune: 0.008 }
 song.gate3 -> drone.trig
 song.voct3 -> drone.root
-song.voct3 -> drone.fifth
-0.58333 -> drone.fifth
 drone_s = sub { file: "../lib/strip.sub", gain: 3.5, send_gain: 0.5, width: 1 }
 drone -> drone_s.in
 drone_lvl -> drone_s.level

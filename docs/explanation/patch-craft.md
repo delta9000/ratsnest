@@ -120,7 +120,8 @@ These settings are starting points, not neutral defaults:
 - **The lib chains** (`lib/master-chain.sub`, `lib/club-master.sub`):
   `width`/`makeup` are inputs for lanes. Their kick-keyed compressor does
   nothing in a kick-less section but still applies makeup (a breakdown came
-  back 1 dB under its chorus); the default parallel clipper overshoots its
+  back 1 dB under its chorus) unless `hold_back` withholds gain while the
+  compressor idles (club-master default 6 dB, master-chain 0 = off); the default parallel clipper overshoots its
   threshold by 2.4–3.4 dB; the limiter catches it, and holds true peak (the
   default `true_peak: on`; with `off` it overshoots +1.6–2.3 dB between samples). Numbers and fixes:
   `ratsnest-composition/references/mastering.md`.
@@ -134,8 +135,8 @@ mono slots (a stereo pad takes two, plus VCAs), a reverb send tapped before
 the level lane (a pad ghosted into the drums-only intro), and ducking by a
 negative cable onto `lvlN`. The default now:
 
-- **Voice:** `lib/synth-voice.sub` — `voct`, `gate`, `vel`, `level`, `cut`
-  in; mono audio out already × env × vel × level. Lead by default; pluck,
+- **Voice:** `lib/synth-voice.sub` — `voct`, `gate`, `vel`, `level`, `cut`,
+  `res_mod`, `drive_mod`, `decay_mod` in; mono audio out already × env × vel × level. Lead by default; pluck,
   pad and bass by params (`lib-voices.md`). Watch `track` (key tracking,
   default 0.5) when porting an untracked hand-built filter.
 - **Channel:** `lib/strip.sub` — fader `level × gain × duck`, equal-power
@@ -170,7 +171,7 @@ pad.v -> pad_s.in                  # the straight sum of the voices
 ```
 
 Or one line: `pad = sub { file: "../lib/poly-pad.sub", n: 3, ... }` with
-`p1..pN` (one per voice; N up to 8), `gate`, `vel`, `level`, `cut` in and `main` out (synth-voice's pad
+`p1..pN` (one per voice; N up to 8), `gate`, `vel` (live while the chord is held), `level`, `cut`, `res_mod`, `decay_mod` in and `main` out (synth-voice's pad
 params, `osc_lvl` 0.25 per voice). That is what glasshouse (four tones, the
 fourth from another track) and undertow (three) use: 23 and 19 fewer lines,
 section RMS within 0.01 dB of the template versions.

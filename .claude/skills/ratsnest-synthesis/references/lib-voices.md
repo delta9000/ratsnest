@@ -24,14 +24,16 @@ overrides a `param`; unknown keys are compile errors, so a typo is caught by
 | `lib/bass.sub` | `pitch` G1, `decay` 0.22s | `trig` | `main` |
 | `lib/hat.sub` | `pitch` 8khz, `decay` 0.05s, `color` 0.15 | `trig` | `main` |
 | `lib/mallet.sub` | `tune` A2, `decay` 0.4s | `trig`, `cv` (0) | `main`, `aux` |
-| `lib/sym-drone.sub` | `tune` E2, `damp` .84, `damp2` .88, `pos` .28, `pos2` .35, `prate` .18, `pdepth` .45, `pfb` .15, `hold` 0 (1 = never dies) | `trig`, `root` (0), `fifth` (0.58333), `phmix` (0.35) | `main`, `aux` |
+| `lib/sym-drone.sub` | `tune` E2, `damp` .84, `damp2` .88, `pos` .28, `pos2` .35, `prate` .18, `pdepth` .45, `pfb` .15, `hold` 0 (1 = never dies), `detune` 0 (root string, v/oct) | `trig`, `root` (0, moves both strings), `fifth` (0.58333, above `root`), `phmix` (0.35) | `main`, `aux` |
 | `lib/frozen-cloud.sub` | `secs` 2.5, `seed` 7 | `in`, `freeze`, `lvl` (1) | `main`, `dry`, `hall` |
-| `lib/synth-voice.sub` | `wave1` saw, `wave2` pulse, `blend` .35, `osc_lvl` 1, `detune` .004, `oct2` 0, `pw` .5, `sublvl` 0, `sub_oct` −1, `cutoff` 1200hz, `res` .25, `drive` 0, `slope` 1 (ladder; 0 = svf), `track` .5, `env_amt` 2500hz, `attack`/`decay`/`sustain`/`release` .01/.4/.7/.2, `curve` exp, `hp` 5hz, `glide` 0, `vib` 0, `vib_rate` 5.3hz | `voct`, `gate`, `vel` (1), `level` (1), `cut` (0, Hz) | `main` |
-| `lib/poly-pad.sub` | `n` 4 (1..8; cable `p1`..`pN`), `strum` 0 (s), synth-voice's `wave1`/`wave2`/`blend`/`detune`/`cutoff`/`res`/`slope`/`track`/`env_amt`/`hp`/ADSR/`curve` at its pad preset, `osc_lvl` .25 per voice | `p1`..`p8` (v/oct; uncabled = 0, A3), `gate`, `vel` (1), `level` (1), `cut` (0, Hz) | `main` (sum of voices) |
+| `lib/synth-voice.sub` | `wave1` saw, `wave2` pulse, `blend` .35, `osc_lvl` 1, `detune` .004, `oct2` 0, `pw` .5, `sublvl` 0, `sub_oct` −1, `cutoff` 1200hz, `res` .25, `drive` 0, `slope` 1 (ladder; 0 = svf), `track` .5, `env_amt` 2500hz, `attack`/`decay`/`sustain`/`release` .01/.4/.7/.2, `curve` exp, `hp` 5hz, `glide` 0, `vib` 0, `vib_rate` 5.3hz | `voct`, `gate`, `vel` (1), `level` (1), `cut` (0, Hz), `res_mod`, `drive_mod`, `decay_mod` (0, sum onto the params) | `main` |
+| `lib/upright-bass.sub` | `ring` .45, `bright` .55, `pos` .37, `finger` .4, `body` .5, `bloom` .5, `tone` 1800hz, `release` .09 | `voct`, `gate`, `vel` (1), `level` (1) | `main` |
+| `lib/cabinet.sub` | `size` 110hz, `low` 4, `scoop` −5, `presence` 6 (dB), `top` 5khz | `in` | `main` |
+| `lib/poly-pad.sub` | `n` 4 (1..8; cable `p1`..`pN`), `strum` 0 (s), synth-voice's `wave1`/`wave2`/`blend`/`detune`/`cutoff`/`res`/`slope`/`track`/`env_amt`/`hp`/ADSR/`curve` at its pad preset, `osc_lvl` .25 per voice | `p1`..`p8` (v/oct; uncabled = 0, A3), `gate`, `vel` (1, live while held), `level` (1), `cut` (0, Hz), `res_mod`, `decay_mod` (0) | `main` (sum of voices) |
 | `lib/strip.sub` | `gain` 1, `pos` 0, `width` 1, `send_gain` 0 | `in` or `in_l`/`in_r`, `level` (1), `duck` (1), `pan` (0), `send` (1) | `l`, `r`, `fx` |
 | `lib/duck.sub` | `depth_db` −6, `attack` .004, `release` .25, `curve` lin | `trig`, `amount` (1) | `gain` |
-| `lib/master-chain.sub` | EQ, `comp_thr` −16, `comp_ratio` 2.4, `comp_blend` .85, `key_bus` 0, `clip_drive` 6.5, `clip_blend` .32, `ceiling` −0.4, `true_peak` on | `in_l`/`in_r`, `side_l`/`side_r`, `width` (1.15), `makeup` (3.0 dB) | `l`, `r` |
-| `lib/club-master.sub` | `ceiling` −1.0 (dBTP), `drive` 12.5, `key_bus` .35 | as master-chain; `width` (1.0), `makeup` (10.5) | `l`, `r` |
+| `lib/master-chain.sub` | EQ, `comp_thr` −16, `comp_ratio` 2.4, `comp_blend` .85, `key_bus` 0, `hold_back` 0 (dB withheld while the glue idles), `clip_drive` 6.5, `clip_blend` .32, `ceiling` −0.4, `true_peak` on | `in_l`/`in_r`, `side_l`/`side_r`, `width` (1.15), `makeup` (3.0 dB) | `l`, `r` |
+| `lib/club-master.sub` | `ceiling` −1.0 (dBTP), `drive` 12.5, `key_bus` .35, `hold_back` 6 | as master-chain; `width` (1.0), `makeup` (10.5) | `l`, `r` |
 
 ## A song's voices and mix: synth-voice, strip, duck
 
@@ -59,7 +61,15 @@ lead_s.fx -> room.in_l            # post-fader, post-duck
   sub_oct: 0, cutoff: 200, drive: 0.5, sustain: 0, decay: 0.5, release: 0.5`.
   Set `track: 0` to reproduce a hand-built voice with an untracked filter.
   Velocity into `vel` brightens as well as louder; into `level` it only
-  louder.
+  louder. To sweep resonance, drive or decay from a lane, cable `res_mod`,
+  `drive_mod` or `decay_mod`: `song.cva7 -> lead.res_mod : 0.6`.
+- **upright-bass** is the jazz bass: synth-voice's `voct`/`gate`/`vel`/`level`
+  cables, one note at a time. Leave a short gate gap or none between walking
+  notes; both re-pluck cleanly. Shorten `ring` for a fast tempo.
+- **cabinet** goes between a guitar's distortion and its strip:
+  `dirt -> cab.in : 0.5`, `cab -> gtr_s.in`. Without it `overdrive` keeps its
+  fizz above 5 kHz. Darker is `top: 3500hz`; a scooped metal tone is
+  `scoop: -10` (1.6 LU quieter).
 - **Chord pads** are one tone stamped per note, never an instance per chord
   tone by hand. `lib/poly-pad.sub` is one line plus a cable per pitch:
 
@@ -104,10 +114,12 @@ level *and* strike brightness) and gives `main`.
 | `kit/hat.sub` | `tune` 450hz, `decay` 0.25, `tone` 6.5khz | `choke` |
 | `kit/hat_model.sub` | `tune` 0.0 (v/oct), `decay` 0.3s, `tone` 7khz | `choke` |
 | `kit/crash.sub` | `tune` 250hz, `decay` 1.0s (−20 dB time), `tone` 7khz | `choke` |
+| `kit/ride.sub` | `tune` 300hz, `decay` 2.0s (−20 dB time of the wash), `tone` 6khz, `wash` 0.5 | `bell` (0 bow, 1 bell), `choke` |
+| `kit/brush.sub` | `tune` 200hz, `decay` 0.12s (−20 dB time of the tap), `tone` 3.5khz, `wires` 0.5 | `stir` (held 0..1) |
 
 **`decay` units are inconsistent and this will bite you.** On the modal voices
 (`kick`, `snare`, `tom`, `rim`, `hat`) it is a 0..1 ring amount. On `clap`,
-`hat_model` and `crash` it is **seconds**. Check the table before copying a value across.
+`hat_model`, `crash`, `ride` and `brush` it is **seconds**. Check the table before copying a value across.
 
 **Cabling `accent` replaces the 0.7 default** rather than adding to it. If you
 want per-hit dynamics around a floor, cable a constant base too:
@@ -125,6 +137,24 @@ ohat = sub { file: "lib/kit/hat.sub", decay: 0.45 }
 pat.trig -> chat.trig
 open_pat.trig -> ohat.trig
 pat.trig -> ohat.choke        # every closed hit chokes the open ring
+```
+
+A ride pattern and a brushed snare (`demo.*` in each file plays these):
+
+```text
+ride  = sub { file: "lib/kit/ride.sub" }
+brush = sub { file: "lib/kit/brush.sub" }
+t = transport { bpm: 140, division: 2, swing: 0.333 }   # 2:1 eighths
+rp = stepseq { gates: [1, 0, 1, 1], vels: [0.7, 0, 0.8, 0.45] }
+t.clock -> rp.clock
+rp.trig -> ride.trig
+rp.vel  -> ride.accent
+arm = lfo { freq: 0hz }                 # half a sine per beat: one swish
+t.beat_phase -> arm.phase : 0.5
+arm -> brush.stir : 0.8
+bp = stepseq { gates: [0, 1] }          # taps on 2 and 4
+t.beat -> bp.clock
+bp.trig -> brush.trig
 ```
 
 ## Measured output levels
@@ -146,11 +176,15 @@ Each sub instantiated alone, `main -> out.in` at unity, 120 BPM triggers,
 | `kit/rim.sub` | −3.6 | −26.5 | |
 | `kit/hat_model.sub` | −6.3 | −31.5 | the quietest voice; lift it ~3 dB against `kit/hat` |
 | `kit/crash.sub` | −5.1 | −21.6 | one hit, RMS over its first second; −20 dB at 0.98 s, centroid 5.7 kHz |
+| `kit/ride.sub` | −7.6 | −26.8 | one hit, RMS over its first second; `bell` 1 −5.6/−25.0; swung pattern at 140 −4.7/−20.5, −0.1 peak with bell and accent both at 1 |
+| `kit/brush.sub` | −8.0 | −31.0 | one tap, RMS over its first second; `stir` held at 1 −7.5/−24.1, at 0.5 −15.2/−31.4 |
 | `synth-voice.sub` | −3.2 | −18.0 | lead defaults, accented eighths A2–A3; pluck −3.3/−20.2, pad −2.1/−12.6, bass −4.4/−20.3 |
+| `upright-bass.sub` | −1.4 | −15.2 | one held E2, RMS over its first second; E1 −2.9/−16.4; walking demo −2.0/−13.9. `bloom: 0` or `body: 1` can pass 0 dBFS |
+| `cabinet.sub` | — | — | loudness −0.8 to +0.5 LU on a distorted riff; peaks rise 1.5–5 dB after `overdrive`/`saturate`, 7 after `fold`, 9 after `drive`, so feed it at ~0.5 |
 | `poly-pad.sub` | −3.3 | −17.3 | defaults, four voices, the demo's Am7/Fmaj7; a straight sum, so level follows `n` |
 | `strip.sub` | — | — | unity: mono at centre −3.0 dB per side, stereo pair at centre 0 dB |
 | `duck.sub` | — | — | `gain` 1.0 at rest, 0.501 at the −6 dB dip, back to 0.99 at `release` |
-| `sym-drone.sub` | −5.5 | −27.9 | sustained, so RMS is the meaningful figure |
+| `sym-drone.sub` | −2.4 | −22.5 | defaults, re-struck every half second |
 | `frozen-cloud.sub` | −11.2 | −26.9 | measured through its own demo; feed it **hot** (×2) — its staging assumes a string-level input |
 
 Two consequences worth internalising:

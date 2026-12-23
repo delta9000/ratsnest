@@ -156,7 +156,7 @@ Make the beat itself drift by putting a very slow `random` on one oscillator's
 
 For a bed, stack **octaves and fifths**, not thirds — the open interval lets a
 melody imply the mode. `patches/lib/sym-drone.sub` is a ready-made coupled-string
-drone with `root`/`fifth` inputs.
+drone: `root` moves both strings, `fifth` is the interval above it.
 
 ## 5. Feedback as an instrument
 
