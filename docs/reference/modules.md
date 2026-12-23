@@ -17,7 +17,7 @@ machine-readable interface of any module, run `ratsnest describe <type>`
 |---|---|
 | Sources | `vco`, `additive`, `talbot`, `lfo`, `noise`, `dust`, `random`, `sampler`, `modal`, `string`, `piano`, `fm` |
 | Tone/dynamics | `vca`, `adsr`, `func`, `lpg`, `svf`, `ladder`, `fold`, `drive`, `overdrive`, `crush` |
-| Routing | `math`, `xfade`, `mix`, `logic`, `switch`, `sh`, `quant`, `follow` |
+| Routing | `math`, `xfade`, `mix`, `logic`, `switch`, `sh`, `quant`, `retune`, `follow` |
 | Sequencing | `transport`, `scene`, `phrase`, `clock`, `div`, `euclid`, `bern`, `turing`, `stepseq`, `tracker`, `tempo`, `alloc`, `chord`, `midi` |
 | Effects/I/O | `channel`, `clipper`, `saturate`, `compressor`, `gate`, `transient`, `crossover`, `dcblock`, `delay`, `echo`, `eq`, `grains`, `limiter`, `reverb`, `chorus`, `phaser`, `soundboard`, `scope`, `stereo`, `rec`, `extin`, `plugin`, `out` |
 
@@ -470,6 +470,31 @@ pre-quantization v/oct. Root clamps to +/-1200 semitones and the relative input 
 +/-12000 semitones. `changed` detects final pitch changes, including root changes,
 and is silent on the first captured note. Use the clock to articulate repeated
 notes; `changed` deliberately does not retrigger them.
+
+## `retune`
+
+`retune { cents: [0, 231, 474, 717, 955], period: 1200 }` plays a scale of any
+number of steps, at any spacing. Inputs `in` (v/oct, read as a count of scale
+steps, one per semitone, step 0 at A3) and `root` (v/oct, added to the result);
+output `out` (v/oct).
+
+Config `cents` (required, 1..128 finite entries) places each step above the
+root; the list repeats every `period` cents (default an octave), above and
+below. So with the five steps here, `As3v` in gives 231 cents, `D4v` 1200 and
+`Gs3v` -245. Transposing or inverting the input by semitones, such as a tracker's
+`^N`, moves the tune by that many scale steps. Between two steps the pitch is
+interpolated, so bends and glides survive. Entries in ratios need converting:
+cents = 1200 x log2(ratio).
+
+```text
+# Bohlen-Pierce: 13 equal steps to the twelfth (3:1)
+bp = retune { cents: [0, 146.304, 292.608, 438.913, 585.217, 731.521, 877.825,
+                      1024.130, 1170.434, 1316.738, 1463.042, 1609.347, 1755.651],
+              period: 1901.955 }
+```
+
+Use `quant` to snap a free voltage to a twelve-tone scale. Demo:
+`patches/slendro.patch`.
 
 ## `mix`
 
