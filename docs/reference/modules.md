@@ -203,8 +203,8 @@ a musical 120 BPM.
 `transport { bpm: 120, beats: 4, bars: 4, division: 4, swing: 0 }` is a shared
 musical clock. BPM counts quarter notes. Config `beats` is quarter notes per bar
 (1..32), `bars` is bars per phrase (1..256), and `division` is subdivisions per
-quarter note (1 or an even integer through 32). Thus 6/8 uses `beats: 3`, and
-`division: 2` produces eighth notes. This is a quarter-note count, not a meter label.
+quarter note (1..32). Thus 6/8 uses `beats: 3`, and
+`division: 2` produces eighth notes, `division: 3` triplets. This is a quarter-note count, not a meter label.
 For 5/8 or 7/8 count eighths instead: `beats: 5` at twice the BPM.
 
 Outputs `clock`, `beat`, `bar`, and `phrase` are **one-sample pulses**, including
@@ -215,7 +215,8 @@ note duration should follow the subdivision. Use `phrase_phase` into an
 `lfo { freq: 0 }` phase input for tempo-locked slow modulation.
 
 Input `swing` clamps to 0..0.75 and delays every second subdivision in a pair;
-0.5 produces a 3:1 pair. Swing is latched at beat boundaries. Downbeats, bars,
+0.5 produces a 3:1 pair. An odd `division` cannot be split into pairs within
+a beat, so it ignores `swing` and stays even. Swing is latched at beat boundaries. Downbeats, bars,
 and phrase duration stay fixed. `run: 0` (or BPM <= 0) stops pulses and gate,
 freezing phase; resume continues there without an extra clock pulse. A gate may
 rise on resume if paused in its high half. Rising `reset` rewinds to the first
@@ -714,11 +715,24 @@ file: tracks, named patterns of rows, and an order list. Each rising `clock`
 edge plays one row (rows-per-beat is the clock's business). Inputs (all
 discrete) `clock`, rising-edge `reset`, and `start` (the order step `reset`
 rewinds to, 0-based, rounded and clamped). Outputs, per track n = 1..16:
-`voctn`, `gaten`, `veln`, `cvan`, `cvbn`, `cvdn` (banks like `alloc`'s;
-grouped per track, track n's six ports first; undeclared tracks output 0, and
+`voctn`, `gaten`, `veln`, `cvan`, `cvbn`, `cvdn`, `cven`, `cvfn`, `cvgn`,
+`cvhn`, `sliden` (1 while the note was slurred into; banks like `alloc`'s;
+grouped per track, track n's ports together; undeclared tracks output 0, and
 a cable from one is an error at check time); then `step` (order step), `pattern` (file index of the
 step's first pattern), `row` (row within the step), one-sample `step_trig`
 and `row_trig`, and `end`. A bare `song` reads `voct1`.
+
+Cable a track by name, `<tracker>.<track>.<column>`: with `track kick note`
+declared second, `song.kick.gate` is `song.gate2`, and stays right when a
+track is added above it. The columns are `voct`, `gate`, `vel`, `slide` and
+the value columns the track declares (`song.kick.cva` on a track without
+`cva` is an error, as it would always read 0). Names work wherever a source
+is written: port lists (`song.lead.[voct, gate] -> v.[voct, gate]`), inside
+a `sub` and to its outputs, and `--tap k=song.kick.gate`. `song.kick` alone
+is an error: name the column. They become the numbered port when the patch
+loads, so a renamed track must be renamed in its cables too. If a track is
+named like a port (`track gate1`), `song.gate1` is still the port and
+`song.gate1.gate` the track's gate.
 
 The `file:` path is quoted and resolves against the directory of the file
 that declares the module (like a `sub`; a path passed in as a param starts at

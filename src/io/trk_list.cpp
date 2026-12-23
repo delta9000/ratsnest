@@ -10,11 +10,11 @@ namespace ms::io {
 namespace {
 
 // Bit f of a TrkCell is field f, in this order.
-constexpr const char* kNames[] = {"note", "vel", "cva", "cvb", "cvd"};
-constexpr int kFieldCount = 5;
+constexpr const char* kNames[] = {"note", "vel", "cva", "cvb", "cvd", "cve", "cvf", "cvg", "cvh"};
+constexpr int kFieldCount = 9;
 
 float field(const TrkRow& r, int f) {
-  const float v[] = {r.voct, r.vel, r.cva, r.cvb, r.cvd};
+  const float v[] = {r.voct, r.vel, r.cva, r.cvb, r.cvd, r.cve, r.cvf, r.cvg, r.cvh};
   return v[f];
 }
 bool bit(unsigned bits, int f) { return (bits >> f) & 1u; }
@@ -28,10 +28,11 @@ bool bit(unsigned bits, int f) { return (bits >> f) & 1u; }
   return buf;
 }
 
-// A number as a song writes it: `.8`, `12`.
+// A number as a song writes it: `.8`, `12`, `-.25`.
 std::string number(float v) {
   const std::string s = text("%.5g", static_cast<double>(v));
-  return s.starts_with("0.") ? s.substr(1) : s;
+  const size_t zero = s.starts_with("-");
+  return s.compare(zero, 2, "0.") == 0 ? s.substr(0, zero) + s.substr(zero + 1) : s;
 }
 
 // `Eb3`, `A3+14c`; a number if no note name reaches it (they run C0..B9).
@@ -48,16 +49,14 @@ std::string suffix(const char* mark, float v, float none) { return v == none ? "
 class Lister {
  public:
   Lister(const TrkParse& p, const std::vector<double>& times)
-      : p_(p), times_(times), lens_(p.song.rows.size()), ramps_(static_cast<size_t>(p.song.tracks)) {
+      : p_(p), times_(times), notes_(static_cast<size_t>(p.song.tracks)), ramps_(static_cast<size_t>(p.song.tracks)) {
     for (int t = 0; t < p_.song.tracks; ++t) measure(t);
   }
 
   std::string tracks() const {
     std::string out;
     for (int t = 0; t < p_.song.tracks; ++t) {
-      std::vector<int> notes;  // the rows they start on
-      for (int row = 0; row < p_.song.length(); ++row)
-        if (lens_[at(row, t)]) notes.push_back(row);
+      const auto& notes = notes_[static_cast<size_t>(t)];
       out += text("%3d %-12s %5zu notes", t + 1, p_.track_names[static_cast<size_t>(t)].c_str(), notes.size());
       if (!notes.empty()) out += range(t, notes);
       out += "\n";
@@ -77,30 +76,48 @@ class Lister {
   const TrkRow& state(int row, int t) const { return p_.song.rows[at(row, t)]; }
   const TrkCell& cell(int row, int t) const { return p_.cells[at(row, t)]; }
 
-  // Finds track `t`'s notes and how many rows each sounds. A slur to
-  // another pitch starts a new one.
+  // A note as it is heard: the hit that starts it, on row `row`, and how
+  // many rows it sounds.
+  struct Note { int row; const TrkHit* hit; float len; };
+
+  // Finds track `t`'s notes. A slur to another pitch starts a new one; a
+  // ratchet's hits are one note.
   void measure(int t) {
-    size_t start = 0;
-    TrkRow last;
-    for (int row = 0; row < p_.song.length(); ++row) {
-      const TrkRow& r = state(row, t);
-      if (!last.on || r.retrig || std::abs(r.voct - last.voct) > 1e-4f) start = at(row, t);
-      lens_[start] += r.on;
-      last = r;
-    }
+    std::vector<Note>& notes = notes_[static_cast<size_t>(t)];
+    bool on = false;
+    double end = 0.0;  // where the last note stopped, if it is not `on`
+    const auto stop = [&](double now) {
+      if (!notes.empty()) notes.back().len = static_cast<float>((on ? now : end) - when(notes.back().row, *notes.back().hit));
+    };
+    for (int row = 0; row < p_.song.length(); ++row)
+      for (int i = p_.song.hit_at(row, t); i < p_.song.hit_at(row + 1, t); ++i) {
+        const TrkHit& h = p_.song.hits[static_cast<size_t>(i)];
+        if (!h.note) continue;
+        const double now = when(row, h);
+        if (h.on && h.slot == 0.0f && (h.art || !on || std::abs(h.voct - notes.back().hit->voct) > 1e-4f)) {
+          stop(now);
+          notes.push_back({row, &h, 0.0f});
+        }
+        if (on && !h.on) end = now;
+        on = h.on;
+      }
+    stop(p_.song.length());
+  }
+  static double when(int row, const TrkHit& h) { return row + static_cast<double>(h.time()); }
+
+  std::string range(int t, const std::vector<Note>& notes) const {
+    const auto [lo, hi] = std::minmax_element(notes.begin(), notes.end(), [](const Note& a, const Note& b) { return a.hit->voct < b.hit->voct; });
+    const Note& longest = *std::max_element(notes.begin(), notes.end(), [](const Note& a, const Note& b) { return a.len < b.len - 1e-3f; });
+    return "  " + value(lo->row, t, 0, lo->hit->voct) + ".." + value(hi->row, t, 0, hi->hit->voct) + "  longest " + rows(longest.len) +
+           "from " + place(longest.row);
   }
 
-  std::string range(int t, const std::vector<int>& notes) const {
-    const auto [lo, hi] = std::minmax_element(notes.begin(), notes.end(), [&](int a, int b) { return state(a, t).voct < state(b, t).voct; });
-    const int longest = *std::max_element(notes.begin(), notes.end(), [&](int a, int b) { return lens_[at(a, t)] < lens_[at(b, t)]; });
-    return "  " + value(*lo, t, 0) + ".." + value(*hi, t, 0) + "  longest " + std::to_string(lens_[at(longest, t)]) +
-           " row(s) from " + place(longest);
-  }
+  static std::string rows(float n) { return number(std::round(n * 1000.0f) / 1000.0f) + " row(s) "; }
 
   // Field `f` as it stands on `row`: a pitch if it was written as one. A
   // track that was given no pitch yet plays `x`.
-  std::string value(int row, int t, int f) const {
-    const float v = field(state(row, t), f);
+  std::string value(int row, int t, int f) const { return value(row, t, f, field(state(row, t), f)); }
+  std::string value(int row, int t, int f, float v) const {
     if (bit(cell(row, t).pitch, f)) return pitch(v, bit(cell(row, t).flat, f));
     return f ? number(v) : "x";
   }
@@ -120,28 +137,35 @@ class Lister {
     return text("%3ld:%02ld.%03ld  ", ms / 60000, ms / 1000 % 60, ms % 1000);
   }
 
-  // What track `t` does on `row`: a note with the values it sounds with, or
-  // `.` with those that change; nothing if neither.
+  // What track `t` does on `row`: its notes, each with the values it sounds
+  // with, or `.` with those that change; nothing if neither.
   std::string line(int row, int t) {
-    const int len = lens_[at(row, t)];
+    const auto& notes = notes_[static_cast<size_t>(t)];
+    int& next = next_[static_cast<size_t>(t)];
+    std::string out;
+    const auto print = [&](const std::string& token, const std::string& what) {
+      out += time(row) + text("%-12s %-10s ", p_.track_names[static_cast<size_t>(t)].c_str(), token.c_str()) + what + " " + place(row) + "\n";
+    };
+    const auto first = next;
+    for (; next < static_cast<int>(notes.size()) && notes[static_cast<size_t>(next)].row == row; ++next) {
+      const Note& n = notes[static_cast<size_t>(next)];
+      print(token(n, t), changes(row, t, true) + rows(n.len));
+    }
+    if (const std::string what = first == next ? changes(row, t, false) : ""; !what.empty()) print(".", what);
+    return out;
+  }
+
+  std::string changes(int row, int t, bool note) {
     std::string what;
-    for (int f = 1; f < kFieldCount; ++f) what += change(row, t, f, len > 0);
-    if (len) what += text("%d row(s) ", len) + end(row + len, t);
-    if (what.empty()) return "";
-    return time(row) + text("%-12s %-10s ", p_.track_names[static_cast<size_t>(t)].c_str(), (len ? token(row, t) : ".").c_str()) +
-           what + " " + place(row) + "\n";
+    for (int f = 1; f < kFieldCount; ++f) what += change(row, t, f, note);
+    return what;
   }
 
-  std::string token(int row, int t) const {
-    const TrkRow& r = state(row, t);
-    return (r.retrig ? "" : "~") + value(row, t, 0) + suffix("*", static_cast<float>(r.ratchet), 1.0f) +
-           suffix("@", r.delay, 0.0f) + suffix("?", r.chance, 1.0f);
-  }
-
-  // The `off@.5` that ends a note part of the way into `row`.
-  std::string end(int row, int t) const {
-    const TrkRow& r = state(std::min(row, p_.song.length() - 1), t);
-    return r.on ? "" : suffix("off@", r.delay, 0.0f);
+  // A tuplet's later notes show where they land: `D4@.5`.
+  std::string token(const Note& n, int t) const {
+    const TrkHit& h = *n.hit;
+    return (h.art ? "" : "~") + value(n.row, t, 0, h.voct) + suffix("*", static_cast<float>(h.values ? state(n.row, t).ratchet : 1), 1.0f) +
+           suffix("@", h.at, 0.0f) + suffix("?", std::abs(h.chance), 1.0f);
   }
 
   // Field `f` on `row`: the ramp that starts there, or its value if it
@@ -169,7 +193,8 @@ class Lister {
 
   const TrkParse& p_;
   const std::vector<double>& times_;
-  std::vector<int> lens_;  // per song cell: the rows a note that starts there sounds, or 0
+  std::vector<std::vector<Note>> notes_;  // per track
+  std::array<int, kTrkTracks> next_{};    // per track, the note to print next
   std::vector<std::array<int, kFieldCount>> ramps_;
 };
 

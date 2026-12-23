@@ -46,10 +46,10 @@ clk.clock -> song.clock
 
 pad = sub { file: "../lib/poly-pad.sub", n: 3, cutoff: 700hz,
             attack: 0.4, release: 1.2 }
-song.voct1 -> pad.p1
-song.cva1  -> pad.p2
-song.cvb1  -> pad.p3
-song.gate1 -> pad.gate
+song.harm.voct -> pad.p1
+song.harm.cva  -> pad.p2
+song.harm.cvb  -> pad.p3
+song.harm.gate -> pad.gate
 
 pad -> out.in : 0.8
 ```
@@ -60,8 +60,9 @@ In tutorial 2 the `stepseq` took `clk.gate` instead, because a step
 sequencer's gate follows its clock down, and a one-sample pulse would make
 one-sample notes. The tracker holds each note until the next one, so it can
 take either; the pulse is the usual choice.
-The tracker's outputs are numbered by track: track 1's note is `voct1`, its
-gate `gate1`, its extra columns `cva1` and `cvb1`.
+The tracker's outputs are named by track: track `harm`'s note is
+`song.harm.voct`, its gate `song.harm.gate`, its extra columns
+`song.harm.cva` and `song.harm.cvb`.
 
 `pad` is a subpatch: `lib/poly-pad.sub` is a whole polyphonic pad (an
 oscillator pair, a filter and an envelope per voice) behind a few inputs.
@@ -121,9 +122,9 @@ In the patch, add a bass voice:
 ```text
 bass = sub { file: "../lib/synth-voice.sub", cutoff: 300hz, env_amt: 1500hz,
              decay: 0.25, sustain: 0.3, release: 0.08 }
-song.voct2 -> bass.voct
-song.gate2 -> bass.gate
-song.vel2  -> bass.vel
+song.bass.voct -> bass.voct
+song.bass.gate -> bass.gate
+song.bass.vel  -> bass.vel
 bass -> out.in : 0.5
 ```
 
@@ -154,11 +155,11 @@ In the patch, add the kit voices:
 
 ```text
 kick = sub { file: "../lib/kit/kick.sub" }
-song.gate3 -> kick.trig
+song.kick.gate -> kick.trig
 
 hat = sub { file: "../lib/kit/hat.sub", decay: 0.1 }
-song.gate4 -> hat.trig
-song.vel4  -> hat.accent
+song.hat.gate -> hat.trig
+song.hat.vel  -> hat.accent
 
 kick -> out.in : 0.6
 hat  -> out.left : 0.15

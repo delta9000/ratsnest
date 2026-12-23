@@ -22,8 +22,8 @@ std::string clock_time(double seconds) {
 
 // Stands in for one tracker and times its rows. It lets the tracker sleep while
 // the inputs hold still: position moves on input edges alone, and so do the
-// outputs, a sample later, unless a row has a delay or ratchet and something
-// here reads them (`leaf` is false).
+// outputs, a sample later, unless a note lands or ends off the row's edge and
+// something here reads them (`leaf` is false).
 class Stopwatch final : public dsp::Module {
  public:
   Stopwatch(const graph::Node& n, double rate, bool leaf, size_t wraps)
@@ -32,8 +32,7 @@ class Stopwatch final : public dsp::Module {
         time_{n.name, dsp::cfg_str(n.config, "text", ""), song_.length(), song_.loop >= 0, -1.0, {},
               std::vector<double>(static_cast<size_t>(song_.length()), -1.0), ""} {
     inner_->init(rate, n.config);
-    sleeps_ = leaf || std::all_of(song_.rows.begin(), song_.rows.end(),
-                                  [](const io::TrkRow& r) { return r.delay + static_cast<float>(r.ratchet) == 1.0f; });
+    sleeps_ = leaf || std::all_of(song_.hits.begin(), song_.hits.end(), [](const io::TrkHit& h) { return h.time() == 0.0f; });
     wanted_ = time_.loops ? wraps : 1;
     for (size_t i = 0; i < port_.size(); ++i)
       port_[i] = static_cast<size_t>(n.info->output_index(std::array{"step", "row", "row_trig", "end"}[i]));

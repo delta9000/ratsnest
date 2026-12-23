@@ -33,13 +33,25 @@ TEST_CASE("trk_list: a note shows the fields the song writes, as written") {
         "a C4 vel .5 cva G3 cvb 7 4 row(s) row 0 (step 0, p row 0)\n");
   CHECK(notes("track a note vel cva\npattern p 4\n0 | C4\norder p\n") == "a C4 4 row(s) row 0 (step 0, p row 0)\n");
   lists("track h note cva\ntrack a note cva from h\npattern p 4\n0 | C4 E4 | t2 t1+7\norder p\n", "a E4 cva G4 4");
+  lists("track h note cva cvb\ntrack a note cva cvb cvh from h\npattern p 4\n0 | Eb3m | n 9\n2 | Cs3 F3 Ab3 | .\norder p\n", "a Cs3 cva F3 cvb Ab3 cvh 9 4");
+}
+
+TEST_CASE("trk_list: an overlay's values are listed as it writes them, then the ones under it again") {
+  CHECK(notes("track a note cva\npattern p 4\n| C4 Eb4\n1 | x\n2 | x\npattern o 1\n| . 5\norder p+o@1\n") ==
+        "a C4 cva Eb4 1 row(s) row 0 (step 0, p row 0)\na C4 cva 5 1 row(s) row 1 (step 0, p row 1)\n"
+        "a C4 cva Eb4 2 row(s) row 2 (step 0, p row 2)\n");
 }
 
 TEST_CASE("trk_list: chance, delay, ratchet, slur, late off, cents and hits") {
   const std::string head = "track a note\npattern p 4\n";
-  lists(head + "0 | C4?.5*3@.25\norder p\n", "a C4*3@.25?.5 4 row(s)");
+  lists(head + "0 | C4?.5*3@.25\norder p\n", "a C4*3@.25?.5 3.75 row(s)");
   lists(head + "0 | C4\n1 | ~D4\norder p\n", "a ~D4 3 row(s) row 1 ");
-  lists(head + "0 | C4\n1 | off@.5\norder p\n", "a C4 1 row(s) off@.5 row 0 ");
+  lists(head + "0 | C4\n1 | off@.5\norder p\n", "a C4 1.5 row(s) row 0 ");
+  lists(head + "0 | C4:.5\n1 | x*4:.5\n2 | C4@-.25\norder p\n", "a C4*4 .625 row(s) row 1 ");
+  lists(head + "0 | C4:.5\n2 | D4@-.25\norder p\n", "a D4@-.25 2.25 row(s) row 2 ");
+  CHECK(notes(head + "0 | C4,~D4,off,x:2?.5\norder p\n") ==
+        "a C4?.5 .5 row(s) row 0 (step 0, p row 0)\na ~D4@.5 .5 row(s) row 0 (step 0, p row 0)\n"
+        "a D4@.5 .5 row(s) row 1 (step 0, p row 1)\n");
   lists(head + "0 | 0.0117\norder p\n", "a A3+14c 4");
   lists(head + "0 | -0.01\norder p\n", "a A3-12c 4");
   lists(head + "0 | 12\norder p\n", "a 12 4");

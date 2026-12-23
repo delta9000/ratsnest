@@ -6,26 +6,26 @@ clk.clock -> song.clock
 
 # ---- drums ----
 kick = sub { file: "../lib/kit/kick.sub" }
-song.gate3 -> kick.trig
+song.kick.gate -> kick.trig
 
 hat = sub { file: "../lib/kit/hat.sub", decay: 0.1 }
-song.gate4 -> hat.trig
-song.vel4  -> hat.accent
+song.hat.gate -> hat.trig
+song.hat.vel  -> hat.accent
 
 # ---- bass ----
 bass = sub { file: "../lib/synth-voice.sub", cutoff: 300hz, env_amt: 1500hz,
              decay: 0.25, sustain: 0.3, release: 0.08 }
-song.voct2 -> bass.voct
-song.gate2 -> bass.gate
-song.vel2  -> bass.vel
+song.bass.voct -> bass.voct
+song.bass.gate -> bass.gate
+song.bass.vel  -> bass.vel
 
 # ---- pad: one voice per chord tone ----
 pad = sub { file: "../lib/poly-pad.sub", n: 3, cutoff: 700hz,
             attack: 0.4, release: 1.2 }
-song.voct1 -> pad.p1
-song.cva1  -> pad.p2
-song.cvb1  -> pad.p3
-song.gate1 -> pad.gate
+song.harm.voct -> pad.p1
+song.harm.cva  -> pad.p2
+song.harm.cvb  -> pad.p3
+song.harm.gate -> pad.gate
 
 # ---- mix and master ----
 master = sub { file: "../lib/master-chain.sub", key_bus: 0.3 }

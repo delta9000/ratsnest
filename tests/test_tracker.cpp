@@ -12,11 +12,12 @@
 #include "engine/controller.h"
 #include "engine/rt_runner.h"
 #include "graph/subs.h"
+#include "graph/tap.h"
 
 using namespace ms;
 
 namespace {
-enum { kVoct, kGate, kVel, kCva, kCvb, kCvd, kCols };
+enum { kVoct, kGate, kVel, kCva, kCvb, kCvd, kCve, kCvf, kCvg, kCvh, kSlide, kCols };
 constexpr int kStep = 16 * kCols, kPattern = kStep + 1, kRow = kStep + 2, kStepTrig = kStep + 3,
               kRowTrig = kStep + 4, kEnd = kStep + 5, kOuts = kStep + 6;
 
@@ -70,7 +71,7 @@ const char* kScale =
     "pattern p 4\n| C4 .5 1\n| D4 . 2\n| D4\n| ~E4\norder p\n";
 }  // namespace
 
-TEST_CASE("tracker registers with six banks of sixteen and six song outputs") {
+TEST_CASE("tracker registers with eleven banks of sixteen and six song outputs") {
   const dsp::ModuleInfo* info = dsp::find_module("tracker");
   REQUIRE(info);
   CHECK(info->output_index("voct1") == 0);
@@ -461,4 +462,225 @@ TEST_CASE("tracker loader: a .trk edit reloads the topology and keeps position")
   CHECK_FALSE(ctl.load(kPatch, patch).ok);  // the last good graph keeps playing
   run.render(l.data(), r.data(), 480);
   CHECK(l[479] == doctest::Approx(0.5f + 0.20f));
+}
+
+TEST_CASE("tracker: slide is high while a note was slurred into, reversed or not") {
+  const std::string song = "track a note cvh\npattern p 4\n| C4 7\n| ~E4\n| x\n| off\npattern q = p rows 0..1 rev\norder p q\n";
+  Trk t(song);
+  std::vector<float> slide;
+  for (int i = 0; i < 6; ++i) slide.push_back(at(t.tick(), col(0, kSlide)));
+  CHECK(slide == std::vector<float>{0, 1, 0, 0, 0, 1});
+  CHECK(t.o(col(0, kCvh)) == 7.0f);
+}
+
+namespace {
+constexpr const char* kBand =
+    "track kick note\ntrack lead note vel cvh\npattern p 2 kick lead\n| x | C4 .5 7\n| . | ~E4\norder p\n";
+
+graph::PatchBuild build_song(TempDir& d, const std::string& trk, const std::string& cables,
+                             const std::string& decls = "") {
+  d.write("a.trk", trk);
+  const std::string src = "clk = clock { bpm: 120 }\nsong = tracker { file: \"a.trk\" }\n" + decls +
+                          "clk -> song.clock\n" + cables;
+  return graph::build_patch(src, d.write("p.patch", src), 48000.0);
+}
+
+std::vector<std::string> sources(const graph::PatchBuild& b) {
+  std::vector<std::string> v;
+  for (const auto& c : b.ast.cables)
+    if (c.src.module.find("song.") != std::string::npos) v.push_back(c.src.module);
+  return v;
+}
+
+using Names = std::vector<std::string>;
+}  // namespace
+
+TEST_CASE("tracker names: `song.<track>.<column>` is the numbered port, wherever a source goes") {
+  TempDir d;
+  const auto b = build_song(d, kBand,
+                            "song.kick.gate -> v.gain : 0.5\nsong.lead.[voct, slide, cvh] -> v.[in, cv, gain]\n"
+                            "song.kick.voct -> out.left\nsong.gate2 -> out.right\n", "v = vca\n");
+  REQUIRE(b.compiled.ok());
+  CHECK(sources(b) == Names{"song.gate1", "song.voct2", "song.slide2", "song.cvh2", "song.voct1", "song.gate2"});
+}
+
+TEST_CASE("tracker names: a track inserted at the top leaves named cables right") {
+  TempDir d;
+  const std::string cables = "song.lead.voct -> out.left\nsong.lead.cvh -> out.right\n";
+  CHECK(sources(build_song(d, kBand, cables)) == Names{"song.voct2", "song.cvh2"});
+  auto b = build_song(d, std::string("track shaker note\n") + kBand, cables);
+  CHECK(sources(b) == Names{"song.voct3", "song.cvh3"});
+  REQUIRE(b.compiled.ok());
+  engine::Engine e(std::move(b.compiled.graph));
+  std::vector<float> l(100), r(100);
+  e.process(l.data(), r.data(), 100);
+  CHECK(l[50] == doctest::Approx(0.25f));  // C4
+  CHECK(r[50] == 7.0f);
+}
+
+TEST_CASE("tracker names: a wrong name reports at the cable, with the .trk and a suggestion") {
+  TempDir d;
+  struct { const char *port, *msg; } cases[] = {
+      {"kik.gate", "'a.trk' has no track 'kik' (did you mean 'kick'?) (tracks: kick, lead)"},
+      {"lead.gat", "track 'lead' of 'a.trk' has no column 'gat' (did you mean 'gate'?) (columns: voct, gate, vel, slide, cvh)"},
+      {"kick.cva", "track 'kick' of 'a.trk' declares no 'cva', so it would always read 0"},
+      {"lead.gate.x", "has no column 'gate.x'"},
+      {"kick", "'song.kick' is a track of 'a.trk', not an output; name its column: 'song.kick.gate' or 'song.kick.voct'?"},
+      {"kik", "'song' has no output or track 'kik'; did you mean 'song.kick.gate'"},
+      {"gate3", "'song.gate3' reads track 3, but 'a.trk' declares 2 (kick, lead)"},
+      {"stp", "has no output 'stp' (did you mean 'step'?)"},
+      {"clock", "'clock' is an input"},
+  };
+  for (const auto& c : cases) {
+    CAPTURE(c.port);
+    const auto b = build_song(d, kBand, std::string("  song.") + c.port + " -> out.in\n");
+    REQUIRE(b.compiled.errors.size() == 1);
+    const Diag& e = b.compiled.errors[0];
+    CHECK(e.line == 4);
+    CHECK(e.col == 3);
+    CAPTURE(e.msg);
+    CHECK(e.msg.find(c.msg) != std::string::npos);
+  }
+}
+
+TEST_CASE("tracker names: numbered ports, modules and longer trackers keep their names") {
+  TempDir d;
+  // Tracks named like ports: the port wins alone, the track with a column.
+  const auto b = build_song(d, "track gate2 note\ntrack step note\npattern p 1\n| x | x\norder p\n",
+                            "song.gate2 -> out.in\nsong.gate2.gate -> out.in\nsong.step -> out.in\nsong.step.vel -> out.in\n");
+  REQUIRE(b.compiled.ok());
+  CHECK(sources(b) == Names{"song.gate2", "song.gate1", "song.step", "song.vel2"});
+  // A module declared `song.kick` owns `song.kick.*`; a second tracker its own tracks.
+  d.write("b.trk", "track lead note\npattern p 1\n| x\norder p\n");
+  const auto two = build_song(d, kBand, "song.kick.out -> out.in\nsong.b.lead.gate -> out.in\nsong.lead.gate -> out.in\n",
+                              "song.kick = vca\nsong.b = tracker { file: \"b.trk\" }\n");
+  REQUIRE(two.compiled.ok());
+  CHECK(sources(two) == Names{"song.kick.out", "song.b.gate1", "song.gate2"});
+}
+
+TEST_CASE("tracker names: inside a sub, through its outputs, in a voice, and for --tap") {
+  TempDir d;
+  d.write("songs/a.trk", kBand);
+  d.write("songs/b.trk", std::string("track pad note\n") + kBand);
+  d.write("part.sub", "song_file = param { default: \"songs/a.trk\" }\nclk = input\nlead = output\n"
+                      "song = tracker { file: song_file }\namp = vca\nclk -> song.clock\n"
+                      "song.lead.voct -> lead\nsong.kick.gate -> amp.in\n");
+  const std::string src = "clk = clock\na = sub { file: \"part.sub\" }\nb = sub { file: \"part.sub\", song_file: \"songs/b.trk\" }\n"
+                          "clk -> a.clk\nclk -> b.clk\na.lead -> out.left\nb.lead -> out.right\n";
+  const std::string patch = d.write("p.patch", src);
+  auto b = graph::build_patch(src, patch, 48000.0);
+  REQUIRE(b.compiled.ok());
+  Names got = sources(b);
+  std::sort(got.begin(), got.end());
+  CHECK(got == Names{"a.song.gate1", "a.song.voct2", "b.song.gate2", "b.song.voct3"});
+  std::vector<graph::Tap> taps{graph::parse_tap("k=b.song.kick.gate")};
+  CHECK(graph::add_taps(b, src, patch, 48000.0, taps) == "");
+  taps = {graph::parse_tap("k=b.song.kik.gate")};
+  CHECK(graph::add_taps(b, src, patch, 48000.0, taps).find("no track 'kik'") != std::string::npos);
+
+  const auto v = build_song(d, kBand, "song.lead.voct -> v.osc.v_oct\nv.osc -> out.in\n", "v = voice { n: 2 }\nv.osc = vco\n");
+  CHECK(v.compiled.ok());
+
+  // A mistake behind a sub's output is reported where it is written.
+  d.write("part.sub", "clk = input\nlead = output\nsong = tracker { file: \"songs/a.trk\" }\nclk -> song.clock\nsong.led.voct -> lead\n");
+  const std::string one = "clk = clock\na = sub { file: \"part.sub\" }\nclk -> a.clk\na.lead -> out.in\n";
+  const auto bad = graph::build_patch(one, d.write("p.patch", one), 48000.0);
+  REQUIRE(bad.compiled.errors.size() == 1);
+  CHECK(bad.compiled.errors[0].line == 5);
+  CHECK(bad.compiled.errors[0].file.find("part.sub") != std::string::npos);
+}
+
+TEST_CASE("tracker: a length under a row drops the gate inside it; ratchets share it") {
+  Trk t("track a note len .5\npattern p 5\n| x\n| x\n| x\n| x*4\n| x@.5\norder p\n");
+  CHECK(lows(t.period(col(0, kGate))).empty());   // no row measured yet: a whole one
+  CHECK(lows(t.period(col(0, kGate))) == std::vector<int>{0});
+  std::vector<int> want = range(50, 100);
+  want.insert(want.begin(), 0);
+  CHECK(lows(t.period(col(0, kGate))) == want);   // still up from row 1, so it gaps
+  want.clear();
+  for (int k = 0; k < 4; ++k)
+    for (const int s : range(12 + 25 * k, 25 + 25 * k)) want.push_back(s);
+  CHECK(lows(t.period(col(0, kGate))) == want);
+  CHECK(lows(t.period(col(0, kGate))) == range(0, 50));
+}
+
+TEST_CASE("tracker: an early note sounds in the row before, across a loop's wrap too") {
+  Trk t("track a note\npattern i 3\n| A3\npattern p 2\n| B3@-.25:.5\n| C4@.5\norder i |: p\n");
+  t.period(col(0, kGate));
+  t.period(col(0, kGate));
+  CHECK(lows(t.period(col(0, kGate))) == std::vector<int>{75});  // over the held A3
+  CHECK(t.o(col(0, kVoct)) == doctest::Approx(2.0f / 12));
+  CHECK(lows(t.period(col(0, kGate))) == range(25, 100));
+  std::vector<int> want = range(0, 50);  // C4 on 50, then the wrap's B3
+  want.push_back(75);
+  CHECK(lows(t.period(col(0, kGate))) == want);
+  CHECK(t.o(col(0, kVoct)) == doctest::Approx(2.0f / 12));
+  CHECK(t.o(kStep) == 1.0f);
+  CHECK(lows(t.period(col(0, kGate))) == range(25, 100));
+  t.in[1] = 1.0f;  // reset, then a jump: the early note waits for the edge, and keeps its length
+  t.in[2] = 1.0f;
+  t.run(0.0f);
+  t.in[1] = 0.0f;
+  CHECK(lows(t.period(col(0, kGate))) == range(50, 100));
+}
+
+TEST_CASE("tracker: the first row's early note comes early at the wrap") {
+  Trk t("track a note vel\npattern p 2\n| B3@-.25:.5 .5\n| C4:.25 .9\norder |: p\n");
+  for (int i = 0; i < 3; ++i) t.period(col(0, kGate));
+  const std::vector<float> v = t.period(col(0, kVel));
+  CHECK(v[74] == doctest::Approx(0.9f));
+  CHECK(v[75] == doctest::Approx(0.5f));
+  CHECK(lows(t.period(col(0, kGate))) == range(25, 100));
+}
+
+TEST_CASE("tracker: notes an overtaking clock leaves unplayed are not lost or stuck") {
+  Trk t("track a note\npattern p 4\n| A3\n|\n| B3:.75\n| C4@-.1\norder p\n");
+  t.period(col(0, kGate));
+  t.period(col(0, kGate));
+  for (int s = 0; s < 50; ++s) t.run(s < 25 ? 1.0f : 0.0f);  // row 2 runs half its measured length
+  CHECK(t.o(col(0, kVoct)) == doctest::Approx(2.0f / 12));
+  t.run(1.0f);
+  CHECK(t.o(col(0, kVoct)) == doctest::Approx(0.25f));  // the early C4, on its edge
+  t.run(1.0f);
+  CHECK(t.o(col(0, kGate)) == 1.0f);
+}
+
+TEST_CASE("tracker: a tuplet's notes fall evenly across its rows") {
+  Trk t("track a note\npattern p 5\n| A3\n|\n| x,x,x:2\n|\n|\norder p\n");
+  t.period(col(0, kGate));
+  t.period(col(0, kGate));
+  CHECK(lows(t.period(col(0, kGate))) == std::vector<int>{0, 66});
+  CHECK(lows(t.period(col(0, kGate))) == std::vector<int>{33});
+  CHECK(lows(t.period(col(0, kGate))) == range(0, 100));
+}
+
+TEST_CASE("tracker: a reload mid-row keeps what is still ahead in it") {
+  const std::string song = "track a note cva\npattern p 4\n| A3 1\n|\n| x:.5 2\n| x@.5 3\norder p\n";
+  for (const int at_sample : {25, 75}) {
+    CAPTURE(at_sample);
+    Trk old(song), now(song);
+    old.period(0);
+    old.period(0);
+    for (int s = 0; s < at_sample; ++s) old.run(1.0f);
+    now.m->copy_state_from(*old.m);
+    for (int s = at_sample; s < 250; ++s) {
+      const float clock = s % 100 < 50 ? 1.0f : 0.0f;
+      old.run(clock);
+      now.run(clock);
+      CHECK(now.out == old.out);
+    }
+  }
+}
+
+TEST_CASE("tracker: after a reset at tempo, an early short note and a tuplet sound whole from the edge") {
+  Trk t("track a note\npattern p 4\n| C4@-.5:.5\n| .\n| .\norder p\n");
+  for (int i = 0; i < 4; ++i) t.period(col(0, kGate));
+  t.in[1] = 1.0f;
+  const auto g = t.period(col(0, kGate));
+  CHECK(std::count(g.begin(), g.end(), 1.0f) >= 49);
+  Trk miss("track a note\npattern i 1\n| C4\npattern e 2\n| .\n| x?0\norder |: i e\n");
+  for (int i = 0; i < 3; ++i) miss.tick();
+  CHECK(miss.o(col(0, kGate)) == 0.0f);
+  miss.tick();
+  CHECK(miss.o(col(0, kGate)) == 1.0f);
 }

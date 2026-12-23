@@ -294,12 +294,12 @@ class Compiler {
     if (c.src.is_literal) {
       double num = c.src.literal;
       if (!to_unit(num, c.src.unit, want))
-        return err(c.src.line, c.src.col, unit_error(dport, c.src.unit, want), c.file);
+        return err(c.src.line, c.src.col, unit_error(dport, c.src.unit, want), c.src_file());
       dn.input_base[static_cast<size_t>(dslot)] += static_cast<float>(num * c.depth);
       return;
     }
     const Resolved rs = resolve(c.src.module);
-    if (rs.node < 0) return unknown_module(c.src, c.file);
+    if (rs.node < 0) return unknown_module(c.src, c.src_file());
     const Node& sn = g_->nodes[static_cast<size_t>(rs.node)];
     // A bare module name means its first output (spec §DSL; e.g. `seq -> ...`
     // reads stepseq's cv, not a port literally named "out").
@@ -311,7 +311,7 @@ class Compiler {
       const auto outputs = names_of(sn.info->outputs);
       return err(c.src.line, c.src.col, "module '" + written_name(sn.name) + "' has no output '" + sport + "'" +
                  port_hint(sport, outputs, names_of(sn.info->inputs), "an input") +
-                 " (outputs: " + dsl::join(outputs) + ")", c.file);
+                 " (outputs: " + dsl::join(outputs) + ")", c.src_file());
     }
     cables.push_back({rs.node, sslot, rd.node, dslot, static_cast<float>(c.depth)});
   }

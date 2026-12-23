@@ -12,28 +12,28 @@ drums_lvl = func { rise: 0.3, fall: 0.3 }
 bass_lvl  = func { rise: 0.5, fall: 0.5 }
 pad_lvl   = func { rise: 1.5, fall: 1.5 }
 verb_lvl  = func { rise: 1, fall: 1 }
-form.cva1 -> drums_lvl.in
-form.cva2 -> bass_lvl.in
-form.cva3 -> pad_lvl.in
-form.cva4 -> verb_lvl.in
+form.drums.cva -> drums_lvl.in
+form.bass.cva  -> bass_lvl.in
+form.pad.cva   -> pad_lvl.in
+form.verb.cva  -> verb_lvl.in
 
 # ---- voices (as in tutorial 3) ----
 kick = sub { file: "../lib/kit/kick.sub" }
-song.gate3 -> kick.trig
+song.kick.gate -> kick.trig
 hat = sub { file: "../lib/kit/hat.sub", decay: 0.1 }
-song.gate4 -> hat.trig
-song.vel4  -> hat.accent
+song.hat.gate -> hat.trig
+song.hat.vel  -> hat.accent
 bass = sub { file: "../lib/synth-voice.sub", cutoff: 300hz, env_amt: 1500hz,
              decay: 0.25, sustain: 0.3, release: 0.08 }
-song.voct2 -> bass.voct
-song.gate2 -> bass.gate
-song.vel2  -> bass.vel
+song.bass.voct -> bass.voct
+song.bass.gate -> bass.gate
+song.bass.vel  -> bass.vel
 pad = sub { file: "../lib/poly-pad.sub", n: 3, cutoff: 700hz,
             attack: 0.4, release: 1.2 }
-song.voct1 -> pad.p1
-song.cva1  -> pad.p2
-song.cvb1  -> pad.p3
-song.gate1 -> pad.gate
+song.harm.voct -> pad.p1
+song.harm.cva  -> pad.p2
+song.harm.cvb  -> pad.p3
+song.harm.gate -> pad.gate
 
 # ---- channel strips: level from the form, pan, a send ----
 kick_s = sub { file: "../lib/strip.sub", gain: 1.6 }
@@ -53,8 +53,8 @@ verb_lvl -> pad_s.send
 # ---- the pump: duck the bass and pad under the kick ----
 pump_bass = sub { file: "../lib/duck.sub", depth_db: -6 }
 pump_pad  = sub { file: "../lib/duck.sub", depth_db: -2 }
-song.gate3 -> pump_bass.trig
-song.gate3 -> pump_pad.trig
+song.kick.gate -> pump_bass.trig
+song.kick.gate -> pump_pad.trig
 pump_bass -> bass_s.duck
 pump_pad  -> pad_s.duck
 

@@ -60,6 +60,10 @@ seq = stepseq { steps: [0, 0.25, 0.58333], gates: [1, 0, 1] }
   stands before the bracket: `song.voct[1, 2] -> m.in[4, 5]`,
   `song.[voct1, gate1]`. A name may go on after the list
   (`wall.[l, r].in`), one list to a side; two lists must be the same length.
+- **Tracker names:** a source may be `<tracker>.<track>.<column>`:
+  `song.kick.gate` is the `gateN` of `track kick` in `song`'s `.trk`. Port
+  lists work on it: `song.lead.[voct, gate] -> v.[voct, gate]`. See
+  [`tracker`](modules.md#tracker).
 - **Comments:** `#` to the end of the line.
 - `->` is the only arrow; `=>` is reported as a typo. `#` cannot be a sharp
   sign: write `Cs4`.
@@ -204,10 +208,10 @@ stamped per chord tone:
 
 ```text
 ch = chord { n: 3 }
-song.gate6 -> ch.gate
-song.voct6 -> ch.p1
-song.cva6  -> ch.p2
-song.cvb6  -> ch.p3
+song.harm.gate -> ch.gate       # `track harm note cva cvb` in the .trk
+song.harm.voct -> ch.p1
+song.harm.cva  -> ch.p2
+song.harm.cvb  -> ch.p3
 pad = voice { notes: ch }
 pad.v = sub { file: "lib/synth-voice.sub", attack: 0.6, slope: 0 }
 ch.voct -> pad.v.voct

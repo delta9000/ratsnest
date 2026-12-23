@@ -74,14 +74,15 @@ and overlay, in the song's own notation:
 harm         Eb3?.5     vel .8     cva G3     4 row(s)  row 0 (step 0, verse: a row 0)
 knob         .          cva 0>1 (6 rows) cvd 7       row 0 (step 0, verse: a row 0)
 harm         .          vel .3      row 2 (step 0, verse: a row 2)
-kick         x*3@.25    7 row(s) off@.5 row 8 (step 1, a row 0)
+kick         x*3@.25    7.5 row(s) row 8 (step 1, a row 0)
 ```
 
 - A note has its suffixes: chance `?P`, delay `@D`, ratchet `*N`. `~D4` is a
   slur, `x` a hit on a track that has had no pitch yet, `A3+14c` a pitch 14
-  cents above A3. A note cut inside a row ends with that row's `off@D`.
+  cents above A3. `@-.25` is early, and a track's `late` counts. The later
+  notes of `C4,D4,E4` have lines of their own, on the row and `@D` they land.
 - After it come the values it starts with, of the fields the song has written
-  on that track so far, then how many rows it sounds.
+  on that track so far, then how many rows it sounds, parts of a row included.
 - `.` marks a line with no new note: values that change under a held note, or
   on a track without notes. `cva 0>1 (6 rows)` is a ramp, or any run of two
   or more equal steps, printed once where it starts.

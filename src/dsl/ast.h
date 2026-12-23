@@ -29,6 +29,7 @@ struct Endpoint {
   double literal = 0.0;
   Unit unit = Unit::None;  // the literal's suffix
   std::string module, port;  // port empty = default port
+  std::string file;  // where line:col is, when not the cable's own file
   int line = 0, col = 0;
 };
 
@@ -39,6 +40,7 @@ struct CableDecl {
   std::string depth_ident;
   std::string file;
   int line = 0, col = 0;
+  const std::string& src_file() const { return src.file.empty() ? file : src.file; }
 };
 
 struct PatchAst {

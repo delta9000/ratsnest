@@ -364,6 +364,7 @@ class Splice {
       dsl::CableDecl nc = c;
       nc.src = s.src;
       if (!nc.src.is_literal) nc.src.module = qualify(s.src.module);
+      nc.src.file = s.src_file().empty() ? file_ : s.src_file();  // not where `c` is
       scale(nc, s);
       stage.push_back(std::move(nc));
     }

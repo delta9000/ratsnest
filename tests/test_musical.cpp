@@ -294,9 +294,25 @@ TEST_CASE("musical modules preserve live state through migration") {
     }
   }
 }
+TEST_CASE("transport divides a beat in any 1..32 parts; swing leaves odd ones straight") {
+  for (const int division : {1, 3, 5, 15}) {
+    Rig r("transport", {{"division", num(division)}}, 48000);
+    r.input("bpm") = 120;
+    r.input("swing") = .5f;
+    std::vector<int> clocks;
+    for (int i = 0; i < 48000; ++i) {
+      r.tick();
+      if (r.output("clock") > .5f) clocks.push_back(i);
+    }
+    CAPTURE(division);
+    REQUIRE(static_cast<int>(clocks.size()) == 2 * division);
+    for (int k = 0; k < 2 * division; ++k)
+      CHECK(std::abs(clocks[static_cast<size_t>(k)] - 24000.0 * k / division) <= 1.0);
+  }
+}
 TEST_CASE("musical configuration rejects ambiguous timing and scales") {
   for (const char *patch :
-       {"t = transport {division: 3}", "t = transport {beats: 0}",
+       {"t = transport {division: 33}", "t = transport {division: 1.5}", "t = transport {beats: 0}",
         "s = scene {bars: [2, 1.5]}", "q = quant {scale: [0, 2.5]}",
         "s = scene {}"}) {
     auto parsed = ms::dsl::parse(patch);

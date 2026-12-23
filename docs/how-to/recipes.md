@@ -321,7 +321,7 @@ should echo.
 
 ```text
 bass = sub { file: "lib/reese.sub", saw_cut: 300 }
-song.voct2 -> bass.voct
+song.bass.voct -> bass.voct
 wob -> bass.cut_mod
 bass.sub_out -> sub_strip.in      # duck the sine and the saws separately
 bass.saw_out -> saw_strip.in

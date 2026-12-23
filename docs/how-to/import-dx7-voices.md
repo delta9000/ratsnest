@@ -40,7 +40,7 @@ v = sub { file: "patches/dx/my-bank/03-some-voice.sub", level: 0.3 }
 
 
 To play one from the tracker, feed it a track's ports
-(`song.voct2 -> v.voct`, `song.gate2 -> v.gate`, `song.vel2 -> v.vel`) and
+(`song.lead.[voct, gate, vel] -> v.[voct, gate, vel]` for `track lead`) and
 take `v.main` (or bare `v`) to your mix. For chords, stamp it per note in a
 voice group bound to a `chord` or `midi` module
 ([Voice groups](../reference/patch-syntax.md#voice-groups)).
