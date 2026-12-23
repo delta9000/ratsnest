@@ -2,6 +2,7 @@
 // line:col, and mutation fuzzing (rule 6: report, never crash or hang).
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <doctest/doctest.h>
 #include "dsl/lexer.h"
@@ -295,9 +296,9 @@ TEST_CASE("trk: a looping layer's note length counts song rows") {
 
 TEST_CASE("trk: note length diagnostics") {
   fails("track a note len\n", 1, 14, "'len' needs a value");
-  fails("track a note len 0\n", 1, 18, "row count in 1..4096");
+  fails("track a note len 0\n", 1, 18, "row count over 0 up to 4096");
   fails("track a len 2\n", 1, 1, "needs a name and fields");
-  fails("track a note\npattern p 2\n| C4:0\n", 3, 5, "':L' with L in 1..4096");
+  fails("track a note\npattern p 2\n| C4:0\n", 3, 5, "':L' with L over 0 up to 4096");
   fails("track a note\npattern p 2\n| C4:\n", 3, 5, "':L'");
   fails("track a note\npattern p 2\n| :3\n", 3, 3, "is not a note");
 }
@@ -675,6 +676,8 @@ TEST_CASE("trk: mutation fuzz never crashes and always positions its error") {
       "track r note\ntrack h note cva\ntrack b note cva vel from r,h\nkey C major\npattern c 8 r h\n| C2 | E4 G4>\n6 | . | . A4\n"
       "pattern t 8 b\n| t5 1 .5>\n4 | t1\nlane b.cva ..1.a.\npattern u = t rows 2..5 len 1 stretch 2\n3 | _\n"
       "pattern v = c only h inv E4 rekey\norder (c+t%2:-*2 c+u)*2 |: c+u@0! v\n",
+      "track h note cva\ntrack a note vel late -.1 len .5 from h\npattern p 6\n| C4 E4 | t1,~D4,x,.,off:2@.3?.5 .4\n03 | . | x*4:.5\n"
+      "lane a@-.2:1.5 ....x0\npattern q = p rev late .1 to h,a len 1.5\npattern r = q rev stretch 2\norder p |: q^2 r\n",
       "track a note vel cva\ntrack b note vel cva\nkey Fs 0 2 5 9\npattern p 8 a\n| C4:2 .8 1>\n3 | ~E4\n5 | off\n6 | x . 2\n"
       "pattern q = p rev rot 3\npattern e = q to b vel .5 rot -1\n4 | x\n"
       "section v p%2:q+e%3\norder v*4 p%2:q^5+e^-3d@0%2*2\n"};
@@ -706,7 +709,7 @@ TEST_CASE("trk: mutation fuzz never crashes and always positions its error") {
         CHECK(r.song.rows.size() == static_cast<size_t>(r.song.length() * r.song.tracks));
         for (const TrkRow& row : r.song.rows) {
           REQUIRE((std::isfinite(row.voct) && std::isfinite(row.cva) && std::isfinite(row.cvb) && std::isfinite(row.cvd)));
-          REQUIRE((row.delay >= 0.0f && row.delay < 1.0f && row.chance >= 0.0f && row.chance <= 1.0f));
+          REQUIRE((std::abs(row.delay) < 1.0f && row.chance >= 0.0f && row.chance <= 1.0f));
           REQUIRE((row.ratchet >= 1 && row.ratchet <= ms::io::kTrkMaxRatchet));
         }
       } else {
@@ -1078,4 +1081,101 @@ TEST_CASE("trk: warnings for what is never played and what rings on") {
   REQUIRE(unused.size() == 2);
   CHECK(unused[0].msg.find("'q'") != std::string::npos);
   CHECK(unused[1].msg.find("section 's'") != std::string::npos);
+}
+
+namespace {
+// Track `t`'s changes over the song, as "<time in rows><what>": a letter
+// for a note's semitone over A3, `~` before a slur, `-` for a gate that falls,
+// `=` for values alone.
+std::string heard(const TrkSong& s, int t = 0) {
+  std::string out;
+  for (int r = 0; r < s.length(); ++r)
+    for (int i = s.hit_at(r, t); i < s.hit_at(r + 1, t); ++i) {
+      const ms::io::TrkHit& h = s.hits[static_cast<size_t>(i)];
+      char b[32];
+      std::snprintf(b, sizeof b, "%.4g", r + static_cast<double>(h.time()));
+      const char note = static_cast<char>('a' + std::lround(h.voct * 12.0f));
+      out += b + (!h.note ? "=" : !h.on ? "-" : (h.art ? "" : "~") + std::string(1, note)) + " ";
+    }
+  return out.empty() ? out : out.substr(0, out.size() - 1);
+}
+}  // namespace
+
+TEST_CASE("trk: lengths are fractions of a row, counted from where the note starts") {
+  CHECK(heard(ok("track a note len .5\npattern p 4\n| A3\n| B3:1.5\n|\n| A3@.25\norder p\n")) == "0a 0.5- 1c 2.5- 3.25a 3.75-");
+  CHECK(heard(ok("track a note\npattern p 4\n| A3@.5:1\n|\n| A3@.5:2\n| B3@.25:.5\norder p\n")) == "0.5a 1.5- 2.5a 3.25c 3.75-");
+  const TrkSong s = ok("track a note\npattern p 4\n| A3:1.5\n|\n|\n| x:.5\norder p\n");
+  const bool on[] = {true, true, false, true};  // rows it sounds at the start of, or begins in
+  for (int r = 0; r < 4; ++r) CHECK(at(s, r, 0).on == on[r]);
+  CHECK(heard(ok("track a note\npattern p 2\n| A3\npattern q = p len .5 stretch 3\norder q\n")) == "0a 1.5-");
+  fails("track a note\npattern p 2\n| C4:4096.5\n", 3, 5, "over 0 up to 4096");
+  fails("track a note len -1\n", 1, 18, "over 0 up to 4096");
+  fails("track a note\npattern p 2\n| x\npattern q = p len 0\n", 4, 19, "over 0 up to 4096");
+}
+
+TEST_CASE("trk: a negative @ and a track's or copy's late move everything, and add up") {
+  const TrkSong s = ok("track a note\npattern p 3\n| A3\n| B3@-.25:.5\n| off@-.1\norder p\n");
+  CHECK(heard(s) == "0a 0.75c 1.25- 1.9-");
+  CHECK(at(s, 1, 0).delay == doctest::Approx(-0.25f));
+  CHECK(heard(ok("track a note vel late .1 len 1\npattern p 4\n| A3@.2\n| . .5\n| x*2\norder p\n")) == "0.3a 1.1= 1.3- 2.1a 2.6a 3.1-");
+  CHECK(heard(ok("track a note late -.1\npattern p 2\n| A3@.2\n| off\npattern q = p late .3\norder q\n")) == "0.4a 1.2-");
+  CHECK(heard(ok("track a note\npattern p 2\n| A3\npattern q = p late .3\n1 | B3\norder q\n")) == "0.3a 1c");
+  // A change never overtakes the one before it.
+  CHECK(heard(ok("track a note\npattern p 2\n| A3@.75\n| B3@-.5\norder p\n")) == "0.75a 0.75c");
+  // Ramps step late with their track.
+  CHECK(heard(ok("track a vel late .25\npattern p 3\n| 0>\npattern q 1\n| 1\norder p q\n")) == "0.25= 1.25= 2.25= 3.25=");
+  fails("track a note late 1\n", 1, 19, "between -1 and 1");
+  fails("track a note late\n", 1, 14, "needs a value");
+  fails("track a note late .5\npattern p 2\n| C4@.5\n", 3, 3, "1.00 rows late on track 'a'");
+  fails("track a note\npattern p 2\n| C4@-.6\npattern q = p late -.6\n", 4, 20, "1.20 rows early");
+  fails("track a note\ntrack b note late .5\npattern p 2 a\n| C4@.5\npattern q = p to b\n", 5, 18, "track 'b'");
+  fails("track a note\npattern p 2\n| C4@-1\n", 3, 5, "between -1 and 1");
+}
+
+TEST_CASE("trk: a hit lane's track takes note suffixes for every hit") {
+  const TrkSong s = ok("track a note vel\npattern p 4\nlane a@.1:.5?.7*2 x.90\norder p\n");
+  CHECK(heard(s) == "0.1a 0.325- 0.55a 0.775- 2.1a 2.325- 2.55a 2.775- 3.1-");
+  CHECK(at(s, 0, 0).chance == doctest::Approx(0.7f));
+  CHECK(at(s, 2, 0).vel == 1.0f);
+  CHECK(at(s, 3, 0).chance == 1.0f);
+  const std::string p = "track a note vel\npattern p 4\n";
+  fails(p + "lane a@2 x\n", 3, 7, "'@D'");
+  fails(p + "lane a.vel@.1 9\n", 3, 11, "a value lane takes no suffix");
+  fails(p + "lane b@.1 x\n", 3, 6, "track 'b' is not in pattern");
+}
+
+TEST_CASE("trk: a tuplet spreads its notes over the cell's length") {
+  const std::string p = "track a note vel len .5\npattern p 4\n";
+  const TrkSong s = ok(p + "| A3\n| C4,D4,E4:1.5@.25 .5\n| . .7\n| x\norder p\n");
+  CHECK(heard(s) == "0a 0.5- 1.25d 1.75f 2= 2.25h 2.75- 3h 3.5-");
+  CHECK(at(s, 1, 0).voct == doctest::Approx(0.25f));  // the row shows its first
+  CHECK(at(s, 1, 0).retrig);
+  CHECK(at(s, 2, 0).voct == doctest::Approx(5.0f / 12));
+  CHECK(heard(ok(p + "| A3\n| x,x\norder p\n")) == "0a 0.5- 1a 1.5a 2-");
+  CHECK(heard(ok(p + "| ~A3,.,B3,off\n| 0,~.25:2\n| B3\norder p\n")) == "0~a 0.5c 0.75- 1a 2c 2.5-");
+  // One roll for the whole tuplet.
+  const TrkSong c = ok(p + "| x,x,x?.5\norder p\n");
+  CHECK(c.hits[0].chance == 0.5f);
+  CHECK(c.hits[1].chance < 0.0f);
+  // Chord tones, and every way a pitch moves.
+  CHECK(heard(ok("track h note cva\ntrack a note from h\npattern p 1\n| A3 C4 | t1,t2+2\norder p^2\n"), 1) == "0e 0.5j");
+  CHECK(heard(ok("key C major\n" + p + "| C4,E4\norder p^1d\n")) == "0f 0.5i 1-");
+  CHECK(heard(ok(p + "| C4,E4\npattern q = p inv D4 late .25 stretch 2\norder q\n")) == "0.25h 1.25d 2.25-");
+  const std::string made = p + "| A3\n| x,.,D4,~E4\n| x\npattern q = p rows 0..2 ";
+  CHECK(heard(ok(made + "rev\norder q\n")) == "0h 0.5- 1h 1.25~f 1.5a 2a 2.5-");
+  CHECK(heard(ok(made + "rows 1..2 rev\norder q\n")) == "0h 0.5- 1h 1.25~f 1.5a");
+}
+
+TEST_CASE("trk: tuplet diagnostics") {
+  const std::string p = "track a note\npattern p 2\n";
+  fails(p + "| C4,\n", 3, 6, "single commas");
+  fails(p + "| C4,h\n", 3, 6, "'h' is not a note");
+  fails(p + "| C4,t1\n", 3, 6, "has no source");
+  fails(p + "| C4,D4*2\n", 3, 3, "no '*N'");
+  fails(p + "| C4:2,D4\n", 3, 5, "after its last note");
+  fails(p + "| x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x\n", 3, 3, "at most 16");
+}
+
+TEST_CASE("trk: rev keeps short notes on their rows") {
+  CHECK(heard(ok("track a note len .5\npattern p 4\n| A3\n| B3:1.5\npattern q = p rev\norder q\n")) == "1c 2.5- 3a 3.5-");
 }

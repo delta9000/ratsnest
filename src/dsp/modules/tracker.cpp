@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <limits>
 #include "dsp/modules.h"
 #include "dsp/util.h"
 #include "io/trk.h"
@@ -28,14 +29,17 @@ constexpr int kCols = 11;
 static_assert(std::size(kOuts) == io::kTrkTracks * kCols + 6);
 constexpr int kSongOut = io::kTrkTracks * kCols;
 
-// One track's events inside the current row: the row whose change is
-// pending (`row`, -1 none), samples until the next hit (`wait`, -1 none),
-// hits after that one and the samples between them.
-struct Pending { int row = -1, wait = -1, hits = 0, gap = 0; };
+constexpr int kNotDue = std::numeric_limits<int>::max();
+// What one track still plays before the next edge, as indices into the
+// song's hits: those of its row `row` (-1: none yet) from `i` up to `end`,
+// then the early ones of row `next` from `j` up to `early`. `cell` is the
+// hit that lands the row's own change (-1: it has none), `lead` the time of the first hit of a
+// row begun too late to play it early: the early ones all move up by it.
+struct Pending { int row = -1, next = -1, i = 0, end = 0, j = 0, early = 0, cell = -1, lead = 0; };
 
 // Plays a .trk song: one row per rising clock edge, everything precomputed.
 // Position is (order step, absolute song row); pos_ = -1 waits for the first
-// edge after load or reset. Delays and ratchets are fractions of a measured
+// edge after load or reset. Hits inside a row fall on fractions of a measured
 // row length, so they follow tempo without a tempo input.
 class Tracker final : public Module {
  public:
@@ -43,6 +47,7 @@ class Tracker final : public Module {
     io::TrkParse p = io::parse_trk(cfg_str(cfg, "text", ""));
     if (p.ok()) song_ = std::move(p.song);
     seed_ = rng_ = cfg_seed(cfg);
+    due_.fill(kNotDue);
   }
   void process(const float* in, float* out) override {
     const bool reset = reset_edge_(in[1]);
@@ -64,7 +69,7 @@ class Tracker final : public Module {
     out[kSongOut + 5] = as_gate(ended_ || wrapped);
   }
   // Keeps the order step and the row within it, clamped to this song, and
-  // shows the edited row at once; events still pending in the row drop.
+  // shows the edited row at once; what is still ahead in the row plays.
   void copy_state_from(const Module& other) override {
     const auto& o = static_cast<const Tracker&>(other);
     clock_edge_ = o.clock_edge_;
@@ -85,12 +90,32 @@ class Tracker final : public Module {
                                     : io::kTrkMaxRows;
     const int first = song_.step_start[static_cast<size_t>(step_)];
     pos_ = std::min(first + row, song_.step_start[static_cast<size_t>(step_) + 1] - 1);
-    for (int t = 0; t < song_.tracks; ++t) cur_[static_cast<size_t>(t)] = at(pos_, t);
+    for (int t = 0; t < song_.tracks; ++t) resume(t, o.cur_[static_cast<size_t>(t)]);
   }
 
  private:
   const io::TrkRow& at(int row, int t) const {
     return song_.rows[static_cast<size_t>(row * song_.tracks + t)];
+  }
+  int time_of(const io::TrkHit& h, float row) const {
+    const float span = static_cast<float>(period_);
+    const int gap = std::max(1, static_cast<int>(span * h.rest / static_cast<float>(h.slots)));
+    return static_cast<int>(span * (row + h.at)) + static_cast<int>(h.slot * static_cast<float>(gap));
+  }
+  const io::TrkHit& hit_of(int i) const { return song_.hits[static_cast<size_t>(i)]; }
+  // Sets the sample of the row track `t`'s next hit falls on. Until a row has been
+  // measured its own change lands on the edge, and the rest waits for the next.
+  void arm(int t) {
+    const int d = due_[static_cast<size_t>(t)] = due(pend_[static_cast<size_t>(t)]);
+    soon_ = std::min(soon_, d);
+  }
+  int due(const Pending& p) const {
+    const bool own = p.i < p.end;
+    if (!own && p.j == p.early) return kNotDue;
+    const io::TrkHit& h = hit_of(own ? p.i : p.j);
+    if (period_ == 0) return own && (p.i <= p.cell || (p.cell < 0 && h.time() <= 0.0f)) ? 0 : kNotDue;
+    const int w = time_of(h, own ? 0.0f : 1.0f);
+    return own && w < 0 ? w - p.lead : w;
   }
   // A row's length is taken as the one two rows back: under a transport's
   // swing rows alternate long and short, so that is the row's own length,
@@ -108,6 +133,7 @@ class Tracker final : public Module {
     ended_ = false;
     rng_ = seed_;
     pend_.fill({});
+    due_.fill(kNotDue);
   }
   // One clock edge. False when the song has just ended.
   bool advance(bool& step_trig, bool& wrapped) {
@@ -127,50 +153,86 @@ class Tracker final : public Module {
     wrapped = true;
     return true;
   }
-  // Lands whatever the last row still owed, so the song ends on its values.
+  // Lands whatever the last row still owed, unheard, so the song ends on its
+  // values and a row cut short leaves the state it should.
   void settle() {
     for (int t = 0; t < song_.tracks; ++t) {
       Pending& p = pend_[static_cast<size_t>(t)];
-      if (p.row >= 0) cur_[static_cast<size_t>(t)] = at(p.row, t);
-      p = {};
+      while (p.i < p.end) land(t);
+      arm(t);
     }
   }
-  // A new row: a change the last one still owed lands now, and this row's
-  // hits are spread over the rest of the period (all at the edge until a
-  // period has been measured).
+  // Points track `t` at row pos_, from hit `from` on (-1: all of them).
+  void begin(int t, int from) {
+    const int next = pos_ + 1 < song_.length() ? pos_ + 1 : song_.loop < 0 ? -1 : song_.step_start[static_cast<size_t>(song_.loop)];
+    const int first = song_.hit_at(pos_, t), end = song_.hit_at(pos_ + 1, t);
+    Pending& p = pend_[static_cast<size_t>(t)];
+    p = {pos_, next, from < 0 ? first : from, end};
+    for (int i = first; i < end; ++i)
+      if (hit_of(i).values) p.cell = i;
+    if (p.i < end) p.lead = std::min(0, time_of(hit_of(p.i), 0.0f));
+    if (next >= 0) {
+      p.j = p.early = song_.hit_at(next, t);
+      for (const int stop = song_.hit_at(next + 1, t); p.early < stop && hit_of(p.early).time() < 0.0f;) ++p.early;
+    }
+    arm(t);
+  }
+  bool strikes(const Pending& p) const { return p.cell >= 0 && hit_of(p.cell).note; }
+  // A new row. One that does not follow the last (the first, or a loop's)
+  // takes over the state the song has there, up to a note of its own.
   void schedule() {
     settle();
-    const float span = static_cast<float>(period_);
     for (int t = 0; t < song_.tracks; ++t) {
-      const io::TrkRow& r = at(pos_, t);
-      const int hits = period_ > 0 ? r.ratchet : 1;
-      const float rest = span * (1.0f - r.delay);
-      pend_[static_cast<size_t>(t)] = {pos_, static_cast<int>(span * r.delay), hits - 1,
-                                        std::max(1, static_cast<int>(rest / static_cast<float>(hits)))};
+      Pending& p = pend_[static_cast<size_t>(t)];
+      const int last = p.row;
+      begin(t, last < 0 ? -1 : p.j);
+      if (last + 1 == pos_ && last >= 0) continue;
+      io::TrkRow& r = cur_[static_cast<size_t>(t)];
+      if (last < 0 || !strikes(p)) r = at(pos_, t);
+      if (last < 0 && strikes(p)) r.on = false;
     }
   }
-  // Track t's due hit, if any: true when it re-articulates the note. The
-  // first hit lands the row's values and rolls its chance.
-  bool hit(int t) {
+  // Track `t` of an edited song, mid-row: hits already past count as played,
+  // and `was` sounds on until the row's own note if that is still ahead.
+  void resume(int t, const io::TrkRow& was) {
     Pending& p = pend_[static_cast<size_t>(t)];
-    if (p.wait != 0) {
-      if (p.wait > 0) --p.wait;
-      return false;
+    begin(t, -1);
+    p.lead = 0;
+    arm(t);
+    cur_[static_cast<size_t>(t)] = at(pos_, t);
+    for (; since_ >= due_[static_cast<size_t>(t)]; arm(t)) land(t);
+    if (strikes(p) && p.i <= p.cell) cur_[static_cast<size_t>(t)] = was;
+  }
+  // Takes on track `t`'s next hit.
+  const io::TrkHit& land(int t) {
+    Pending& p = pend_[static_cast<size_t>(t)];
+    const bool own = p.i < p.end;
+    const io::TrkHit& h = hit_of(own ? p.i++ : p.j++);
+    io::TrkRow& r = cur_[static_cast<size_t>(t)];
+    const io::TrkRow was = r;
+    if (h.values) r = at(own ? p.row : p.next, t);
+    r.voct = h.note ? h.voct : was.voct;
+    r.on = h.note ? h.on : was.on;
+    r.slide = h.note ? h.slide : was.slide;
+    return h;
+  }
+  // Plays track `t`'s due hits: true when one re-articulates the note. A
+  // note rolls its chance; the hits that belong to it go with the roll.
+  bool hit(int t) {
+    bool art = false;
+    for (; since_ >= due_[static_cast<size_t>(t)]; arm(t)) {
+      const io::TrkHit& h = land(t);
+      art |= h.art;
+      if (h.chance >= 0.0f) mute_[static_cast<size_t>(t)] = unit_float(xorshift32(rng_)) >= h.chance;
     }
-    bool art = true;
-    if (p.row >= 0) {
-      const io::TrkRow& r = at(p.row, t);
-      cur_[static_cast<size_t>(t)] = r;
-      art = r.retrig;
-      if (art) mute_[static_cast<size_t>(t)] = unit_float(xorshift32(rng_)) >= r.chance;
-      p.row = -1;
-    }
-    p.wait = p.hits-- > 0 ? p.gap - 1 : -1;
+    soon_ = std::min(soon_, due_[static_cast<size_t>(t)]);
     return art;
   }
   // A re-articulated note drops its gate for one sample.
   void tracks(float* out) {
     const int first = song_.step_start[static_cast<size_t>(step_)];
+    const bool any = since_ >= soon_;  // most samples have no hit on any track
+    if (any) soon_ = kNotDue;
     for (int t = 0; t < io::kTrkTracks; ++t) {
       float* o = out + t * kCols;
       if (t >= song_.tracks) {
@@ -179,7 +241,7 @@ class Tracker final : public Module {
       }
       const size_t i = static_cast<size_t>(t);
       if (pos_ < 0) cur_[i] = at(first, t);
-      const bool art = hit(t);
+      const bool art = any && hit(t);
       const io::TrkRow& r = cur_[i];
       bool& g = gate_[i];
       g = pos_ >= 0 && !ended_ && r.on && !mute_[i] && !(art && g);
@@ -204,6 +266,8 @@ class Tracker final : public Module {
   std::uint32_t seed_ = 1, rng_ = 1;
   std::array<io::TrkRow, io::kTrkTracks> cur_{};
   std::array<Pending, io::kTrkTracks> pend_{};
+  std::array<int, io::kTrkTracks> due_{};  // the sample of the row each next hits on
+  int soon_ = kNotDue;  // no later than the first of due_
   std::array<bool, io::kTrkTracks> gate_{}, mute_{};
   RisingEdge clock_edge_, reset_edge_;
 };

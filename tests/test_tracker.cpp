@@ -471,3 +471,85 @@ TEST_CASE("tracker: slide is high while a note was slurred into, reversed or not
   CHECK(slide == std::vector<float>{0, 1, 0, 0, 0, 1});
   CHECK(t.o(col(0, kCvh)) == 7.0f);
 }
+
+TEST_CASE("tracker: a length under a row drops the gate inside it; ratchets share it") {
+  Trk t("track a note len .5\npattern p 5\n| x\n| x\n| x\n| x*4\n| x@.5\norder p\n");
+  CHECK(lows(t.period(col(0, kGate))).empty());   // no row measured yet: a whole one
+  CHECK(lows(t.period(col(0, kGate))) == std::vector<int>{0});
+  std::vector<int> want = range(50, 100);
+  want.insert(want.begin(), 0);
+  CHECK(lows(t.period(col(0, kGate))) == want);   // still up from row 1, so it gaps
+  want.clear();
+  for (int k = 0; k < 4; ++k)
+    for (const int s : range(12 + 25 * k, 25 + 25 * k)) want.push_back(s);
+  CHECK(lows(t.period(col(0, kGate))) == want);
+  CHECK(lows(t.period(col(0, kGate))) == range(0, 50));
+}
+
+TEST_CASE("tracker: an early note sounds in the row before, across a loop's wrap too") {
+  Trk t("track a note\npattern i 3\n| A3\npattern p 2\n| B3@-.25:.5\n| C4@.5\norder i |: p\n");
+  t.period(col(0, kGate));
+  t.period(col(0, kGate));
+  CHECK(lows(t.period(col(0, kGate))) == std::vector<int>{75});  // over the held A3
+  CHECK(t.o(col(0, kVoct)) == doctest::Approx(2.0f / 12));
+  CHECK(lows(t.period(col(0, kGate))) == range(25, 100));
+  std::vector<int> want = range(0, 50);  // C4 on 50, then the wrap's B3
+  want.push_back(75);
+  CHECK(lows(t.period(col(0, kGate))) == want);
+  CHECK(t.o(col(0, kVoct)) == doctest::Approx(2.0f / 12));
+  CHECK(t.o(kStep) == 1.0f);
+  CHECK(lows(t.period(col(0, kGate))) == range(25, 100));
+  t.in[1] = 1.0f;  // reset, then a jump: the early note waits for the edge
+  t.in[2] = 1.0f;
+  t.run(0.0f);
+  t.in[1] = 0.0f;
+  CHECK(lows(t.period(col(0, kGate))) == range(25, 100));
+}
+
+TEST_CASE("tracker: the first row's early note comes early at the wrap") {
+  Trk t("track a note vel\npattern p 2\n| B3@-.25:.5 .5\n| C4:.25 .9\norder |: p\n");
+  for (int i = 0; i < 3; ++i) t.period(col(0, kGate));
+  const std::vector<float> v = t.period(col(0, kVel));
+  CHECK(v[74] == doctest::Approx(0.9f));
+  CHECK(v[75] == doctest::Approx(0.5f));
+  CHECK(lows(t.period(col(0, kGate))) == range(25, 100));
+}
+
+TEST_CASE("tracker: notes an overtaking clock leaves unplayed are not lost or stuck") {
+  Trk t("track a note\npattern p 4\n| A3\n|\n| B3:.75\n| C4@-.1\norder p\n");
+  t.period(col(0, kGate));
+  t.period(col(0, kGate));
+  for (int s = 0; s < 50; ++s) t.run(s < 25 ? 1.0f : 0.0f);  // row 2 runs half its measured length
+  CHECK(t.o(col(0, kVoct)) == doctest::Approx(2.0f / 12));
+  t.run(1.0f);
+  CHECK(t.o(col(0, kVoct)) == doctest::Approx(0.25f));  // the early C4, on its edge
+  t.run(1.0f);
+  CHECK(t.o(col(0, kGate)) == 1.0f);
+}
+
+TEST_CASE("tracker: a tuplet's notes fall evenly across its rows") {
+  Trk t("track a note\npattern p 5\n| A3\n|\n| x,x,x:2\n|\n|\norder p\n");
+  t.period(col(0, kGate));
+  t.period(col(0, kGate));
+  CHECK(lows(t.period(col(0, kGate))) == std::vector<int>{0, 66});
+  CHECK(lows(t.period(col(0, kGate))) == std::vector<int>{33});
+  CHECK(lows(t.period(col(0, kGate))) == range(0, 100));
+}
+
+TEST_CASE("tracker: a reload mid-row keeps what is still ahead in it") {
+  const std::string song = "track a note cva\npattern p 4\n| A3 1\n|\n| x:.5 2\n| x@.5 3\norder p\n";
+  for (const int at_sample : {25, 75}) {
+    CAPTURE(at_sample);
+    Trk old(song), now(song);
+    old.period(0);
+    old.period(0);
+    for (int s = 0; s < at_sample; ++s) old.run(1.0f);
+    now.m->copy_state_from(*old.m);
+    for (int s = at_sample; s < 250; ++s) {
+      const float clock = s % 100 < 50 ? 1.0f : 0.0f;
+      old.run(clock);
+      now.run(clock);
+      CHECK(now.out == old.out);
+    }
+  }
+}
