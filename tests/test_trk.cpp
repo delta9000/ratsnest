@@ -205,7 +205,7 @@ TEST_CASE("trk: diagnostics carry line and column") {
   std::string seventeen;
   for (char c = 'a'; c <= 'q'; ++c) seventeen += std::string("track ") + c + " cva\n";
   fails(seventeen, 17, 1, "at most 16 tracks");
-  fails("track a note cvc\n", 1, 14, "(fields: note, vel, cva, cvb, cvd)");
+  fails("track a note cvc\n", 1, 14, "(fields: note, vel, cva, cvb, cvd, cve");
   fails(h + "pattern p\n", 2, 1, "needs a name and a row count");
   fails(h + "pattern p 0\n", 2, 11, "1..1024");
   fails(h + "pattern p 2000\n", 2, 11, "1..1024");

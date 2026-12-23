@@ -14,8 +14,9 @@ constexpr ConfigInfo kCfg[] = {{"file", nullptr, ConfigKind::Text},
                                {"text", nullptr, ConfigKind::Text},
                                {"seed", nullptr}};
 // Banks like alloc/midi (`voct1..16`, ...), grouped per track: track t's
-// columns are outputs 6t..6t+5. Patches cable by name, so the order may grow.
-#define MS_TRACK(n) {"voct" #n}, {"gate" #n}, {"vel" #n}, {"cva" #n}, {"cvb" #n}, {"cvd" #n}
+// columns are outputs kCols*t onward. Patches cable by name, so the order may grow.
+#define MS_TRACK(n) {"voct" #n}, {"gate" #n}, {"vel" #n}, {"cva" #n}, {"cvb" #n}, {"cvd" #n}, \
+    {"cve" #n}, {"cvf" #n}, {"cvg" #n}, {"cvh" #n}, {"slide" #n}
 constexpr OutputInfo kOuts[] = {
     MS_TRACK(1),  MS_TRACK(2),  MS_TRACK(3),  MS_TRACK(4),
     MS_TRACK(5),  MS_TRACK(6),  MS_TRACK(7),  MS_TRACK(8),
@@ -23,7 +24,7 @@ constexpr OutputInfo kOuts[] = {
     MS_TRACK(13), MS_TRACK(14), MS_TRACK(15), MS_TRACK(16),
     {"step"}, {"pattern"}, {"row"}, {"step_trig"}, {"row_trig"}, {"end"}};
 #undef MS_TRACK
-constexpr int kCols = 6;
+constexpr int kCols = 11;
 static_assert(std::size(kOuts) == io::kTrkTracks * kCols + 6);
 constexpr int kSongOut = io::kTrkTracks * kCols;
 
@@ -188,6 +189,11 @@ class Tracker final : public Module {
       o[3] = r.cva;
       o[4] = r.cvb;
       o[5] = r.cvd;
+      o[6] = r.cve;
+      o[7] = r.cvf;
+      o[8] = r.cvg;
+      o[9] = r.cvh;
+      o[10] = as_gate(r.slide);
     }
   }
 

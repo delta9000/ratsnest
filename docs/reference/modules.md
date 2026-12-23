@@ -649,8 +649,9 @@ file: tracks, named patterns of rows, and an order list. Each rising `clock`
 edge plays one row (rows-per-beat is the clock's business). Inputs (all
 discrete) `clock`, rising-edge `reset`, and `start` (the order step `reset`
 rewinds to, 0-based, rounded and clamped). Outputs, per track n = 1..16:
-`voctn`, `gaten`, `veln`, `cvan`, `cvbn`, `cvdn` (banks like `alloc`'s;
-grouped per track, track n's six ports first; undeclared tracks output 0, and
+`voctn`, `gaten`, `veln`, `cvan`, `cvbn`, `cvdn`, `cven`, `cvfn`, `cvgn`,
+`cvhn`, `sliden` (1 while the note was slurred into; banks like `alloc`'s;
+grouped per track, track n's ports together; undeclared tracks output 0, and
 a cable from one is an error at check time); then `step` (order step), `pattern` (file index of the
 step's first pattern), `row` (row within the step), one-sample `step_trig`
 and `row_trig`, and `end`. A bare `song` reads `voct1`.

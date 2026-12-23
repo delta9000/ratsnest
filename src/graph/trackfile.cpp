@@ -21,7 +21,7 @@ void set_text(dsl::ModuleDecl& m, const dsl::ParamDecl& at, std::string text) {
 // The track number of a per-track output (`cva6` -> 6, `cvd12` -> 12), or 0
 // for the rest; names past the bank are not ports and compile reports them.
 int track_of(const std::string& port) {
-  constexpr std::string_view kCols[] = {"voct", "gate", "vel", "cva", "cvb", "cvd"};
+  constexpr std::string_view kCols[] = {"voct", "gate", "vel", "cva", "cvb", "cvd", "cve", "cvf", "cvg", "cvh", "slide"};
   const size_t d = std::min(port.find_first_of("123456789"), port.size());
   const std::string num = port.substr(d);
   const int n = std::atoi(num.c_str());

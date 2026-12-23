@@ -21,9 +21,11 @@ constexpr int kTrkMaxRatchet = 16;    // hits in one row (`x*4`)
 // sounds with probability `chance`. Those three are per row, never held.
 struct TrkRow {
   float voct = 0.0f, vel = 1.0f, cva = 0.0f, cvb = 0.0f, cvd = 0.0f;
+  float cve = 0.0f, cvf = 0.0f, cvg = 0.0f, cvh = 0.0f;
   float delay = 0.0f, chance = 1.0f;
   int ratchet = 1;
   bool on = false, retrig = false;
+  bool slide = false;  // the sounding note was slurred into (`~D4`)
 };
 
 struct TrkSong {

@@ -3,7 +3,7 @@
 A `.trk` file is a song as plain text: tracks, named patterns of rows, and
 an order list. The [`tracker`](modules.md#tracker) module reads it and turns
 each track into ordinary signals (`voctN`, `gateN`, `velN`, `cvaN`, `cvbN`,
-`cvdN`). Everything here is resolved when the file loads; the module's ports
+`cvdN`, `cveN`..`cvhN`, `slideN`). Everything here is resolved when the file loads; the module's ports
 never change. A first song, step by step: [Write a song with the
 tracker](../tutorials/03-a-song-with-the-tracker.md).
 
@@ -36,7 +36,8 @@ order |: verse+beat*3       # '|:' = loop point; without one the song ends
 ## Declarations
 
 - `track <name> <fields>` declares tracks 1..16 in order, with the fields its
-  cells hold (`note`, `vel`, `cva`, `cvb`, `cvd`), written in that order.
+  cells hold (`note`, `vel`, and the value columns `cva`, `cvb`, `cvd`, `cve`,
+  `cvf`, `cvg`, `cvh`), written in that order.
   `note cva cvb cvd` carries a four-note chord on one track.
 - `pattern <name> <rows> [tracks]` (1..1024 rows) over the listed tracks
   (default all). Rows are `[n] | cell | cell`; a row number is optional
@@ -51,6 +52,10 @@ order |: verse+beat*3       # '|:' = loop point; without one the song ends
   until first written); `cva`/`cvb`/`cvd` take numbers or note names (0
   until written). Note names are uppercase.
   **Every value holds until changed.**
+- **Slides:** output `slideN` is 1 while track N's sounding note was slurred
+  into (`~D4`) and 0 otherwise, so portamento can follow the slurs themselves
+  rather than a flag column; it stays right when a pattern is turned round
+  with `rev`.
 - `key <root> <scale>` names the scale that `^Nd` steps through, for the
   patterns written after it. The root is a note without an octave (`E`,
   `Fs`, `Bb`); the scale is `major`, `minor`, `dorian`, `phrygian`,

@@ -19,8 +19,11 @@
 namespace ms::io {
 namespace {
 
-enum Field { kNote, kVel, kCva, kCvb, kCvd };
-constexpr const char* kFields[] = {"note", "vel", "cva", "cvb", "cvd"};
+enum Field { kNote, kVel, kCva, kCvb, kCvd, kCve, kCvf, kCvg, kCvh, kFieldCount };
+constexpr const char* kFields[] = {"note", "vel", "cva", "cvb", "cvd", "cve", "cvf", "cvg", "cvh"};
+static_assert(std::size(kFields) == kFieldCount);
+constexpr const char* kFieldNames = "note, vel, cva, cvb, cvd, cve, cvf, cvg, cvh";
+using Bits = std::uint16_t;  // one bit per field
 enum class Kind : std::uint8_t { None, Note, Slur, Off, Hit };
 
 struct Tok { std::string_view s; int col; };
@@ -45,10 +48,10 @@ bool is_tone(std::string_view s) { return s.size() >= 2 && s[0] == 't' && s[1] >
 // here may replace it. Bit f of `ramp`: v[f] glides to the song's next value.
 struct Event {
   Kind kind = Kind::None;
-  std::uint8_t set = 0, pitch = 0, copied = 0, ramp = 0;
+  Bits set = 0, pitch = 0, copied = 0, ramp = 0;
   std::int16_t len = 0;
-  std::uint8_t tone[5] = {};
-  float v[5] = {};
+  std::uint8_t tone[kFieldCount] = {};
+  float v[kFieldCount] = {};
   float delay = 0.0f, chance = 1.0f;
   int ratchet = 1;
   int line = 0, col = 0;  // the last ramp's, for its error
@@ -59,15 +62,15 @@ bool sounds(const Event& e) { return e.kind != Kind::None && e.kind != Kind::Off
 Kind attack(const Event& e) { return e.set & (1u << kNote) ? Kind::Note : Kind::Hit; }
 
 // Copies the fields of `from` that are set and in `mask` (bit f: field f).
-constexpr unsigned kAllFields = 0x1f;
+constexpr unsigned kAllFields = (1u << kFieldCount) - 1;
 void carry(Event& to, const Event& from, unsigned mask) {
-  for (int f = kNote; f <= kCvd; ++f) {
+  for (int f = kNote; f < kFieldCount; ++f) {
     const unsigned bit = 1u << f;
     if (!(mask & from.set & bit)) continue;
     to.v[f] = from.v[f];
     to.tone[f] = from.tone[f];
-    to.set = static_cast<std::uint8_t>(to.set | bit);
-    to.pitch = static_cast<std::uint8_t>((to.pitch & ~bit) | (from.pitch & bit));
+    to.set = static_cast<Bits>(to.set | bit);
+    to.pitch = static_cast<Bits>((to.pitch & ~bit) | (from.pitch & bit));
   }
 }
 
@@ -153,9 +156,9 @@ struct Glide { const Event* e = nullptr; int row = 0; };
 // note's length runs out (-1: none), open ramps per field, the pattern it
 // last played and how many rows ago that stopped with its note still held
 // (not counted for an `x`, which is mostly a drum whose length is unheard).
-struct Voice { TrkRow s; int off_at = -1; Glide glide[5] = {}; int pat = -1, rings = 0; bool pitched = false; };
+struct Voice { TrkRow s; int off_at = -1; Glide glide[kFieldCount] = {}; int pat = -1, rings = 0; bool pitched = false; };
 float& field_of(TrkRow& s, int f) {
-  float* const v[] = {&s.voct, &s.vel, &s.cva, &s.cvb, &s.cvd};
+  float* const v[kFieldCount] = {&s.voct, &s.vel, &s.cva, &s.cvb, &s.cvd, &s.cve, &s.cvf, &s.cvg, &s.cvh};
   return *v[f];
 }
 constexpr int kRingRows = 16;  // a held note left ringing this long is reported
@@ -277,7 +280,7 @@ class Parser {
   void track(const std::vector<Tok>& t) {
     if (!pats_.empty()) return err(t[0], "tracks are declared before the first pattern");
     if (tracks_.size() == kTrkTracks) return err(t[0], "at most " + std::to_string(kTrkTracks) + " tracks");
-    if (t.size() < 3) return err(t[0], "track needs a name and fields (note, vel, cva, cvb, cvd)");
+    if (t.size() < 3) return err(t[0], std::string("track needs a name and fields (") + kFieldNames + ")");
     if (!is_name(t[1].s)) return err(t[1], "track name must be lowercase (a-z, 0-9, _)");
     if (find_named(tracks_, t[1].s) >= 0) return err(t[1], "duplicate track '" + std::string(t[1].s) + "'");
     Track tr{std::string(t[1].s), {}};
@@ -288,13 +291,13 @@ class Parser {
       }
       const auto* f = std::find(std::begin(kFields), std::end(kFields), t[i].s);
       if (f == std::end(kFields))
-        return err(t[i], "unknown field '" + std::string(t[i].s) + "' (fields: note, vel, cva, cvb, cvd)");
+        return err(t[i], "unknown field '" + std::string(t[i].s) + "' (fields: " + kFieldNames + ")");
       const int id = static_cast<int>(f - std::begin(kFields));
       if (has(tr, id))
         return err(t[i], "field '" + std::string(t[i].s) + "' listed twice");
       tr.fields.push_back(id);
     }
-    if (tr.fields.empty()) err(t[0], "track needs a name and fields (note, vel, cva, cvb, cvd)");
+    if (tr.fields.empty()) err(t[0], std::string("track needs a name and fields (") + kFieldNames + ")");
     tracks_.push_back(std::move(tr));
   }
 
@@ -398,7 +401,7 @@ class Parser {
       else if (t[i].s == "rekey") rekey(t[i], p);
       else operation(t, i++, p);
     }
-    for (Event& e : p.ev) e.copied = static_cast<std::uint8_t>(e.set | (e.kind != Kind::None));
+    for (Event& e : p.ev) e.copied = static_cast<Bits>(e.set | (e.kind != Kind::None));
     pats_.push_back(std::move(p));
     next_row_ = 0;
   }
@@ -512,7 +515,7 @@ class Parser {
 
   // Whether event `e` of track `from` can play on track `to`.
   bool accepts(const Tok& t, const Event& e, const Track& from, const Track& to) {
-    for (int f = kNote; f <= kCvd; ++f) {
+    for (int f = kNote; f < kFieldCount; ++f) {
       if (!written(e, f)) continue;
       if (!has(to, f)) return err(t, "track '" + to.name + "' has no " + kFields[f] + " field, which this pattern writes"), false;
       if (e.tone[f] && to.src != from.src)
@@ -591,7 +594,7 @@ class Parser {
   template <class Map>
   void repitch(const Tok& t, Pattern& p, Map to) {
     for (Event& e : p.ev)
-      for (int f = kNote; f <= kCvd; ++f) {
+      for (int f = kNote; f < kFieldCount; ++f) {
         if (e.tone[f]) return err(t, "'inv' and 'rekey' move written notes; this pattern uses chord tones, which follow their source");
         if ((e.pitch >> f) & 1u) e.v[f] = to(e.v[f]);
       }
@@ -626,7 +629,7 @@ class Parser {
         e.v[kVel] *= g;
       } else if (sounds(e)) {
         e.v[kVel] = g;
-        e.set = static_cast<std::uint8_t>(e.set | (1u << kVel));
+        e.set = static_cast<Bits>(e.set | (1u << kVel));
       }
     }
     if (!any) err(t, "no track of this pattern has a vel field");
@@ -689,7 +692,7 @@ class Parser {
   // already. What came with a copy gives way.
   static bool claim(Event& e, int f) {
     if (!written(e, f)) return true;
-    const auto rest = static_cast<std::uint8_t>(~(1u << f));
+    const auto rest = static_cast<Bits>(~(1u << f));
     if ((e.copied & ~rest) == 0) return false;
     e.copied &= rest;
     e.set &= rest;
@@ -720,8 +723,8 @@ class Parser {
     if (dot < t[1].s.size()) {
       const auto* field = std::find(std::begin(kFields) + 1, std::end(kFields), t[1].s.substr(dot + 1));
       f = static_cast<int>(field - std::begin(kFields));
-      if (f > kCvd || !has(tracks_[static_cast<size_t>(id)], f))
-        return err(t[1], "'" + std::string(t[1].s) + "' is not a value field of track '" + std::string(name) + "' (vel, cva, cvb, cvd)");
+      if (f >= kFieldCount || !has(tracks_[static_cast<size_t>(id)], f))
+        return err(t[1], "'" + std::string(t[1].s) + "' is not a value field of track '" + std::string(name) + "' (vel, cva..cvh)");
     }
     int r = 0;
     for (size_t i = 2; i < t.size(); ++i)
@@ -744,7 +747,7 @@ class Parser {
       return err(c, "'" + std::string(c.s) + "' is not a value-lane step (. holds, 0-9 then a-z for 0..35; vel takes 0-9, ninths)");
     if (!claim(e, f)) return err(c, "row " + std::to_string(r) + " of this field is already written");
     e.v[f] = static_cast<float>(n) / (f == kVel ? 9.0f : 1.0f);
-    e.set = static_cast<std::uint8_t>(e.set | (1u << f));
+    e.set = static_cast<Bits>(e.set | (1u << f));
   }
 
   // One lane character: `.` rest, `x` hit, `1`-`9` hit at vel n/9, `0` off.
@@ -760,7 +763,7 @@ class Parser {
     e.len = static_cast<std::int16_t>(tr.len);
     if (!vel) return;
     e.v[kVel] = static_cast<float>(kind - 2) / 9.0f;
-    e.set = static_cast<std::uint8_t>(e.set | (1u << kVel));
+    e.set = static_cast<Bits>(e.set | (1u << kVel));
   }
 
   void note(const Tok& t, const Track& tr, Event& e) {
@@ -781,8 +784,8 @@ class Parser {
     const bool slur = !s.empty() && s[0] == '~';
     if (slur) s.remove_prefix(1);
     e.kind = slur ? Kind::Slur : Kind::Note;
-    e.set = static_cast<std::uint8_t>(e.set | (1u << kNote));
-    e.pitch = static_cast<std::uint8_t>(e.pitch | (1u << kNote));
+    e.set = static_cast<Bits>(e.set | (1u << kNote));
+    e.pitch = static_cast<Bits>(e.pitch | (1u << kNote));
     if (is_tone(s)) return tone(t, s, tr, kNote, e);
     if (to_value(s, e.v[kNote])) return;
     e.kind = Kind::None;
@@ -840,8 +843,8 @@ class Parser {
       return err(t, "'" + std::string(s) + "' is not a chord tone (t1..t4 with an optional semitone offset: t1-12, t3+7)");
     e.tone[f] = static_cast<std::uint8_t>(k);
     e.v[f] = static_cast<float>(n) / 12.0f;
-    e.set = static_cast<std::uint8_t>(e.set | (1u << f));
-    e.pitch = static_cast<std::uint8_t>(e.pitch | (1u << f));
+    e.set = static_cast<Bits>(e.set | (1u << f));
+    e.pitch = static_cast<Bits>(e.pitch | (1u << f));
   }
 
   void value(const Tok& t, const Track& tr, int f, Event& e) {
@@ -856,8 +859,8 @@ class Parser {
     if (f == kVel && (std::isupper(static_cast<unsigned char>(t.s[0])) || !(v >= 0.0f && v <= 1.0f)))
       return err(t, "vel must be a number in 0..1 (a cell's values follow the track's field order)");
     e.v[f] = v;
-    e.set = static_cast<std::uint8_t>(e.set | (1u << f));
-    if (std::isupper(static_cast<unsigned char>(t.s[0]))) e.pitch = static_cast<std::uint8_t>(e.pitch | (1u << f));
+    e.set = static_cast<Bits>(e.set | (1u << f));
+    if (std::isupper(static_cast<unsigned char>(t.s[0]))) e.pitch = static_cast<Bits>(e.pitch | (1u << f));
   }
 
   // order <entry>...  with entry = layer[+layer...][*N], layer =
@@ -1038,7 +1041,7 @@ class Parser {
     line_ = rp.line;
     if (end >= p.ev.size()) {
       Event& e = p.ev[rp.cell];
-      e.ramp = static_cast<std::uint8_t>(e.ramp | bit);
+      e.ramp = static_cast<Bits>(e.ramp | bit);
       e.line = rp.line;
       e.col = rp.col;
       return;
@@ -1049,8 +1052,8 @@ class Parser {
     for (size_t at = rp.cell + w; at < end; at += w) {
       Event& e = p.ev[at];
       e.v[rp.f] = a.v[rp.f] + (b.v[rp.f] - a.v[rp.f]) * static_cast<float>((at - rp.cell) / w) / n;
-      e.set = static_cast<std::uint8_t>(e.set | bit);
-      e.pitch = static_cast<std::uint8_t>(e.pitch | (a.pitch & b.pitch & bit));
+      e.set = static_cast<Bits>(e.set | bit);
+      e.pitch = static_cast<Bits>(e.pitch | (a.pitch & b.pitch & bit));
     }
   }
 
@@ -1325,7 +1328,7 @@ class Parser {
                        std::to_string(v.rings) + " rows after the pattern stops (end it with 'off' or a length: C4:4, 'len 4')");
     }
     v.rings = 0;
-    for (int f = kVel; f <= kCvd && last; ++f)
+    for (int f = kVel; f < kFieldCount && last; ++f)
       if (const Event* e = v.glide[f].e) {
         line_ = e->line;
         err(e->col, std::string("a ramp '>' glides to the next number or note written in its ") + kFields[f] + " field; none follows");
@@ -1335,7 +1338,7 @@ class Parser {
   // Closes track `tr`'s open ramps on the values event `e` writes on `row`,
   // and opens those it starts.
   void glide(size_t tr, const Event& e, int row, Voice& v) {
-    for (int f = kVel; f <= kCvd; ++f) {
+    for (int f = kVel; f < kFieldCount; ++f) {
       if (!written(e, f)) continue;
       Glide& g = v.glide[f];
       const float to = field_of(v.s, f);
@@ -1378,6 +1381,7 @@ class Parser {
       return v + up(f, v);
     };
     if (e.kind == Kind::Note || e.kind == Kind::Slur) s.voct = val(kNote);
+    if (sounds(e)) s.slide = e.kind == Kind::Slur;
     s.retrig = e.kind == Kind::Note || e.kind == Kind::Hit;
     if (e.kind != Kind::None) {
       s.on = e.kind != Kind::Off;
@@ -1386,7 +1390,7 @@ class Parser {
       s.chance = e.chance;
     }
     if (e.set & (1u << kVel)) s.vel = e.v[kVel];
-    for (int f = kCva; f <= kCvd; ++f)
+    for (int f = kCva; f < kFieldCount; ++f)
       if (e.set & (1u << f)) field_of(s, f) = val(f);
   }
 

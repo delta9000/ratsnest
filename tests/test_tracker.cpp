@@ -16,7 +16,7 @@
 using namespace ms;
 
 namespace {
-enum { kVoct, kGate, kVel, kCva, kCvb, kCvd, kCols };
+enum { kVoct, kGate, kVel, kCva, kCvb, kCvd, kCve, kCvf, kCvg, kCvh, kSlide, kCols };
 constexpr int kStep = 16 * kCols, kPattern = kStep + 1, kRow = kStep + 2, kStepTrig = kStep + 3,
               kRowTrig = kStep + 4, kEnd = kStep + 5, kOuts = kStep + 6;
 
@@ -70,7 +70,7 @@ const char* kScale =
     "pattern p 4\n| C4 .5 1\n| D4 . 2\n| D4\n| ~E4\norder p\n";
 }  // namespace
 
-TEST_CASE("tracker registers with six banks of sixteen and six song outputs") {
+TEST_CASE("tracker registers with eleven banks of sixteen and six song outputs") {
   const dsp::ModuleInfo* info = dsp::find_module("tracker");
   REQUIRE(info);
   CHECK(info->output_index("voct1") == 0);
@@ -461,4 +461,13 @@ TEST_CASE("tracker loader: a .trk edit reloads the topology and keeps position")
   CHECK_FALSE(ctl.load(kPatch, patch).ok);  // the last good graph keeps playing
   run.render(l.data(), r.data(), 480);
   CHECK(l[479] == doctest::Approx(0.5f + 0.20f));
+}
+
+TEST_CASE("tracker: slide is high while a note was slurred into, reversed or not") {
+  const std::string song = "track a note cvh\npattern p 4\n| C4 7\n| ~E4\n| x\n| off\npattern q = p rows 0..1 rev\norder p q\n";
+  Trk t(song);
+  std::vector<float> slide;
+  for (int i = 0; i < 6; ++i) slide.push_back(at(t.tick(), col(0, kSlide)));
+  CHECK(slide == std::vector<float>{0, 1, 0, 0, 0, 1});
+  CHECK(t.o(col(0, kCvh)) == 7.0f);
 }
