@@ -32,7 +32,7 @@ bar -> four_bar.in
 |---|---|---|
 | 303 voice | `vco { wave: saw }` → `ladder` | cutoff base 180, res 0.85, drive 0.8 |
 | 303 accent | `stepseq` + `func` + `math { op: mult }` | fall 0.14, depth ×1.9 |
-| 303 slide | `func` + `xfade { mix: 0 }` | rise/fall 0.045 |
+| 303 slide | `func { slew: time }` + `xfade { mix: 0 }` | rise/fall 0.06 |
 | 909 kick | `vco` sine + 2× `func` + noise click + `drive` | 50 Hz, bend 2.0, fall 0.18 |
 | 808 kick | `func` ping → `svf { res: 0.97 }.bp` | 55 Hz, res 0.97, slow cutoff drop |
 | clap | `noise` → `svf.bp` 1800 + `func { fall: .13 }` | on 2 and 4 |
@@ -79,7 +79,9 @@ acc_env -> acid_depth.b : 0.9         # accented    = env x 1.9
 
 `func` with nothing on `trig` slews toward `in` — that is the portamento. The
 303 only glides on flagged steps, so crossfade between the raw stepped pitch
-and the slewed one under the slide lane. `xfade`'s `mix` base is 0.5; set it to
+and the slewed one under the slide lane. `slew: time` gives every interval the
+303's constant slide time; the default slews a semitone twelve times faster than
+an octave. `xfade`'s `mix` base is 0.5; set it to
 0 in the config or the lane cannot own it.
 
 The retrigger suppression falls out for free: drive the envelope from
@@ -88,7 +90,7 @@ fires every step). A slide step produces no rising edge, so the filter envelope
 keeps falling through the pitch change. Bark into moan.
 
 ```text
-acid_gl = func { rise: 0.045, fall: 0.045 }
+acid_gl = func { rise: 0.06, fall: 0.06, slew: time }
 acid_seq.cv -> acid_gl.in
 acid_pitch = xfade { mix: 0 }         # zero the base; the lane owns it
 acid_seq.cv -> acid_pitch.a

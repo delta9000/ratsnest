@@ -281,13 +281,21 @@ and input edge counts as step zero.
 
 ## `func`
 
-`func { rise: 0.01, fall: 0.1, curve: lin, cycle: off }` — inputs rising-edge
+`func { rise: 0.01, fall: 0.1, curve: lin, cycle: off, slew: rate }` — inputs rising-edge
 `trig`, slew `in`, rise/fall seconds; outputs unipolar `out` and two
 one-sample pulses: `eor` when the rise reaches 1, `eoc` when the fall reaches 0.
 Curves (as in `adsr`): `lin`, `exp`, `log`, `quad`; cycle: `off`/`on`. A trigger
 mid-cycle rises again from the current level. With nothing
 patched to `trig`, `out` slews toward `in` at the rise/fall rates — this is
 the intended way to smooth stepped CV (section fades, portamento).
+
+Config `slew` says what those times mean without a trigger; triggered rises
+and falls ignore it. `rate` (default) moves in a straight line, `rise`/`fall`
+seconds per 1.0, starting from 0: at 0.1 s an octave of pitch takes 100 ms, a
+semitone 8.3 ms, and a level lane in dB 4 s for 40 dB. `time` is an RC approach
+that covers 99% of any distance in `rise` or `fall` seconds, and it starts on
+the input's first value. Use `time` for a 303-style slide (try 60 ms; every
+interval takes as long) and for lanes in dB, Hz or any unit other than 0..1.
 
 ## `svf`
 
