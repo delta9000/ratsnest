@@ -31,7 +31,13 @@ node of that name (a sub's first output, a module's default port);
 `NAME=node.port` names the port. Walk the chain in one render — `bass_amp`,
 `bass_f.lp`, `bass` — and the first block that reads −240 dBFS is where the
 signal dies. A tap reads the endpoint itself, before the gain on any cable
-out of it, and a typo fails with a did-you-mean, as a cable would.
+out of it (`'k=kick_s->bus'` reads the cable, after its gain). Both reach into
+subs at any depth: `g=band.gl_s`, `'k=band.kick_s->band.bus'`. A typo fails with a did-you-mean, as a cable would.
+
+A tap of a control (`--tap cut=song.cva3`, an `lfo`, an `adsr`) prints values
+per window (start, end, min, max, mean) instead of dB: proofread a knob lane
+that way. If the control went through a `vca` or `math`, say `--values` in
+place of `--tap`.
 
 **Probe every element once before mixing.** One render with a tap per part
 gives each part's level per section — the table that turns mixing from
@@ -83,6 +89,10 @@ Feedback nets bloom long after the window you rendered. A real example from
 `patches/etudes/feedback-garden.patch`: at feedback 0.68 it read −31 dB RMS at
 80 s and hit 0.0 dBFS by 160 s.
 
+`warning: the mix runs away: past +40 dBFS at N s; the loop v -> v ...` names a
+feedback loop with gain above 1 that nothing saturates. It fires only on a
+true runaway, never on a hot mix.
+
 **Render five minutes and read every window** before believing any patch whose
 delay or reverb has a path back into itself. If the last window is hotter than
 the first, the loop gain is above unity and time is the only variable.
@@ -100,9 +110,10 @@ the first, the loop gain is above unity and time is the only variable.
 
 ## Wrong shape over time
 
-`--stats` is a level meter. It cannot see timbre, so a drone that fails to
-darken looks identical to one that works. Use the band-split check in
-`docs/explanation/patch-craft.md` and compare head against tail.
+RMS and LUFS cannot see timbre, so a drone that fails to darken looks
+identical there to one that works. Read the `bright` column of `--stats`
+(Hz, falls as it darkens); when one number is not enough, use the band-split
+check in `docs/explanation/patch-craft.md` and compare head against tail.
 
 Other structural checks:
 

@@ -22,6 +22,7 @@
 #include "dsp/clap_host.h"
 #include "engine/controller.h"
 #include "engine/engine.h"
+#include "engine/runaway.h"
 #ifdef RATSNEST_PIPEWIRE
 #include "engine/audio_in.h"
 #include "engine/midi_in.h"
@@ -31,6 +32,7 @@
 #include "graph/graph.h"
 #include "graph/subs.h"
 #include "graph/tap.h"
+#include "io/levels.h"
 #include "io/loudness.h"
 #include "io/smf.h"
 #include "io/trk.h"
@@ -52,12 +54,14 @@ int usage() {
       "      -o <file.wav>     output path (default out.wav)\n"
       "      --rate <hz>       sample rate (default 48000)\n"
       "      --bits 16|24|32   16/24: dithered integer PCM; 32: float (default)\n"
-      "      --stats [<dur>]   print peak, true peak, LUFS, LRA, RMS, DC and a level\n"
-      "                        timeline per window (default 10s)\n"
+      "      --stats [<dur>]   print peak, true peak, LUFS, LRA, RMS, DC, brightness and\n"
+      "                        a timeline per window (default 10s)\n"
       "      --tap NAME[=node[.port]]  also write <out>.NAME.wav from that endpoint (stereo\n"
       "                        if it has l/r or out_l/out_r) and print its stats; repeatable\n"
       "      --tap 'NAME=node->node'   the same for the cables between two nodes, after their\n"
       "                        gains: what a part adds to a bus\n"
+      "      --values NAME[=...]  a --tap printed as values, for a control signal (min, max,\n"
+      "                        mean, start, end); the default for tracker, lfo, adsr...\n"
       "      --midi <file.mid>  play a Standard MIDI File into the patch's midi modules\n"
 #ifdef RATSNEST_PIPEWIRE
       "  ratsnest play   <patch> [options]   live PipeWire output; hot-reloads on save\n"
@@ -384,6 +388,10 @@ bool parse_render(int argc, char** argv, RenderOpts& o) {
     else if (const char* v = option(argc, argv, i, "--rate")) { if (!rate_option(v, o.rate)) return false; }
     else if (const char* v = option(argc, argv, i, "--bits")) { if (!bits_option(v, o.bits)) return false; }
     else if (const char* v = option(argc, argv, i, "--tap")) o.taps.push_back(ms::graph::parse_tap(v));
+    else if (const char* v = option(argc, argv, i, "--values")) {
+      o.taps.push_back(ms::graph::parse_tap(v));
+      o.taps.back().control = true;
+    }
     else if (const char* v = option(argc, argv, i, "--midi")) o.midi_path = v;
     else if (!std::strcmp(argv[i], "--stats")) {
       // The window length is optional: take the next word only if it is one.
@@ -397,14 +405,17 @@ bool parse_render(int argc, char** argv, RenderOpts& o) {
 }
 
 struct Level {
-  double peak = 0.0, sumsq = 0.0, dc = 0.0;
+  ms::io::Window l, r;
   double lufs = 0.0;
   void add(float left, float right) {
-    const double a = left, b = right;
-    peak = std::max({peak, std::abs(a), std::abs(b)});
-    sumsq += a * a + b * b;
-    dc += a + b;
+    l.add(left);
+    r.add(right);
   }
+  Level next() const { return {l.next(), r.next()}; }
+  double peak() const { return std::max({-l.min, l.max, -r.min, r.max}); }
+  double rms() const { return std::sqrt((l.energy + r.energy) / 2.0 / static_cast<double>(l.n)); }
+  double dc() const { return (l.mean() + r.mean()) / 2.0; }
+  double bright(double rate) const { return ms::io::brightness(l.energy + r.energy, l.diff + r.diff, rate); }
 };
 
 double db(double v) { return 20.0 * std::log10(std::max(v, 1e-12)); }
@@ -432,13 +443,13 @@ struct MidiFeed {
 // skipped samples. Block size cannot change the result (Engine::process is
 // per-sample; tests/test_integration.cpp pins it), so chunk the discard
 // instead of allocating a buffer for it.
-void skip_frames(ms::engine::Engine& engine, size_t skip, MidiFeed& midi) {
+void skip_frames(ms::engine::Engine& engine, size_t skip, MidiFeed& midi, ms::engine::Runaway& watch) {
   constexpr size_t kChunk = 4096;
   std::vector<float> sl(kChunk), sr(kChunk);
   for (size_t done = 0; done < skip;) {
     midi.deliver(engine, done);
     const size_t n = midi.span(done, std::min(kChunk, skip - done));
-    engine.process(sl.data(), sr.data(), n);
+    watch.process(engine, sl.data(), sr.data(), n);
     done += n;
   }
 }
@@ -449,8 +460,9 @@ constexpr size_t kRenderBlock = 4096;
 // intact. Each mix/stem holds one block of samples and one level per window.
 class RenderFile {
  public:
-  RenderFile(std::string path, size_t channels, bool stats)
-      : path_(std::move(path)), channels_(channels), stats_(stats),
+  // `control` prints values in place of levels.
+  RenderFile(std::string path, size_t channels, bool stats, bool control = false)
+      : path_(std::move(path)), channels_(channels), stats_(stats), control_(control),
         samples_(kRenderBlock * channels) {}
   RenderFile(const RenderFile&) = delete;
   ~RenderFile() {
@@ -502,7 +514,7 @@ class RenderFile {
       window_.lufs = segment_->finish().integrated;
       segment_ = std::make_unique<ms::io::LoudnessMeter>(rate_);
       windows_.push_back(window_);
-      window_ = {};
+      window_ = window_.next();
     }
     const size_t count = n * channels_;
     return ms::io::write_samples(file_, samples_.data(), count, bits_, seed_) || failed();
@@ -517,26 +529,44 @@ class RenderFile {
   }
 
   const char* path() const { return path_.c_str(); }
+  bool control() const { return control_; }
   double window_lufs(size_t i) const { return windows_[i].lufs; }
-  void print_stats(size_t frames, size_t win, const RenderOpts& o) const {
+  void print_stats(const RenderOpts& o) const {
     if (!stats_) return;
-    const double n = 2.0 * static_cast<double>(frames);
+    if (control_) return print_values(o);
     const auto lu = programme_->finish();
     std::printf("peak %6.1f dBFS   true peak %6.1f dBTP   rms %6.1f dBFS   dc %+.5f\n",
-                db(total_.peak), lu.true_peak, db(std::sqrt(total_.sumsq / n)), total_.dc / n);
-    std::printf("loudness %6.1f LUFS integrated   range %4.1f LU\n", lu.integrated, lu.range);
-    size_t start = 0;
+                db(total_.peak()), lu.true_peak, db(total_.rms()), total_.dc());
+    std::printf("loudness %6.1f LUFS integrated   range %4.1f LU   brightness %5.0f Hz\n",
+                lu.integrated, lu.range, total_.bright(o.rate));
+    double at = o.start_sec;
     for (const Level& w : windows_) {
-      const size_t len = std::min(win, frames - start);
-      const double rms = db(std::sqrt(w.sumsq / (2.0 * static_cast<double>(len))));
+      const double rms = db(w.rms());
       const int fill = static_cast<int>(std::clamp((rms + 60.0) / 60.0, 0.0, 1.0) * 20.0);
-      std::printf("%7.1fs  rms %6.1f  peak %6.1f  lufs %6.1f  |%s|\n",
-                  o.start_sec + static_cast<double>(start) / o.rate, rms, db(w.peak), w.lufs, meter(fill).c_str());
-      start += len;
+      std::printf("%7.1fs  rms %6.1f  peak %6.1f  lufs %6.1f  bright %5.0f  |%s|\n",
+                  at, rms, db(w.peak()), w.lufs,
+                  w.bright(o.rate), meter(fill).c_str());
+      at += static_cast<double>(w.l.n) / o.rate;
     }
   }
 
  private:
+  // A control signal as numbers, a table per channel.
+  void print_values(const RenderOpts& o) const {
+    for (size_t c = 0; c < channels_; ++c) {
+      const auto side = c ? &Level::r : &Level::l;
+      const ms::io::Window& all = total_.*side;
+      std::printf("min %9.4f   max %9.4f   mean %9.4f%s\n", all.min, all.max, all.mean(),
+                  c ? "   (right)" : "");
+      double at = o.start_sec;
+      for (const Level& level : windows_) {
+        const ms::io::Window& w = level.*side;
+        std::printf("%7.1fs  start %9.4f  end %9.4f  min %9.4f  max %9.4f  mean %9.4f\n",
+                    at, w.start, w.last, w.min, w.max, w.mean());
+        at += static_cast<double>(w.n) / o.rate;
+      }
+    }
+  }
   bool failed() const {
     std::fprintf(stderr, "error: cannot write '%s'\n", path_.c_str());
     return false;
@@ -544,7 +574,7 @@ class RenderFile {
 
   std::string path_, temp_;
   size_t channels_;
-  bool stats_;
+  bool stats_, control_;
   std::vector<float> samples_;
   std::FILE* file_ = nullptr;
   int bits_ = 32, rate_ = 48000;
@@ -555,14 +585,14 @@ class RenderFile {
 };
 
 bool render_blocks(ms::engine::Engine& engine, const RenderOpts& o, size_t frames, size_t win,
-                   std::deque<RenderFile>& files, MidiFeed& midi, size_t skip) {
+                   std::deque<RenderFile>& files, MidiFeed& midi, size_t skip,
+                   ms::engine::Runaway& watch) {
   std::array<float, kRenderBlock> l{}, r{};
   for (size_t start = 0; start < frames;) {
     midi.deliver(engine, skip + start);
     const size_t n = midi.span(skip + start, std::min({kRenderBlock, frames - start, win - start % win}));
-    if (o.taps.empty()) engine.process(l.data(), r.data(), n);
     for (size_t i = 0; i < n; ++i) {
-      if (!o.taps.empty()) engine.process(&l[i], &r[i], 1);
+      watch.process(engine, &l[i], &r[i], 1);
       files.front().sample(i, l[i], r[i]);
       for (size_t t = 0; t < o.taps.size(); ++t) {
         const auto& nodes = o.taps[t].nodes;
@@ -577,42 +607,43 @@ bool render_blocks(ms::engine::Engine& engine, const RenderOpts& o, size_t frame
   return true;
 }
 
-// Every tap's loudness beside the mix's, a line per window.
+// Every audio tap's loudness beside the mix's, a line per window.
 void print_balance(const RenderOpts& o, const std::deque<RenderFile>& files, size_t frames, size_t win) {
   std::printf("\nLUFS per window\n%9s", "mix");
-  for (const auto& t : o.taps) std::printf(" %9.9s", t.name.c_str());
+  for (const auto& t : o.taps) std::printf(t.control ? "" : " %9.9s", t.name.c_str());
   for (size_t i = 0; i * win < frames; ++i) {
     std::printf("\n");
-    for (const RenderFile& f : files) std::printf("%9.1f ", f.window_lufs(i));
+    for (const RenderFile& f : files)
+      if (!f.control()) std::printf("%9.1f ", f.window_lufs(i));
     std::printf(" %.1fs", o.start_sec + static_cast<double>(i * win) / o.rate);
   }
   std::printf("\n");
 }
 
 bool render_files(ms::engine::Engine& engine, const RenderOpts& o, size_t frames, size_t win,
-                  MidiFeed& midi, size_t skip) {
+                  MidiFeed& midi, size_t skip, ms::engine::Runaway& watch) {
   std::deque<RenderFile> files;
-  const bool balance = o.taps.size() > 1;
+  const bool balance = std::count_if(o.taps.begin(), o.taps.end(), [](const auto& t) { return !t.control; }) > 1;
   files.emplace_back(o.out_path, 2, o.stats || balance);
   for (const auto& t : o.taps) {
     auto path = std::filesystem::path(o.out_path).replace_extension("." + t.name + ".wav");
-    files.emplace_back(path.string(), t.nodes.size(), true);
+    files.emplace_back(path.string(), t.nodes.size(), true, t.control);
   }
   for (auto& f : files)
     if (!f.open(frames, static_cast<int>(o.rate), o.bits)) return false;
 
-  if (!render_blocks(engine, o, frames, win, files, midi, skip)) return false;
+  if (!render_blocks(engine, o, frames, win, files, midi, skip, watch)) return false;
   for (auto& f : files)
     if (!f.publish()) return false;
   std::printf("rendered %.1fs", o.seconds);
   if (o.start_sec > 0.0) std::printf(" from %.1fs", o.start_sec);
   std::printf(" -> %s\n", o.out_path.c_str());
-  files.front().print_stats(frames, win, o);
+  files.front().print_stats(o);
   for (size_t t = 0; t < o.taps.size(); ++t) {
     const auto& tap = o.taps[t];
-    std::printf("\ntap %s = %s (%s) -> %s\n", tap.name.c_str(), tap.endpoint.c_str(),
-                tap.stereo ? "stereo" : "mono", files[t + 1].path());
-    files[t + 1].print_stats(frames, win, o);
+    std::printf("\ntap %s = %s (%s%s) -> %s\n", tap.name.c_str(), tap.endpoint.c_str(),
+                tap.stereo ? "stereo" : "mono", tap.control ? ", values" : "", files[t + 1].path());
+    files[t + 1].print_stats(o);
   }
   if (balance) print_balance(o, files, frames, win);
   return true;
@@ -655,8 +686,10 @@ int cmd_render(const std::string& patch, int argc, char** argv) {
   const size_t win = static_cast<size_t>(std::clamp(o.stats_window * o.rate, 1.0, count));
   ms::rt::flush_denormals_on_this_thread();
   const size_t skip = static_cast<size_t>(o.start_sec * o.rate);
-  skip_frames(engine, skip, midi);
-  const bool rendered = render_files(engine, o, frames, win, midi, skip);
+  ms::engine::Runaway watch;
+  skip_frames(engine, skip, midi, watch);
+  const bool rendered = render_files(engine, o, frames, win, midi, skip, watch);
+  if (!watch.message().empty()) std::fprintf(stderr, "%s: warning: %s\n", patch.c_str(), watch.message().c_str());
   return !(engine.finish() && rendered);
 }
 

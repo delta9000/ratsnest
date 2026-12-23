@@ -17,9 +17,19 @@ bool read_text_file(const std::string& path, std::string& out);
 // (render --tap) can ask what an instance exposes after it is flattened.
 using SubOutputs = std::vector<std::pair<std::string, std::vector<std::string>>>;
 
+// Every cable as its author wrote it, inside subs too: params are resolved,
+// names are full (`b.kick -> b.bus.in1`), and `scope` is the instance whose
+// body holds it ("" for the patch). Expansion replaces the ports these name
+// by what is behind them, so render --tap looks them up here.
+struct WrittenCable {
+  std::string scope;
+  dsl::CableDecl cable;
+};
+
 struct SubExpansion {
   std::vector<std::string> files;
   SubOutputs outputs;
+  std::vector<WrittenCable> cables;
 };
 
 SubExpansion expand_subs(dsl::PatchAst& ast, const std::string& patch_dir,
@@ -41,6 +51,7 @@ struct PatchBuild {
   dsl::PatchAst ast;
   std::vector<std::string> files;
   SubOutputs sub_outputs;
+  std::vector<WrittenCable> cables;
   Diags warnings;
   CompileResult compiled;
 };

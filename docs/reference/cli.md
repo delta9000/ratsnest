@@ -62,15 +62,18 @@ deterministic: the same patch, options and seeds give the same bytes
 | `-o <file.wav>` | `out.wav` | Output path. |
 | `--rate <hz>` | `48000` | Sample rate. Modules sound the same at any rate ([Signal conventions](patch-syntax.md#signal-conventions)). |
 | `--bits 16\|24\|32` | `32` | `32` is float and keeps headroom above 0 dBFS. `16`/`24` write integer PCM with TPDF dither from a fixed seed, so a take's bytes repeat. |
-| `--stats [<dur>]` | window `10s` | Print peak (dBFS), true peak (dBTP), integrated loudness (LUFS, ITU-R BS.1770-4 gating), loudness range (LU, EBU Tech 3342), RMS and DC, then a timeline of RMS, peak and LUFS per window. |
+| `--stats [<dur>]` | window `10s` | Print peak (dBFS), true peak (dBTP), integrated loudness (LUFS, ITU-R BS.1770-4 gating), loudness range (LU, EBU Tech 3342), RMS, DC and brightness (Hz), then a timeline of RMS, peak, LUFS and brightness per window. |
 | `--tap 'NAME=node->node'` | | The same, for what the patch's own cables carry from one node to another, after their gains. Either side may be left out: `--tap 'verb=->rev'` is all that enters `rev`. |
 | `--tap NAME[=node[.port]]` | | Also write `<out-stem>.NAME.wav` from that endpoint and print its own stats table. Repeatable. `NAME` alone taps the node of that name. |
+| `--values NAME[=...]` | | A `--tap` (either form) whose table shows values instead of levels, for a control signal. |
 | `--midi <file.mid>` | | Play a Standard MIDI File (format 0 or 1, any tempo map) into every `midi` module, each event on its own sample. Without it, `midi` modules output their defaults offline. |
 
 A tap reads the endpoint itself, before any cable gain, and does not change
 the mix. It is stereo when the endpoint has `l`/`r` or `out_l`/`out_r`. It
 may name anything a cable source can: a sub's output, a voice member, a
-default port. Each `NAME` must be distinct, non-empty, and free of `/`, `\`
+default port. Names reach into subs at any depth: `--tap g=band.gl_s`,
+`--tap 'k=band.kick_s->band.bus'`, with sub params and cable depths applied.
+Each `NAME` must be distinct, non-empty, and free of `/`, `\`
 and `..`:
 
 ```sh
@@ -79,21 +82,52 @@ ratsnest render x.patch -o take.wav --stats 8s --tap kick --tap pad=pad_s
 ```
 
 An arrow taps cables instead, so it hears a part at the level it has in the
-mix. With two or more taps a last table puts the loudness of each beside the
+mix. Constants cabled in are left out. With two or more audio taps a last table puts the loudness of each beside the
 mix's, a line per window:
 
 ```sh
 ratsnest render x.patch -o take.wav --stats 8s --tap 'kick=kick_s->bus' --tap 'pad=pad_s->bus'
 ```
 
+A tap of a control signal prints the values it takes, over the take and per
+window, and has no column in the loudness table:
+
+```text
+tap cut = song.cva3 (mono, values) -> take.cut.wav
+min    0.1000   max    0.8000   mean    0.4500
+    0.0s  start    0.1000  end    0.4500  min    0.1000  max    0.4500  mean    0.2750
+    8.0s  start    0.4500  end    0.8000  min    0.4500  max    0.8000  mean    0.6250
+```
+
+`--tap` does this by itself when everything it reads comes from a module that
+only makes controls: `adsr`, `alloc`, `bern`, `chord`, `clock`, `div`,
+`euclid`, `follow`, `func`, `lfo`, `logic`, `midi`, `phrase`, `quant`,
+`random`, `scene`, `stepseq`, `tempo`, `tracker`, `transport`, `turing`. For
+a control that has passed through anything else (a `vca`, a `math`), ask with
+`--values`.
+
 Example `--stats` output:
 
 ```text
 rendered 4.0s -> /tmp/f.wav
 peak   -6.7 dBFS   true peak   -6.2 dBTP   rms  -15.8 dBFS   dc -0.00018
-loudness  -13.8 LUFS integrated   range  0.8 LU
-    0.0s  rms  -15.6  peak   -6.7  lufs  -13.7  |##############------|
-    2.0s  rms  -16.1  peak   -7.3  lufs  -14.1  |##############------|
+loudness  -13.8 LUFS integrated   range  0.8 LU   brightness  1240 Hz
+    0.0s  rms  -15.6  peak   -6.7  lufs  -13.7  bright  1310  |##############------|
+    2.0s  rms  -16.1  peak   -7.3  lufs  -14.1  bright  1165  |##############------|
+```
+
+Brightness is the frequency of the sine whose sample-to-sample difference is
+as strong beside its level: a sine reads its own frequency, white noise a
+quarter of the sample rate, and closing a filter lowers it. It leans towards
+the highs, so compare windows or takes at one sample rate rather than reading
+it as a pitch.
+
+If the mix passes +40 dBFS, `render` warns on stderr, with or without
+`--stats`, and says where it came from. The take is still written and the
+exit code is still 0:
+
+```text
+x.patch: warning: the mix runs away: past +40 dBFS at 0.002 s; the loop v -> v has gain above 1 and nothing to limit it
 ```
 
 Float output is never clipped. Put a `clipper` or `limiter` in the patch

@@ -67,8 +67,8 @@ Listen to `one-bar.wav` in the repository root. The first note starts at
 0 seconds and the louder one at 1 second. A bar at 120 BPM lasts 2 seconds
 and this render includes another 0.2 seconds.
 
-If the mix is silent, read the two tap tables. The `gate` tap should be
-high for the first half of each second. The `voice` tap should peak near
+If the mix is silent, read the two tap tables. The `gate` tap prints
+values: `max 1.0000` in the windows of the first half of each second. The `voice` tap should peak near
 −12 dBFS on the first note and −1 dBFS on the second. Its WAV,
 `one-bar.voice.wav`, lets you listen at the final amplifier. A bare
 `--tap score` reads `score.voct1`, the pitch control. A3 is exactly zero

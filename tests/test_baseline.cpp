@@ -30,6 +30,7 @@
 #include <vector>
 #include "engine/engine.h"
 #include "graph/subs.h"
+#include "io/levels.h"
 #include "io/loudness.h"
 
 namespace {
@@ -84,15 +85,12 @@ std::vector<double> fingerprint(const std::string& rel, double rate, int seconds
   std::vector<double> fp{std::max(kFloor, lu.integrated), std::max(kFloor, lu.true_peak), db(peak)};
   const size_t win = static_cast<size_t>(rate);
   for (const auto* ch : {&l, &r}) {
+    ms::io::Window e;
     for (size_t s = 0; s < n; s += win) {
-      double sq = 0.0, dsq = 0.0;
-      for (size_t i = s; i < s + win; ++i) {
-        const double x = (*ch)[i], d = i > 0 ? x - (*ch)[i - 1] : 0.0;
-        sq += x * x;
-        dsq += d * d;
-      }
-      fp.push_back(db(std::sqrt(sq / double(win))));
-      fp.push_back(db(std::sqrt(dsq / double(win))));
+      e = e.next();
+      for (size_t i = s; i < s + win; ++i) e.add((*ch)[i]);
+      fp.push_back(db(std::sqrt(e.energy / double(win))));
+      fp.push_back(db(std::sqrt(e.diff / double(win))));
     }
   }
   return fp;

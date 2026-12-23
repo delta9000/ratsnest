@@ -70,6 +70,7 @@ struct Ctx {
   std::vector<std::string> labels;
   std::unordered_set<std::string> stack;
   SubOutputs outputs;
+  std::vector<WrittenCable> cables;
 
   bool failed() const { return errors.size() != err0; }
 
@@ -490,6 +491,11 @@ ParamMap bind_params(Ctx& ctx, const dsl::ModuleDecl& decl, const std::string& p
   return params;
 }
 
+void stamp_cable(dsl::CableDecl& c, const std::string& inst) {
+  if (!c.src.is_literal) c.src.module = inst + "." + c.src.module;
+  c.dst.module = inst + "." + c.dst.module;
+}
+
 // Prefix every body name with `inst.`, and the module a voice's `notes:` names.
 // Other identifiers are enum values: `saw = vco { wave: saw }` keeps its wave.
 void stamp_body(dsl::PatchAst& body, const std::string& inst, const std::string& body_file) {
@@ -504,8 +510,7 @@ void stamp_body(dsl::PatchAst& body, const std::string& inst, const std::string&
     if (m.file.empty()) m.file = body_file;
   }
   for (auto& c : body.cables) {
-    if (!c.src.is_literal) c.src.module = inst + "." + c.src.module;
-    c.dst.module = inst + "." + c.dst.module;
+    stamp_cable(c, inst);
     if (c.file.empty()) c.file = body_file;
   }
 }
@@ -521,7 +526,7 @@ void do_body(Ctx& ctx, dsl::PatchAst& parent, size_t idx, const dsl::ModuleDecl&
   if (ctx.failed()) return;
   handle_demo(ctx, body_file, body, f, /*top=*/false);
   if (ctx.failed()) return;
-  const size_t nested = ctx.outputs.size();
+  const size_t nested = ctx.outputs.size(), written = ctx.cables.size();
   expand_in(ctx, body, body_dir, body_file);
   if (ctx.failed()) return;
   if (parent.modules.size() + body.modules.size() > kMaxExpanded)
@@ -534,6 +539,11 @@ void do_body(Ctx& ctx, dsl::PatchAst& parent, size_t idx, const dsl::ModuleDecl&
   for (size_t i = nested; i < ctx.outputs.size(); ++i)
     ctx.outputs[i].first = decl.name + "." + ctx.outputs[i].first;
   ctx.outputs.emplace_back(decl.name, f.outputs);
+  for (size_t i = written; i < ctx.cables.size(); ++i) {
+    WrittenCable& w = ctx.cables[i];
+    w.scope = w.scope.empty() ? decl.name : decl.name + "." + w.scope;
+    stamp_cable(w.cable, decl.name);
+  }
   parent.modules.erase(parent.modules.begin() + static_cast<long>(idx));
   parent.modules.insert(parent.modules.begin() + static_cast<long>(idx),
                         std::make_move_iterator(body.modules.begin()),
@@ -712,6 +722,7 @@ void expand_in(Ctx& ctx, dsl::PatchAst& ast, const std::string& dir,
                const std::string& file) {
   const TemplateMap templates = collect_subdefs(ctx, file, ast);
   if (ctx.failed()) return;
+  for (const auto& c : ast.cables) ctx.cables.push_back({"", c});
   for (size_t i = 0; i < ast.modules.size();) {
     if (ast.modules[i].type != "sub") {
       ++i;
@@ -744,12 +755,7 @@ void resolve_samples(dsl::PatchAst& ast, const std::filesystem::path& patch_dir)
 SubExpansion expand_subs(dsl::PatchAst& ast, const std::string& patch_dir,
                          const FileReader& read, Diags& errors) {
   SubExpansion out;
-  if (std::none_of(ast.modules.begin(), ast.modules.end(), [](const dsl::ModuleDecl& m) {
-        return m.type == "sub" || m.type == "subdef" || is_iface(m.type);
-      }))
-    return out;
-
-  Ctx ctx{read, errors, errors.size(), {}, {}, {}, {}, {}, {}};
+  Ctx ctx{read, errors, errors.size(), {}, {}, {}, {}, {}, {}, {}};
   dsl::PatchAst work = ast;
   // A subpatch file checked on its own is its own instance: its params take
   // their defaults, its demo section plays, and its ports splice into itself.
@@ -764,6 +770,7 @@ SubExpansion expand_subs(dsl::PatchAst& ast, const std::string& patch_dir,
   if (!ctx.failed()) {
     ast = std::move(work);
     out.outputs = std::move(ctx.outputs);
+    out.cables = std::move(ctx.cables);
   }
   return out;
 }
@@ -779,6 +786,7 @@ PatchBuild build_patch(std::string_view src, const std::string& patch_path, doub
   SubExpansion x = expand_subs(p.ast, dir, read_text_file, b.compiled.errors);
   b.files = std::move(x.files);
   b.sub_outputs = std::move(x.outputs);
+  b.cables = std::move(x.cables);
   if (b.compiled.ok()) embed_tracker_files(p.ast, dir, read_text_file, b.files, b.compiled.errors, b.warnings);
   if (!b.compiled.ok()) return b;
   resolve_samples(p.ast, dir);

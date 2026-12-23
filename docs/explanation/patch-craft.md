@@ -53,11 +53,11 @@ tempo ramps, granular freeze windows), which still needs a full pass.
 
 ## Verify timbre, not just level
 
-`--stats` is a level meter. It cannot see a drone that is supposed to be
-darkening, a filter arc that is being cancelled by something else rising, or an
-unmask that revealed the wrong layer. For any piece whose subject is timbre
+`--stats` is mostly a level meter. Its `bright` column (one number in Hz per
+window) shows a drone darkening, but not a filter arc that is being cancelled
+by something else rising, or an unmask that revealed the wrong layer. For any piece whose subject is timbre
 rather than dynamics — drones, generative beds, anything with no beat — level
-is nearly constant by design and the timeline tells you nothing.
+is nearly constant by design and the level columns tell you nothing.
 
 Split the render into bands and compare head against tail:
 

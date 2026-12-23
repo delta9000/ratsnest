@@ -94,8 +94,8 @@ for one, randomizes oscillator phase per note.
 
 ## Measure, then listen
 
-`--stats` gives integrated loudness (LUFS), loudness range, true peak, RMS, DC
-and a per-window timeline, and `--tap` gives the same for one part of the mix
+`--stats` gives integrated loudness (LUFS), loudness range, true peak, RMS, DC,
+brightness and a per-window timeline, and `--tap` gives the same for one part of the mix
 without editing the patch. These catch clipping, a buried part, DC offset
 and a section that drops out. They do not tell you whether it sounds good.
 [Patch craft](patch-craft.md#measure-the-render-audition-the-music) has

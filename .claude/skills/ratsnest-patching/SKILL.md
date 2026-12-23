@@ -47,7 +47,7 @@ mise run check  -- patches/x.patch                       # parse + port validati
 mise run render -- patches/x.patch -d 30s -o /tmp/x.wav --stats 4s
 ```
 
-`--stats` is your ears: a per-window peak/RMS/DC timeline. Read it as
+`--stats` is your ears: a per-window RMS/peak/LUFS/brightness timeline. Read it as
 
 - **silence** → a `vca` with `gain: 0` and nothing on `cv`, or an envelope
   never triggered, or a mixer channel you forgot to patch to `out`.
@@ -57,7 +57,8 @@ mise run render -- patches/x.patch -d 30s -o /tmp/x.wav --stats 4s
 
 The mix's table is dominated by its loudest part (usually the kick). To see
 one part per section, tap it: `--tap bass --tap pad=pad_s` adds a table (and
-a `<out>.NAME.wav`) per endpoint without editing the patch
+a `<out>.NAME.wav`) per endpoint without editing the patch, inside subs too
+(`band.kick_s`); a tracker lane or `lfo` prints as values
 (`ratsnest-debugging`, "The solo probe").
 
 Iterate on numbers, not vibes. Two or three passes converges.
