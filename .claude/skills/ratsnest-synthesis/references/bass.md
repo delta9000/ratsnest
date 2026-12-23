@@ -4,7 +4,8 @@
 
 Whenever the low end is the hook rather than the foundation: acid lines,
 808 glides, reese, neuro growls, dub weight. If you just need a root note
-under a pad, that's a sine and an `adsr` — skip to "Sub" below and stop.
+under a pad, that's a sine and an `adsr` — skip to "Sub" below and stop. For a
+plucked double bass, use `patches/lib/upright-bass.sub`.
 
 Bass is one octave of pitch and three decisions: how much harmonic content
 sits above the fundamental, what moves it, and how it gets out of the kick's

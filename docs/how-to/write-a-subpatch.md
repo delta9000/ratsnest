@@ -85,6 +85,55 @@ other than `file:` overrides a param; an unknown key is an error with a
 suggestion, and an input is set by a cable instead (`5 -> m.cv`). The same file with different params gives independent instances.
 Saving the `.sub` hot-reloads every patch that uses it.
 
+## Put a whole band in one file
+
+When several songs share one set of voices, strips and master, put all of it
+in a `.sub` and pass the score in as a param:
+
+```text
+# band.sub
+score = param { default: "demo.trk" }
+bpm   = param { default: 120 }
+l = output {}
+r = output {}
+
+t    = transport { bpm: bpm, division: 4 }
+song = tracker { file: score }
+t.clock -> song.clock
+
+kick = sub { file: "../lib/kit/kick.sub" }
+song.gate1 -> kick.trig
+bass = sub { file: "../lib/synth-voice.sub", cutoff: 300hz, env_amt: 1500hz }
+song.voct2 -> bass.voct
+song.gate2 -> bass.gate
+song.vel2  -> bass.vel
+
+master = sub { file: "../lib/master-chain.sub" }
+kick -> master.in_[l, r] : 0.6
+bass -> master.in_[l, r] : 0.4
+master.l -> l.in
+master.r -> r.in
+```
+
+Each song is then a score and a few lines:
+
+```text
+# one.patch
+band = sub { file: "band.sub", score: "one.trk", bpm: 124 }
+band.l -> out.left
+band.r -> out.right
+```
+
+**The score's path resolves from the folder of `band.sub`**, where the
+`tracker` is declared, not from the folder of the song's patch. Keep the
+songs beside `band.sub` and the bare name works from both. From elsewhere the
+path has to start at the `.sub`: `score: "../songs/one.trk"`. If a file with
+the same name sits in both folders, the one beside `band.sub` is played.
+
+Every score must declare the same tracks in the same order, since the band
+reads them by number. Make a param or input of anything a song should be
+able to change.
+
 ## Tips
 
 - **Measure its level** before using it in a mix: render the `.sub` or tap

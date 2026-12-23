@@ -71,9 +71,25 @@ at 48 kHz. An impulse lasts one 48 kHz sample at any rate. Physical models
 (`modal`, `string`) scale their damping by rate, so a struck bar decays in the
 same time.
 
-`tests/test_rate_invariance.cpp` holds this to 0.5 dB. The one thing that
-does change is randomness: random sources draw different sequences at
-different rates.
+`tests/test_rate_invariance.cpp` holds this to 0.5 dB. Two things
+do change. Random sources draw different sequences at different rates. And a
+loop you build out of cables is shorter in time at a higher rate.
+
+The cable that closes a loop reads the previous sample
+([How a patch becomes sound](architecture.md#compiling-the-graph)), which is
+21 µs at 48 kHz and 10 µs at 96 kHz. An echo loop or a trigger loop does not
+notice. A tight audio loop does, because that sample is part of what sets
+its pitch: a filter driven into howling by an inverted cable from its own
+output measured 3139 Hz at 48 kHz and 4428 Hz at 96 kHz.
+
+To make such a loop hold its pitch, give it a length in seconds that dwarfs
+one sample. With a `delay { time: 5ms, feedback: 0, mix: 1, slew: 0 }` in the
+same loop the two rates agreed to 3 cents (93.4 and 93.5 Hz); at 0.5 ms they
+were 23 cents apart. The added time lowers the pitch, so tune the loop with
+the delay in it. Better still, use feedback inside one module, which has no
+extra sample: a `delay`'s own `feedback`, or the `res` of `svf` and `ladder`.
+A 2 ms delay ringing at 0.98 stayed within 4 cents, against 9 cents for the
+same loop closed by a cable, and a resonant `svf` at 800 Hz did not move.
 
 ## Nothing changes by accident
 

@@ -77,7 +77,7 @@ pad_lvl -> pad_s.level
 
 # ---- drone: native sympathetic strings on the root ----
 dclk = clock { bpm: 18 }
-drone = sub { file: "../lib/sym-drone.sub", tune: 220hz, damp: 0.9, damp2: 0.92, prate: 0.07 }
+drone = sub { file: "../lib/sym-drone.sub", tune: 220hz, damp: 0.9, damp2: 0.92, prate: 0.07, detune: 0.008 }
 dclk -> drone.trig
 song.voct2 -> drone.root
 drone_s = sub { file: "../lib/strip.sub", gain: 0.9, send_gain: 0.3 }

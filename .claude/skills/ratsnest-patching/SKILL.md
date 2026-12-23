@@ -97,7 +97,7 @@ Iterate on numbers, not vibes. Two or three passes converges.
   whose `l`/`r` cable straight into the master's inputs — no `mix` slots to
   run out of, no ghost sends; the pump is a `lib/duck.sub` per depth on the
   strips' `duck` (relative dB, not an absolute dip). Master with
-  `lib/master-chain.sub` (`club-master.sub` for −8.5 LUFS). Hand-build a
+  `lib/master-chain.sub` (`club-master.sub` for −8 to −7 LUFS). Hand-build a
   voice only for what synth-voice cannot do. Interfaces:
   `ratsnest-synthesis/references/lib-voices.md`; worked:
   `patches/tracker/glasshouse.patch`, `undertow.patch`.

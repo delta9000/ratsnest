@@ -15,8 +15,16 @@
 # cable velocity into `level` instead for a velocity-blind filter),
 # `level` (0..1, default 1: a post-envelope fader for a form lane), `cut`
 # (Hz summed onto `cutoff`, default 0: cable a 0..1 brightness lane at the
-# sweep depth, `lane -> v.cut : 4000`). Output `main`: mono audio, already
-# env x vel x level.
+# sweep depth, `lane -> v.cut : 4000`), and `res_mod`, `drive_mod` and
+# `decay_mod` (all default 0), which sum onto `res`, `drive` and `decay` the
+# same way. Output `main`: mono audio, already env x vel x level.
+#
+# Sweeping from a lane: params are fixed when the patch loads, so cable the
+# lane into the `_mod` input. The param is the floor and the cable gain the
+# depth; a tracker `cva` ramp (`0>` ... `1`) sweeps between them:
+#   song.cva7 -> v.res_mod : 0.6      # res .25 -> .85 (the sum clamps 0..1)
+#   song.cvb7 -> v.drive_mod : 3      # drive 0 -> 3 (clamps 0..4; ladder only)
+#   accent    -> v.decay_mod : -0.3   # decay .4 -> .1 s; heard while decaying
 #
 # Signal: osc1 (`wave1`) and osc2 (`wave2`, `detune` + `oct2` v/oct above
 # it) crossfade by `blend` (0 = osc1, 1 = osc2) into both filters; `slope`
@@ -77,6 +85,9 @@ gate  = input {}
 vel   = input { default: 1 }
 level = input { default: 1 }
 cut   = input {}
+res_mod   = input {}
+drive_mod = input {}
+decay_mod = input {}
 main  = output {}
 
 # Pitch, slewed for glide (rise/fall 0 is an instant follow).
@@ -104,6 +115,7 @@ blend -> osc.mix
 env = adsr { attack: attack, decay: decay, sustain: sustain,
              release: release, curve: curve }
 gate -> env.gate
+decay_mod -> env.decay
 ev = vca { gain: 0 }
 env -> ev.in
 vel -> ev.cv
@@ -114,6 +126,9 @@ osc -> f2.in : osc_lvl
 osc -> f4.in : osc_lvl
 cut -> f2.cutoff
 cut -> f4.cutoff
+res_mod -> f2.res
+res_mod -> f4.res
+drive_mod -> f4.drive
 ev -> f2.cutoff : env_amt
 ev -> f4.cutoff : env_amt
 pitch -> f2.v_oct : track

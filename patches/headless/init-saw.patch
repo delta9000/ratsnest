@@ -101,7 +101,7 @@ pad3.out_r -> pad_s.in_r
 pad_lvl -> pad_s.level
 
 # ---- ratsnest underneath: a D drone of sympathetic strings ----
-drone = sub { file: "../lib/sym-drone.sub", tune: D2 }
+drone = sub { file: "../lib/sym-drone.sub", tune: D2, detune: 0.008 }
 t.phrase -> drone.trig
 drone_s = sub { file: "../lib/strip.sub", gain: 1.5, width: 1 }
 drone -> drone_s.in

@@ -101,7 +101,11 @@ mise run render -- song.patch -d 30s -o take96.wav --rate 96000 --stats 10s
 ```
 
 Built-in modules should measure within about half a dB of the 48 kHz render.
-If a patch moves more than that, something in it depends on the rate. See
+If a patch moves more than that, something in it depends on the rate. The
+usual cause is a tight feedback loop made of cables: the closing cable is a
+one-sample delay, so the loop is shorter at 96 kHz and rings higher. Use the
+module's own feedback (`delay.feedback`, a filter's `res`), or put a `delay`
+of 5 ms or more in the loop and tune it with that in place. See
 [Sound quality](../explanation/audio-quality.md#the-same-patch-at-any-sample-rate).
 
 ## Then listen

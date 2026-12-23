@@ -63,6 +63,11 @@ A `param` is **not a signal** — it is substituted before the body compiles, so
 it can set a `wave:` or an array element, but nothing can modulate it. If a
 value needs to move at runtime, make it an `input`.
 
+A param can also name a file. A whole band in one `.sub` with
+`song = tracker { file: score }` makes each song's patch about six lines; the
+score's path resolves from the `.sub`, not from the patch
+(`docs/how-to/write-a-subpatch.md`, "Put a whole band in one file").
+
 ## Rules that will catch you
 
 - **The first declared `output` is the instance default.** `k -> mix.in1` reads

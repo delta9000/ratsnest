@@ -106,6 +106,11 @@ acid_env -> acid_amp.cv : 0.72
 acc_env -> acid_amp.cv : 0.18         # accent hits level AND depth
 ```
 
+When the line lives in a `.trk`, drop the slide lane: write the slide as a slur
+(`~A3`) and let the tracker's own gate switch the glide. A separate lane goes
+out of step as soon as a pattern is reversed, and the slur does not
+(`docs/how-to/recipes.md`, "Slides that survive `rev`").
+
 Now automate `acid_filt.cutoff` and `acid_filt.res` from slow LFOs or an
 arrangement lane. That knob-twiddle *is* the arrangement — DJ Pierre's whole
 technique.

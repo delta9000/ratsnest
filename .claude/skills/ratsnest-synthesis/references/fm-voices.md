@@ -81,8 +81,9 @@ no outgoing edge are carriers, and `out` is their straight sum.
 | `custom` | `route: [2,1, 3,2]` | flat from/to pairs, 1-based |
 
 `route` pairs must be integral 1..6, no self-edges, no duplicates, acyclic. A
-malformed route silently falls back to `free` (the session never dies) — so a
-voice that suddenly sounds like an organ means your `route` is broken.
+malformed route fails `check` at its line; in `play` the last good graph keeps
+sounding. `algo: custom` with no `route` at all passes and has no edges, so it
+is `free`: a voice that sounds like an organ is missing its `route`.
 
 **Envelopes.** Each op has four segments, not ADSR. On the gate's rising edge
 the level runs 0 → `l1` over `t1`, → `l2` over `t2`, → `l3` over `t3`, then

@@ -77,6 +77,10 @@ song.gate1 -> brk.trig       # lane brk     x.xx x..x x.x. xx.x
 song.cva1  -> brk.start      # lane brk.cva 0.23 4..7 0.a. c4.4
 ```
 
+If the break itself swings, do not also swing the transport under sixteenth
+slices: the swing lands twice and leaves holes. Cut in eighths or set
+`swing: 0` (`docs/how-to/recipes.md`, "Slice a break that already swings").
+
 ### 2. Resynthesise the kit underneath (or instead)
 
 `patches/lib/kit/*.sub` gives you the weight the sample lacks: one contract,

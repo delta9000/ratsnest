@@ -1,0 +1,94 @@
+# cabinet.sub -- a closed 4x12 guitar cabinet and close mic as a filter. Mono
+# in, mono out. Put it after distortion (overdrive, saturate, fold): it takes
+# off the fizz above 5 kHz that a bare distortion module leaves in.
+#
+#   dirt = overdrive { model: rat, drive: 0.6 }
+#   cab  = sub { file: "lib/cabinet.sub" }
+#   dirt -> cab.in
+#   cab  -> gtr_s.in
+#
+# It is linear: two `eq`s in series, no speaker breakup, no room, no impulse
+# response. The order matters. Distort first, then the cabinet.
+#
+# What it was matched to:
+#   - usable range 70 Hz to 5 kHz: Celestion's Vintage 30 data sheet
+#     (resonance 75 Hz, range 70-5000 Hz); Sound On Sound's "Understanding &
+#     Recording Guitar Speakers" gives 70 Hz to 6 kHz for guitar speakers.
+#   - presence peak at 2.5-4 kHz and a steep drop above 5 kHz: WGS, "What
+#     guitar speaker frequency response charts really mean".
+# Those sources give no dB figures for the peak, and none for the low
+# resonance of a loaded 4x12 or its low-mid dip. The 110 Hz bump (above the
+# bare driver's 75 Hz), the 420 Hz dip and every gain here are chosen by hand,
+# not fitted to a measured cabinet.
+#
+# Measured response to an impulse, defaults, 48 kHz, dB from unity gain:
+#     40 Hz  60    80    113   200   420   1k    2k    2.9k  4k    5k
+#     -11.9  -5.4  -1.3  +2.4  -1.2  -4.8  -0.7  +3.0  +5.5  +1.4  -4.8
+#     6k -12.2, 8k -27.7, 10k -42.1
+# Relative to 1 kHz that is -2.5 dB at 70 Hz and -4.1 dB at 5 kHz. At 96 kHz
+# it is within 0.4 dB up to 6 kHz, then falls more slowly: 1.5 dB higher at
+# 8 kHz and 4 dB higher at 10 kHz.
+#
+# Level: a saw power-chord riff (E2-Bb2) through the overdrive models rat,
+# tubescreamer, muff, ds1 and mxr, `saturate`, `fold` and `drive` moved by
+# -0.8 to +0.5 LUFS when the cabinet went in, and by the same amount at
+# 96 kHz (rat, tubescreamer, saturate). Peaks rise, because filtering rounds
+# off a clipped wave's flat tops: +1.5 to +5 dB after overdrive and saturate,
+# +7 after fold, +9 after `drive`. Leave that headroom, or feed it at 0.5.
+# The demo peaks at -1.7 dBFS, RMS -10.3.
+#
+# Params, effect on the same riff: `scoop` 0 is +1.8 LUFS over the default
+# and -10 is 1.6 under; `low` 8 is +1.8; the others stay within 0.3.
+
+size     = param { default: 110hz }  # low resonance, Hz; the low cut follows at 0.72 x
+low      = param { default: 4 }      # low resonance gain, dB
+scoop    = param { default: -5 }     # low-mid dip at 420 Hz, dB (0 = none)
+presence = param { default: 6 }      # peak near 3 kHz, dB
+top      = param { default: 5khz }   # where the steep top roll-off starts
+
+in   = input {}
+main = output {}
+
+# The box: low cut, resonance, low-mid dip, first top roll-off.
+box = eq { mid1_freq: size, mid1_gain: low, mid1_q: 1.6,
+           mid2_freq: 420hz, mid2_gain: scoop, mid2_q: 0.8, lp_freq: top }
+size -> box.hp_freq : 0.72
+in -> box.in_l
+
+# The cone and mic: presence, then a shelf and a second roll-off that make
+# the top steep.
+cone = eq { mid1_freq: 3khz, mid1_gain: presence, mid1_q: 1.1,
+            high_freq: 0, high_gain: -18, high_q: 0.9, lp_freq: top }
+top -> cone.high_freq : 1.6
+box.out_l -> cone.in_l
+cone.out_l -> main.in
+
+# Audition: a palm-muted power-chord riff through a distortion pedal.
+# `mise run play -- patches/lib/cabinet.sub`
+demo.clk = clock { bpm: 560 }        # sixteenths at 140
+demo.riff = stepseq { steps: [E2v, E2v, G2v, E2v, E2v, A2v, E2v, Bb2v, A2v, G2v],
+                      lens:  [1, 1, 2, 1, 1, 2, 1, 1, 2, 4],
+                      vels:  [.6, .6, 1, .6, .6, 1, .6, 1, 1, 1] }
+demo.clk -> demo.riff.clock
+demo.root = vco { wave: saw }
+demo.fifth = vco { wave: saw }
+demo.oct = vco { wave: saw }
+demo.riff.cv -> demo.root.v_oct
+demo.riff.cv -> demo.fifth.v_oct
+demo.riff.cv -> demo.oct.v_oct
+0.58333 -> demo.fifth.v_oct
+1.003 -> demo.oct.v_oct
+demo.env = adsr { attack: 0.003, decay: 0.5, sustain: 0.6, release: 0.05 }
+demo.riff.gate -> demo.env.gate
+demo.pick = vca { gain: 0 }
+demo.root -> demo.pick.in : 0.3
+demo.fifth -> demo.pick.in : 0.3
+demo.oct -> demo.pick.in : 0.2
+demo.env -> demo.pick.cv
+demo.mute = svf { cutoff: 0hz }      # darker when palm-muted (vel .6)
+demo.pick -> demo.mute.in
+demo.riff.vel -> demo.mute.cutoff : 5000
+demo.dirt = overdrive { model: rat, drive: 0.6 }
+demo.mute.lp -> demo.dirt.in
+demo.dirt -> in : 0.35
+main -> demo.out.in

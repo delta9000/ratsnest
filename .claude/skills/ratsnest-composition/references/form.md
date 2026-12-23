@@ -72,6 +72,14 @@ arr_wet.cv   -> send.lvl3    : 0.4
 
 One lane, one gesture. Naming them `arr_*` keeps the score readable.
 
+### Levels in a tracker song
+
+With the notes in a `.trk`, levels go there too, not in `stepseq` lanes: either
+a bar-counted form file or one-row fader patterns layered into each section.
+`docs/how-to/arrange-and-mix-a-song.md` has both and says when each fits. For
+cues given in seconds (film, dance), a second tracker counts tenths of a
+second: `docs/how-to/recipes.md`, "Hit film times".
+
 ## Phrasing
 
 Electronic form is powers of two: 4-bar blocks, 8-bar phrases, 16-bar

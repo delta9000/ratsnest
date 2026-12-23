@@ -18,7 +18,8 @@ declares a param, input or output this page does not name.
 
 The kit voices in `lib/kit/` share one contract: `trig` fires a hit,
 `accent` (0..1, latched per hit) sets its strength, and cymbals and hats take
-`choke`. `dyn` sets how far a soft accent drops: level is 1 − dyn × (1 − accent),
+`choke`, which silences the ring until the next hit (on the hats and the
+crash, a hit on the same sample as a choke keeps its tail). `dyn` sets how far a soft accent drops: level is 1 − dyn × (1 − accent),
 so the default 0.5 spans 6 dB and `dyn: 1` lets ghost notes go to silence.
 
 ## `lib/bass.sub`
@@ -36,9 +37,27 @@ FM bass voice with low-pass filter and tubescreamer-style overdrive. 2-op FM (du
 | `decay` | `0.22s` | envelope decay |
 
 
+## `lib/cabinet.sub`
+
+a closed 4x12 guitar cabinet and close mic as a filter, for after distortion (`overdrive`, `saturate`, `fold`). Low cut under 80 Hz, a resonance at 113 Hz (+2.4 dB), a dip at 420 Hz (−4.8), a presence peak at 2.9 kHz (+5.5) and a steep fall above 5 kHz (−4.8 at 5 kHz, −27.7 at 8 kHz). Linear: no speaker breakup, no room. On a distorted power-chord riff it changes loudness by −0.8 to +0.5 LU, but peaks rise 1.5 to 9 dB because it rounds off clipped tops. Matched to published ranges, not to one measured cabinet (the header lists what is sourced and what is chosen by hand).
+
+**Inputs:** `in`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `size` | `110hz` | low resonance, Hz; the low cut follows at 0.72 × |
+| `low` | `4` | low resonance gain, dB |
+| `scoop` | `-5` | low-mid dip at 420 Hz, dB (0 = none) |
+| `presence` | `6` | peak near 3 kHz, dB |
+| `top` | `5khz` | where the steep top roll-off starts |
+
+
 ## `lib/club-master.sub`
 
-master-chain.sub preset for club loudness (about -9 to -8 LUFS integrated on a full techno mix), true-peak safe.
+master-chain.sub preset for club loudness (about -8 to -7 LUFS on a full techno mix), true-peak safe.
 
 **Inputs:** `in_l`, `in_r`, `side_l`, `side_r`, `width` (1.0), `makeup` (10.5)
 
@@ -49,7 +68,8 @@ master-chain.sub preset for club loudness (about -9 to -8 LUFS integrated on a f
 |---|---|---|
 | `ceiling` | `-1.0` | dBTP |
 | `drive` | `12.5` | clipper drive, dB: the loudness knob |
-| `key_bus` | `0.35` |  |
+| `key_bus` | `0.35` | share of the bus in the comp key |
+| `hold_back` | `6` | dB withheld while the glue idles; 0 = never. Keeps a kick-less section under the full band |
 
 
 ## `lib/duck.sub`
@@ -159,6 +179,7 @@ the mastering bus, as one instance: DC block -> parametric EQ -> kick-sidechain 
 | `key_bus` | `0` | share of the bus in the comp key |
 | `clip_drive` | `6.5` |  |
 | `clip_blend` | `0.32` |  |
+| `hold_back` | `0` | dB of gain withheld while the glue idles |
 | `ceiling` | `-0.4` |  |
 | `true_peak` | `on` | limiter detector: off = sample peaks only |
 
@@ -167,7 +188,9 @@ the mastering bus, as one instance: DC block -> parametric EQ -> kick-sidechain 
 
 a chord pad: one `synth-voice.sub` per chord tone, stamped by a voice group from a `chord` bank. Define the tone once; the chord plays it per note (the ZEN-Core "tone" idea). Replaces a hand-instantiated voice template per chord tone (about eleven lines each).
 
-**Inputs:** `p1`, `p2`, `p3`, `p4`, `p5`, `p6`, `p7`, `p8`, `gate`, `vel` (1), `level` (1), `cut`
+**Inputs:** `p1`, `p2`, `p3`, `p4`, `p5`, `p6`, `p7`, `p8`, `gate`, `vel` (1), `level` (1), `cut`, `res_mod`, `decay_mod`
+
+`vel` is followed while `gate` is high, so a tracker `vel` ramp swells a held chord, and held through the release. `cut`, `res_mod` and `decay_mod` sum onto `cutoff`, `res` and `decay`, as in `lib/synth-voice.sub`.
 
 **Outputs:** `main`
 
@@ -234,7 +257,7 @@ a mixer channel strip: fader x duck, equal-power pan, and a post-fader, post-duc
 
 ## `lib/sym-drone.sub`
 
-dual sympathetic Karplus strings + slow phaser. Root + fifth, coupled at 0.08, long tails: the kosmische floor. Single pitch in, so frozen grains derived from it stay in tune. A strike dies away (gone in ~15 s at `damp: 0.93`); `hold: 1` bows both strings with quiet noise, so the drone never stops, struck or not.
+dual sympathetic Karplus strings + slow phaser. Root + fifth, coupled at 0.08, long tails: the kosmische floor. `root` (v/oct from `tune`) transposes both strings and `fifth` is the second string's interval above it (0.58333 = tempered, 0.58496 = pure), so one pitch cable moves the pair and grains frozen from it stay in tune. A strike dies away (gone in ~15 s at `damp: 0.93`); `hold: 1` bows both strings with quiet noise, so the drone never stops, struck or not.
 
 **Inputs:** `trig`, `root` (0), `fifth` (0.58333), `phmix` (0.35)
 
@@ -252,13 +275,16 @@ dual sympathetic Karplus strings + slow phaser. Root + fifth, coupled at 0.08, l
 | `pdepth` | `0.45` |  |
 | `pfb` | `0.15` |  |
 | `hold` | `0` | 1 bows both strings with quiet noise: a drone that never dies |
+| `detune` | `0` | root string offset, v/oct (0.008 = ~10 cents sharp) |
 
 
 ## `lib/synth-voice.sub`
 
 a complete subtractive voice: two oscillators and a sine sub, a 12/24 dB low-pass with envelope and key tracking, an ADSR, and the velocity and level multiplies already done. One instance plus three or four cables replaces the hand-built osc -> filter -> env -> `math` velocity -> vca -> level vca chain (about nine nodes and twenty lines per voice).
 
-**Inputs:** `voct`, `gate`, `vel` (1), `level` (1), `cut`
+**Inputs:** `voct`, `gate`, `vel` (1), `level` (1), `cut`, `res_mod`, `drive_mod`, `decay_mod`
+
+`cut` (Hz), `res_mod`, `drive_mod` and `decay_mod` (seconds) sum onto `cutoff`, `res`, `drive` and `decay`, so a lane can sweep them: `song.cva7 -> v.res_mod : 0.6`. The sums clamp where the modules do: `res` 0..1, `drive` 0..4 (ladder only).
 
 **Outputs:** `main`
 
@@ -311,6 +337,45 @@ the dub room: two tempo-synced tape echoes (dotted eighth and dotted quarter), a
 | `verb_decay` | `0.86` |  |
 | `verb_damp` | `0.44` |  |
 | `verb_send` | `0.6` |  |
+
+
+## `lib/upright-bass.sub`
+
+a plucked double bass, one note at a time: a `string` set going by a finger-shaped pulse, three body resonances (60, 110, 155 Hz), and a hand that damps the note when the gate falls. Takes the same cables as `synth-voice.sub`. A rising gate plucks; a new pitch under a held gate slides the ringing string without a pluck. Even from E1 to G3 (1-second RMS −15.0 to −16.4 dBFS), and a held note falls 20 dB in about 1.1 s. It is as flat as the bare `string` (−1.5 cents at E1, −3.7 at A2).
+
+**Inputs:** `voct`, `gate`, `vel` (1), `level` (1)
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `ring` | `0.45` | how long a held note lasts: 0.35 is a T60 of 1.6 s, 0.45 3 s, 0.55 5 s |
+| `bright` | `0.55` | string brightness at `vel` 0; velocity adds to it |
+| `pos` | `0.37` | pluck point, 0..0.5 of the string (lower = weaker fundamental) |
+| `finger` | `0.4` | fingertip noise |
+| `body` | `0.5` | body resonance level |
+| `bloom` | `0.5` | how far the level dips at the pluck before it swells, 0..1 (0 peaks at +1.5 dBFS) |
+| `tone` | `1800hz` | low-pass on the whole instrument |
+| `release` | `0.09` | seconds for the hand to stop the note |
+
+
+## `lib/kit/brush.sub`
+
+snare played with wire brushes. `trig` and `accent` play a soft tap: it is loudest 6 ms in and has no stick click. `stir` is a held level 0..1, how fast the brush moves on the head; it is silent at 0 and below, and a steady hiss when held, so move it with a tracker lane or an `lfo`. Both strokes drive the same head and snare wires. The accent acts on the tap only.
+
+**Inputs:** `trig`, `accent` (0.7), `stir` (0)
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `tune` | `200hz` | head fundamental |
+| `decay` | `0.12s` | -20 dB time of the tap, seconds |
+| `tone` | `3.5khz` | centre of the brush noise |
+| `wires` | `0.5` | snare rattle under both strokes |
+| `dyn` | `0.5` | how far a soft accent drops: 0.5 = 6 dB, 1 = to silence |
 
 
 ## `lib/kit/clap.sub`
@@ -394,6 +459,24 @@ physically-modeled kick: membrane modal bank + pitch collapse. Mode ratios are t
 | `tune` | `48hz` | fundamental |
 | `decay` | `0.45` | 0..1 ring amount onto modal.damping |
 | `bend` | `2.5` | pitch-collapse depth, octaves |
+| `dyn` | `0.5` | how far a soft accent drops: 0.5 = 6 dB, 1 = to silence |
+
+
+## `lib/kit/ride.sub`
+
+ride cymbal: a stick ping of a few steady high modes over a quiet wash. Each hit pushes the wash up, so a pattern builds it and it then settles (+3.6 dB over four bars at 140 BPM). `bell` moves the stroke from the bow (0) to the bell (1), latched per hit. `accent` scales the strike and not the output, so a soft hit does not duck the ring of the last one; the ping also darkens, so accent 0 to 1 spans 12 dB at the default `dyn`. `choke` damps the cymbal and the tail does not come back.
+
+**Inputs:** `trig`, `accent` (0.7), `bell` (0), `choke`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `tune` | `300hz` | metal base: lower = bigger, darker |
+| `decay` | `2.0s` | -20 dB time of the wash, seconds; the ping is fixed |
+| `tone` | `6khz` | wash band-pass centre |
+| `wash` | `0.5` | wash level under the ping; 0 = ping only |
 | `dyn` | `0.5` | how far a soft accent drops: 0.5 = 6 dB, 1 = to silence |
 
 

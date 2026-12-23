@@ -1,0 +1,118 @@
+# kit/ride.sub -- ride cymbal: a stick ping of a few steady high modes over
+# a quiet driven wash. Where kit/crash.sub is one enveloped noise burst, this
+# is two parts: a struck bank of high modes (the ping, 2.7-6.9 kHz) and the
+# crash's 40-mode hash (the 808 ratio set, docs/attribution.md) plus a
+# band-passed air, driven by noise. The wash level is a follower that every
+# hit pushes up, so a ride pattern builds it and it then settles.
+# Kit voice contract: `trig` fires, `accent` (0..1, latched per hit) sets
+# level and brightness, `choke` grabs it and empties it: nothing comes back.
+# The accent scales the strike, not the output, so a soft hit does not duck
+# what is still ringing. `bell` (0 bow .. 1 bell, latched) adds the low modes.
+#
+# NOTE: decay is SECONDS: the time the WASH takes to fall 20 dB. The ping is
+# fixed and shorter (-20 dB at 0.36 s with wash: 0).
+#
+# Measured (main -> out.in at unity, one hit, default accent): peak
+# -7.6 dBFS, RMS over the first second -26.8 dBFS; -20 dB at 0.78 s,
+# -40 dB at 2.8 s (crash: 1.1 and 2.1 s). bell 1: -5.6 / -25.0. Accent 0 / 1
+# peaks at -18.1 / -6.1. Swung pattern at 140 BPM: peak -4.7, RMS -20.5; the
+# wash rises 3.6 dB over the first four bars and holds; in a settled bar the
+# ping is 20 dB over it at 2.7 and 3.7 kHz at the onset, 8-11 dB after 0.2 s.
+# Bell and accent both at 1 in that pattern peak at -0.1: stage it below 1.
+tune   = param { default: 300hz }   # metal base: lower = bigger, darker
+decay  = param { default: 2.0s }    # -20 dB time of the wash, seconds
+tone   = param { default: 6khz }    # wash band-pass centre
+wash   = param { default: 0.5 }     # wash level under the ping
+dyn    = param { default: 0.5 }     # how far a soft accent drops: 0.5 = 6 dB, 1 = to silence
+trig   = input {}
+accent = input { default: 0.7 }
+bell   = input { default: 0 }       # 0 = bow, 1 = bell, latched per hit
+choke  = input {}
+main   = output {}
+
+acc = sh {}
+accent -> acc.in
+trig -> acc.trig
+bel = sh {}
+bell -> bel.in
+trig -> bel.trig
+
+# The hit: accent scales the EXCITATION, so a soft stroke never turns down
+# what the last one left ringing.
+hit = vca { gain: 1 }
+acc -> hit.cv : dyn        # gain = 1 - dyn * (1 - acc)
+dyn -> hit.cv : -1
+
+# Stick: a 0.3 ms click into nine high modes (the ping).
+stick = func { rise: 0.00005, fall: 0.00025 }
+trig -> stick.trig
+stick -> hit.in
+ping = modal { ratios: [9, 10.381, 11.691, 13, 14.7, 16.313, 17.822, 19.485, 22.914],
+               freq: tune, brightness: 0.64, damping: 0.42, position: 0.36 }
+acc -> ping.brightness : 0.3
+hit -> ping.in
+
+# Bell: the same click into the low modes, only as far as `bell` asks.
+bhit = vca { gain: 0 }
+hit -> bhit.in
+bel -> bhit.cv
+cup = modal { ratios: [2.546, 3.897, 5, 7, 9], freq: tune, brightness: 0.6, damping: 0.5, position: 0.3 }
+bhit -> cup.in
+
+# Wash: each hit pushes the level up, the follower lets it fall over `decay`.
+push = func { rise: 0.001, fall: 0.03 }
+trig -> push.trig
+psh = vca { gain: 1 }
+push -> psh.in
+acc -> psh.cv : dyn
+dyn -> psh.cv : -1
+tau = math { op: mult, a: decay, b: 0.434 }
+wenv = follow { attack: 0.04, release: 0 }
+psh -> wenv.in
+tau -> wenv.release
+nz = noise { color: white, seed: 37 }
+drv = vca { gain: 0 }
+nz -> drv.in
+wenv.env -> drv.cv : 2.5
+metal = modal { ratios: [1, 1.483, 1.8, 2.546, 2.63, 3, 3.897, 4.449, 5,
+                         5.4, 7, 7.415, 7.638, 7.89, 9, 10.381, 11, 11.691,
+                         12.6, 12.73, 13, 13.15, 13.347, 16.2, 16.313,
+                         17.822, 18.41, 19.279, 19.485, 19.8, 22.914, 23.4,
+                         23.67, 27.279, 28.006, 28.93, 33.098, 34.19,
+                         35.073, 42.867],
+                freq: tune, brightness: 0.6, damping: 0.55, position: 0.3 }
+drv -> metal.in
+air = svf { cutoff: tone, res: 0.1 }
+drv -> air.in
+
+# Choke: shut the output for 50 ms and meanwhile drain the follower and
+# damp every mode, so the tail is gone when the output opens again.
+chk = func { rise: 0.0005, fall: 0.05 }
+choke -> chk.trig
+chk -> wenv.release : -100
+chk -> ping.damping : -2
+chk -> cup.damping : -2
+chk -> metal.damping : -2
+
+bed = vca { gain: wash }
+metal -> bed.in : 0.12
+air.bp -> bed.in : 1.0
+
+lvl = vca { gain: 1 }
+ping -> lvl.in : 1.4
+cup -> lvl.in : 1.4
+tick = svf { cutoff: tone, res: 0.1 }
+hit -> tick.in
+tick.hp -> lvl.in : 0.7
+bed -> lvl.in
+chk -> lvl.cv : -8
+lvl -> main.in : 0.55
+
+# Audition: `mise run play -- patches/lib/kit/ride.sub` -- ding, ding-a-ding
+# at 140 with a 2:1 swing.
+demo.t = transport { bpm: 140, division: 2, swing: 0.333 }
+demo.pat = stepseq { gates: [1, 0, 1, 1], vels: [0.7, 0, 0.8, 0.45] }
+demo.t.clock -> demo.pat.clock
+demo.pat.trig -> trig
+demo.pat.vel -> accent
+main -> demo.out.in
