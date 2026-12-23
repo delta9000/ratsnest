@@ -153,6 +153,8 @@ main_lvl -> out.level : 1.0
 mise run render -- patches/x.patch -d 240s -o /tmp/x.wav --stats 4s
 ```
 
+(`-d song --tail 4s` instead of `240s` when a tracker plays the song.)
+
 Check, in order:
 
 1. **Overall peak** ≤ the limiter threshold. If not, something bypasses the chain.

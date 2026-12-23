@@ -6,7 +6,7 @@ default. Exit status is 0 on success, 1 on a patch or file error, and 2 on a
 usage error.
 
 ```text
-ratsnest check    <patch>
+ratsnest check    <patch> [--notes]
 ratsnest check    <song.trk> [--notes]
 ratsnest render   <patch> [options]
 ratsnest play     <patch> [options]
@@ -14,7 +14,7 @@ ratsnest describe [module_type]
 ratsnest plugins  [file ["Name=value"...]]
 ```
 
-**Durations** (`-d`, `--start`, `--stats`) take `90`, `90s`, `500ms` or
+**Durations** (`-d`, `--tail`, `--start`, `--stats`) take `90`, `90s`, `500ms` or
 `2m`. `<patch>` may be a `.patch` or a `.sub`; a `.sub` plays as an
 instance with default params, and its `demo.*` section runs
 ([Subpatches](patch-syntax.md#subpatches)).
@@ -35,6 +35,26 @@ patterns never played or notes left ringing in a tracker song
 ([Warnings](tracker-format.md#warnings)). Exits 1 on any
 error. A clean check establishes that the patch is valid, not that it sounds
 right.
+
+After `ok` comes a line for each `tracker` in the patch, with its song's
+length (`m:ss.mmm`) and rows:
+
+```text
+ok
+song: 3:42.500, 512 rows
+drums.song: loops 0:12.000..3:40.000, 448 rows
+```
+
+A `.trk` has no tempo, so the length is measured: the part of the patch that
+clocks the trackers is run offline, with its swing, tempo columns and resets,
+up to the sample where the tracker's `end` rises. A looping song shows where
+it first enters its loop and where it first wraps. A song has no length, and
+says why, when it sees no row for two minutes (no clock, or a MIDI one) or is
+still playing after half an hour. Measuring costs about 0.2 s per minute of song.
+
+`ratsnest check song.patch --notes` lists every note too, as below, each line
+beginning with the time its row starts (`0:07.500`), or `-:--.---` for a row
+the clock never reached. A late note (`@D`) shows the time of its row.
 
 ```sh
 ratsnest check song.trk            # length, steps, and each track's notes
@@ -85,6 +105,9 @@ deterministic: the same patch, options and seeds give the same bytes
 | Option | Default | Meaning |
 |---|---|---|
 | `-d <dur>` | `10s` | Length of the take. |
+| `-d song` | | Until every tracker song in the patch has ended, or, if it loops, first wrapped: the take stops on the sample before the last `end` rises. An error if no tracker has a length. |
+| `-d loop` | | One pass of the tracker's loop, to repeat seamlessly. |
+| `--tail <dur>` | `0` | Render this much more after `-d`, for the last releases and reverb. The default adds nothing, so `-d song` is exactly the song and a looping one does not run into its second pass. |
 | `--start <dur>` | `0` | Begin the take this far in. The patch still runs from zero (a stateful graph has no seek) and the skipped samples are discarded, so it costs the same time as rendering the whole span. Stats report absolute piece time. |
 | `-o <file.wav>` | `out.wav` | Output path. |
 | `--rate <hz>` | `48000` | Sample rate. Modules sound the same at any rate ([Signal conventions](patch-syntax.md#signal-conventions)). |
@@ -94,6 +117,22 @@ deterministic: the same patch, options and seeds give the same bytes
 | `--tap NAME[=node[.port]]` | | Also write `<out-stem>.NAME.wav` from that endpoint and print its own stats table. Repeatable. `NAME` alone taps the node of that name. |
 | `--values NAME[=...]` | | A `--tap` (either form) whose table shows values instead of levels, for a control signal. |
 | `--midi <file.mid>` | | Play a Standard MIDI File (format 0 or 1, any tempo map) into every `midi` module, each event on its own sample. Without it, `midi` modules output their defaults offline. |
+
+**`-d loop`** writes the second pass, from the first wrap to the next, so the
+tails of the pass before are already in it and the file's end runs into its own
+start. The length is a whole number of samples at any `--rate`. It repeats
+exactly when the rest of the patch does: a free-running `lfo`, noise or a
+`x?` chance differs from pass to pass and leaves a seam. With several looping trackers
+it takes the longest loop and warns about each one that does not fit a whole
+number of times into it. It is an error when nothing loops (`|:` in the
+[order](tracker-format.md)), and with `--start` or `--tail`. With `-d song`,
+`--start` skips into the song and the take still stops at its end. `--midi`
+counts towards both: a song clocked from the file has a length.
+
+```sh
+ratsnest render song.patch -d song --tail 4s -o song.wav
+ratsnest render groove.patch -d loop --rate 44100 --bits 24 -o groove.wav
+```
 
 A tap reads the endpoint itself, before any cable gain, and does not change
 the mix. It is stereo when the endpoint has `l`/`r` or `out_l`/`out_r`. It

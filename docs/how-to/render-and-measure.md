@@ -117,13 +117,25 @@ has a band-split check for timbre.
 range and longest note; `--notes` lists every note and value change as it
 will be played ([how to read it](../reference/cli.md#check)).
 
-## Choose a duration for a tracker score
+## Render a whole song, or one loop of it
 
-Create the output directory before rendering. In 4/4 at a fixed tempo,
-multiply the bar count by 240 and divide by BPM for seconds. Add time
-for the last release or reverb. The tracker signals the end of its score
-inside the patch. The renderer continues for the duration specified by
-`-d`, which defaults to ten seconds.
+Create the output directory before rendering. `ratsnest check song.patch`
+prints how long each tracker's song lasts, and `-d song` renders exactly
+that. Add a `--tail` for the last release or reverb:
+
+```sh
+mise run render -- song.patch -d song --tail 4s -o song.wav
+```
+
+A song with a loop point (`|:`) stops at its first wrap. To export a file
+that repeats without a seam, render one pass of the loop:
+
+```sh
+mise run render -- groove.patch -d loop -o groove.wav
+```
+
+Without a tracker, choose a length yourself: in 4/4 at a fixed tempo, a bar
+lasts 240 / BPM seconds.
 
 Compare integrated loudness and true peak across finished files with
 `--stats` or measure an exported file independently with FFmpeg.

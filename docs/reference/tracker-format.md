@@ -252,4 +252,6 @@ polyphony per track: patch modules to the CVs (`func` slew for portamento,
 `ratsnest check song.trk` prints a song's length and each track's range and
 longest note without a patch, and `--notes` lists every note
 with its values, chance, delay and ratchets, and every value change and ramp
-([`check`](cli.md#check)).
+([`check`](cli.md#check)). A `.trk` has no tempo, so its length in seconds
+comes from the patch that clocks it: `ratsnest check song.patch` prints it, and
+[`render -d song`](cli.md#render) renders to it.

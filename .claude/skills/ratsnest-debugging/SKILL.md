@@ -118,7 +118,8 @@ check in `docs/explanation/patch-craft.md` and compare head against tail.
 Other structural checks:
 
 - **A section boundary in the wrong window** — the div chain or the grid, not
-  the mix. Count: 4-bar blocks are `240 / bpm` seconds.
+  the mix. Count: 4-bar blocks are `240 / bpm` seconds. `ratsnest check
+  x.patch` prints how long each tracker's song really lasts.
 - **The intro comes back** — the arrangement grid wrapped. Render shorter than
   `lane_steps × block_seconds`.
 - **A note swells in from a silent section** — a free-ringing voice ghosting.

@@ -115,6 +115,7 @@ class Lister {
 
   std::string time(int row) const {
     if (times_.empty()) return "";
+    if (times_[static_cast<size_t>(row)] < 0.0) return "  -:--.---  ";  // the clock never got there
     const long ms = std::lround(times_[static_cast<size_t>(row)] * 1000.0);
     return text("%3ld:%02ld.%03ld  ", ms / 60000, ms / 1000 % 60, ms % 1000);
   }
