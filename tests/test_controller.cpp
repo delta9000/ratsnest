@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <fstream>
 #include <vector>
+#include "dsp/util.h"
 #include "engine/controller.h"
 #include "engine/rt_runner.h"
 
@@ -248,4 +249,19 @@ TEST_CASE("the controller's shadow graph holds no module instances") {
   CHECK(bare());
   rig.spin(4096);
   CHECK(rig.l[4095] == doctest::Approx(1.0f));
+}
+
+TEST_CASE("a controller's seed holds for every load, so a reload stays in the same take") {
+  ms::engine::RtRunner runner(48000.0);
+  ms::engine::Controller plain(runner, 48000.0), take(runner, 48000.0, 5);
+  const auto seed = [](ms::engine::Controller& c, const char* src) {
+    REQUIRE(c.load(src).ok);
+    return ms::dsp::cfg_num(c.graph()->nodes[0].config, "seed", 1.0);
+  };
+  const char* first = "n = noise { seed: 3 }\nv = vca { gain: 0.5 }\nn -> v.in\nv -> out.in\n";
+  const char* edit = "n = noise { seed: 3 }\nv = vca { gain: 0.4 }\nn -> v.in\nv -> out.in\n";
+  CHECK(seed(plain, first) == 3.0);
+  const double moved = seed(take, first);
+  CHECK(moved != 3.0);
+  CHECK(seed(take, edit) == moved);
 }

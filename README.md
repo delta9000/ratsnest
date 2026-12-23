@@ -61,6 +61,7 @@ or `extin` capture, and needs neither the PipeWire headers nor `pkg-config`.
 
 - [First light](patches/first.patch) shows the wiring. Change the second oscillator frequency and listen to the beating between the two saws.
 - [Keepsake](patches/keepsake.patch) turns generated notes into a remembered phrase. During playback, edit `form.request` to hear the arrangement change at the next bar.
+- [Infinidub](patches/infinidub/infinidub.patch) is dub techno that never ends or repeats. `mise run infinidub` starts a new set each time and prints its seed, so you can play a good one again.
 - [Roll Call](patches/tracker/rollcall.patch) plays a [tracker score](patches/tracker/rollcall.trk). Change a snare ratchet in the score and save it while the patch plays.
 
 ## Documentation

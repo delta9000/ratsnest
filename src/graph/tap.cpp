@@ -152,7 +152,7 @@ std::string add_taps(PatchBuild& b, std::string src, const std::string& patch_pa
     first_line.push_back(lines(src) + 2);
     for (size_t c = 0; c < ch.size(); ++c) src += capture(node(i, c), ch[c]);
   }
-  PatchBuild tapped = build_patch(src, patch_path, rate);
+  PatchBuild tapped = build_patch(src, patch_path, rate, /*instances=*/true, b.seed);
   if (!tapped.compiled.ok()) {
     // The patch built alone, so the error is in the last tap starting at or
     // before its line (the first tap also owns any line before it).

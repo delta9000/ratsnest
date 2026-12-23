@@ -228,6 +228,9 @@ the echo does not stop.
 - `patches/dub-techno.patch` — the reference implementation. Steal its two
   irrational LFOs on cutoff/resonance (19 s and 43 s), its Bernoulli hat holes,
   and the `turing → quant` harmonic drift in a narrow D-dorian window.
+- `patches/infinidub/` — the endless version: a conductor that builds and strips
+  layers, a four-chord loop that rewrites one chord at a time, riffs grown from
+  odds. `--seed N` is another set.
 - `patches/permafrost.patch` — freeze-relay chord overlap, the same "the tail
   of the last chord is the pad of the next one" idea taken further.
 - `patches/meridian.patch` — the `tempo`-owned delay times and the post-fader

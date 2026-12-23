@@ -1,0 +1,585 @@
+# infinidub -- dub techno that never ends and never comes round again.
+#
+#   mise run infinidub                                  a new set every time
+#   mise run play -- patches/infinidub/infinidub.patch --seed 4711     that one again
+#
+# Around 118 BPM, in a minor key that moves. Nothing here is a timeline: the
+# patch composes as it goes, on four clocks.
+#
+#   sixteenths  infinidub.trk plays every riff all the time; chance thins them
+#   2 bars      one chord of a loop of four. Now and then a chord is rewritten,
+#               so the harmony is always one you know with one thing changed
+#   8 bars      the conductor: a slow wandering `energy` decides how many
+#               layers play, and dice decide which riffs, throws and dropouts
+#   chapters    four phrases, or eight, or twelve (a coin each time), then eight
+#               bars stripped to chords and echo. In there it may change key,
+#               mode, tempo, swing and echo time, and it always picks new riffs
+#
+# The stab and the bass each have a fourth riff nobody wrote: `grow`
+# keeps 32 random numbers, compares them with odds written in the .trk, and
+# replaces one now and then, so it drifts instead of jumping.
+#
+# Every random choice comes from a `seed`, so `--seed N` is a whole other set,
+# the same each time. Without one, the seeds below play.
+#
+# Worth turning, live:  mood.rate      how fast energy wanders
+#                       form.bars      [breakdown, body] in 8-bar phrases
+#                       rewrite.prob   how restless the harmony is
+#                       keys           where it may go
+
+t    = transport { bpm: 0, division: 4, beats: 4, bars: 8 }
+song = tracker { file: "infinidub.trk", seed: 7 }
+t.clock -> song.clock
+t.restart -> song.reset
+
+# ==== tools ===================================================================
+
+# die -- a held random number 0..1, thrown again on `clk` with chance `prob`
+# (plus whatever is cabled to `sure`: 1 there always throws).
+die = subdef {}
+die.prob = param { default: 0.3 }
+die.s1   = param { default: 1 }
+die.s2   = param { default: 2 }
+die.clk  = input {}
+die.sure = input {}
+die.v    = output {}
+die.coin = bern { prob: die.prob, seed: die.s1 }
+die.face = bern { seed: die.s2 }
+die.clk  -> die.coin.gate
+die.sure -> die.coin.prob
+die.coin.a -> die.face.gate
+die.face.value -> die.v
+
+# layer -- is this part in? Each phrase, `push` plus a throw of its own
+# (times `luck`) must pass `thr`. `on` is a fader, `fade` seconds long.
+layer = subdef {}
+layer.thr  = param { default: 0.7 }
+layer.luck = param { default: 0.4 }
+layer.fade = param { default: 3 }
+layer.s    = param { default: 1 }
+layer.clk  = input {}
+layer.push = input {}
+layer.on   = output {}
+layer.dice = bern { seed: layer.s }
+layer.clk -> layer.dice.gate
+layer.sum = math { op: add }
+layer.push -> layer.sum.a
+layer.throw = math { op: mult, b: layer.luck }
+layer.dice.value -> layer.throw.a
+layer.throw -> layer.sum.b
+layer.in = logic { op: cmp }
+layer.sum -> layer.in.a
+layer.thr -> layer.in.b
+layer.fader = func { rise: layer.fade, fall: layer.fade }
+layer.in -> layer.fader.in
+layer.fader -> layer.on
+
+# grow -- a riff from odds. 32 remembered numbers; a step sounds when its
+# number beats its odds. `fresh` is the chance a step is thrown again.
+grow = subdef {}
+grow.s1    = param { default: 1 }
+grow.s2    = param { default: 2 }
+grow.clk   = input {}
+grow.width = input {}
+grow.odds  = input {}
+grow.fresh = input {}
+grow.gate  = output {}
+grow.v     = output {}
+grow.new = bern { seed: grow.s1 }
+grow.mut = bern { prob: 0.006, seed: grow.s2 }
+grow.mem = phrase { length: 32 }
+grow.clk -> grow.new.gate
+grow.clk -> grow.mut.gate
+grow.clk -> grow.mem.clock
+grow.fresh -> grow.mut.prob
+grow.new.value -> grow.mem.in
+grow.mut.b -> grow.mem.freeze
+grow.sum = math { op: add }
+grow.mem -> grow.sum.a
+grow.odds -> grow.sum.b
+grow.hit = logic { op: cmp }
+grow.sum -> grow.hit.a
+1 -> grow.hit.b
+grow.both = logic { op: and }
+grow.hit -> grow.both.a
+grow.width -> grow.both.b
+grow.both -> grow.gate
+grow.mem -> grow.v
+
+# tone -- one note of the chord: `step` scale steps above the chord's root,
+# folded into the octave round `mid`, so chords lead smoothly wherever the
+# harmony goes.
+tone = subdef {}
+tone.step = param { default: 0 }
+tone.mid  = param { default: 0 }
+tone.key  = input {}
+tone.mode = input {}
+tone.deg  = input {}
+tone.note  = output {}
+tone.q = quant { scale: [0, 2, 3, 5, 7, 8, 9, 10], mask: 0, degree: tone.step }
+tone.key  -> tone.q.in : 0.0833333
+tone.key  -> tone.q.root
+tone.mode -> tone.q.mask
+tone.deg  -> tone.q.degree
+tone.fold = math { op: wrap, b: 0.5 }
+tone.q   -> tone.fold.a
+tone.mid -> tone.fold.a : -1
+tone.fold -> tone.note
+tone.mid  -> tone.note
+
+# ==== the conductor ===========================================================
+
+form = scene { bars: [1, 4] }        # scene 0 breakdown, scene 1 body, in phrases
+t.phrase -> form.clock
+again = bern { seed: 11 }                # heads (0.6): the body runs another four phrases
+t.phrase -> again.gate
+heads = logic { op: cmp, a: 0.6 }
+again.value -> heads.b
+stay = logic { op: and }
+heads -> stay.a
+form.index -> stay.b
+stay -> form.hold
+
+brk = math { op: sub, a: 1 }         # 1 in a breakdown
+form.index -> brk.b
+chapter = logic { op: and }          # one pulse as each breakdown starts
+form.trig -> chapter.a
+brk -> chapter.b
+
+once = scene { bars: [1, 1], end: hold }     # 1 through the first phrase only:
+t.phrase -> once.clock                       # every choice is made afresh at the start
+first = math { op: sub, a: 1 }
+once.index -> first.b
+
+mood = random { rate: 160s, seed: 12 }     # wanders -1..1
+energy = sh {}
+mood -> energy.in
+t.phrase -> energy.trig
+
+# ---- chapters: key, mode, tempo, swing, echo ----
+d_key = sub { def: die, prob: 0.6, s1: 21, s2: 22 }
+chapter -> d_key.clk
+first -> d_key.sure
+keys = switch { mode: addr, n: 6, fade: 0, in1: -5, in2: 0, in3: -2, in4: 2, in5: -3, in6: -7 }  # E A G B Fs D
+d_key.v -> keys.addr : 6
+-0.5 -> keys.addr
+
+d_mode = sub { def: die, prob: 0.5, s1: 23, s2: 24 }
+chapter -> d_mode.clk
+first -> d_mode.sure
+modes = switch { mode: addr, n: 3, fade: 0, in1: 1709, in2: 1453, in3: 1709 }      # dorian, minor
+d_mode.v -> modes.addr : 3
+-0.5 -> modes.addr
+
+d_bpm = sub { def: die, prob: 0.5, s1: 25, s2: 26 }
+chapter -> d_bpm.clk
+first -> d_bpm.sure
+bpm = func { rise: 12, fall: 12, slew: time }
+115.5 -> bpm.in
+d_bpm.v -> bpm.in : 5
+bpm -> t.bpm
+
+d_swing = sub { def: die, prob: 0.5, s1: 27, s2: 28 }
+chapter -> d_swing.clk
+first -> d_swing.sure
+d_swing.v -> t.swing : 0.24
+
+d_echo = sub { def: die, prob: 0.5, s1: 29, s2: 30 }
+chapter -> d_echo.clk
+first -> d_echo.sure
+echoes = switch { mode: addr, n: 6, fade: 0, in1: 1, in2: 1.33333, in3: 1, in4: 0.66667, in5: 1.66667, in6: 1 }
+d_echo.v -> echoes.addr : 6
+-0.5 -> echoes.addr
+
+# ---- who plays ----
+kick_l = sub { def: layer, thr: 0.95, luck: 1, fade: 0.05, s: 31 }     # out one phrase in twenty
+bass_l = sub { def: layer, thr: 0.95, luck: 1, fade: 1, s: 32 }
+hats_l = sub { def: layer, thr: 0.62, fade: 4, s: 33 }
+rim_l  = sub { def: layer, thr: 0.85, fade: 1, s: 34 }
+perc_l = sub { def: layer, thr: 0.95, fade: 5, s: 35 }
+lead_l = sub { def: layer, thr: 0.8, luck: 0.6, fade: 4, s: 36 }
+pad_l  = sub { def: layer, thr: 0.8, luck: 0.6, fade: 5, s: 37 }
+t.phrase -> kick_l.clk
+t.phrase -> bass_l.clk
+t.phrase -> hats_l.clk
+t.phrase -> rim_l.clk
+t.phrase -> perc_l.clk
+t.phrase -> lead_l.clk
+t.phrase -> pad_l.clk
+form.index -> kick_l.push : 0.9
+form.index -> bass_l.push : 0.87
+form.index -> hats_l.push : 0.8
+energy -> hats_l.push : 0.3
+form.index -> rim_l.push : 0.65
+energy -> rim_l.push : 0.3
+form.index -> perc_l.push : 0.75
+energy -> perc_l.push : 0.35
+0.35 -> lead_l.push
+form.index -> lead_l.push : 0.15
+energy -> lead_l.push : 0.3
+brk -> pad_l.push : 0.7
+0.25 -> pad_l.push
+energy -> pad_l.push : 0.25
+
+# ---- throws: the end of a phrase, and the odd bar anywhere ----
+late = logic { op: cmp, b: 0.875 }       # the last bar of the phrase
+t.phrase_phase -> late.a
+coin_t = bern { prob: 0.5, seed: 41 }
+late -> coin_t.gate
+bar_t = bern { prob: 0.07, seed: 42 }
+bar_gate = logic { op: cmp, b: 0.02 }
+t.bar_phase -> bar_gate.a
+bar_gate -> bar_t.gate
+throw = func { rise: 0.4, fall: 1.2 }
+coin_t.a -> throw.in
+bar_t.a  -> throw.in : 0.6
+cut_t = bern { prob: 0.4, seed: 43 }     # and the kick drops out under it
+late -> cut_t.gate
+
+# ==== harmony =================================================================
+
+two = div { by: 2 }
+t.bar -> two.in
+dice_c  = bern { seed: 51 }
+two -> dice_c.gate
+degrees = switch { mode: addr, n: 7, fade: 0, in1: 0, in2: 3, in3: -1, in4: 2, in5: 4, in6: 3, in7: -1 }
+dice_c.value -> degrees.addr : 7
+-0.5 -> degrees.addr
+rewrite = bern { prob: 0.16, seed: 52 }
+two -> rewrite.gate
+brk -> rewrite.prob : 0.6
+chords = phrase { length: 4 }
+two -> chords.clock
+degrees -> chords.in
+rewrite.b -> chords.freeze
+home = logic { op: cmp, b: 0.5 }         # the first of the four is always home
+chords.position -> home.a
+chord_deg = math { op: mult }
+chords -> chord_deg.a
+home   -> chord_deg.b
+
+d_voicing = sub { def: die, prob: 0.25, s1: 53, s2: 54 }
+t.phrase -> d_voicing.clk
+brk -> d_voicing.sure
+rootless = logic { op: cmp, b: 0.5 }     # 1 3 5 7, or 3 5 7 9 over the bass
+d_voicing.v -> rootless.a
+
+c1 = sub { def: tone, step: 0, mid: -0.45 }
+c2 = sub { def: tone, step: 2, mid: -0.15 }
+c3 = sub { def: tone, step: 4, mid: 0.1 }
+c4 = sub { def: tone, step: 6, mid: 0.4 }
+keys -> c1.key
+keys -> c2.key
+keys -> c3.key
+keys -> c4.key
+modes -> c1.mode
+modes -> c2.mode
+modes -> c3.mode
+modes -> c4.mode
+chord_deg -> c1.deg
+chord_deg -> c2.deg
+chord_deg -> c3.deg
+chord_deg -> c4.deg
+rootless -> c1.deg : 2
+rootless -> c2.deg : 2
+rootless -> c3.deg : 2
+rootless -> c4.deg : 2
+
+# ==== drums ===================================================================
+
+kick_g = math { op: sub, a: 1 }
+cut_t.a -> kick_g.b
+kick_v = math { op: mult }
+kick_l -> kick_v.a
+kick_g -> kick_v.b
+kick_hit = logic { op: and }              # a muted kick must not pump or key either
+song.kick.gate -> kick_hit.a
+kick_v -> kick_hit.b
+pump = sub { file: "../lib/duck.sub", depth_db: -4, release: 0.33 }
+kick_hit -> pump.trig
+wash = sub { file: "../lib/duck.sub", depth_db: -6, release: 0.4 }
+kick_hit -> wash.trig
+
+kick = sub { file: "../echo-first/round-kick.sub", tune: 44hz, bend: 2 }
+kick_hit -> kick.trig
+song.kick.vel -> kick.accent
+kick_s = sub { file: "../lib/strip.sub", gain: 0.6 }
+kick -> kick_s.in
+
+hat = sub { file: "../lib/kit/hat_model.sub", decay: 0.06s, tone: 7khz }
+song.hat.gate -> hat.trig
+song.hat.vel  -> hat.accent
+ohat = sub { file: "../lib/kit/hat_model.sub", decay: 0.28s, tone: 7khz }
+song.ohat.gate -> ohat.trig
+song.ohat.vel  -> ohat.accent
+hats = mix { levels: [0.8, 0.7], pans: [0.3, -0.15] }
+hat  -> hats.in1
+ohat -> hats.in2
+hats_s = sub { file: "../lib/strip.sub", gain: 1.9, send_gain: 0.12 }
+hats.out_l -> hats_s.in_l
+hats.out_r -> hats_s.in_r
+hats_l -> hats_s.level
+pump -> hats_s.duck
+hats_s.fx -> room.in
+
+rim = sub { file: "../lib/kit/rim.sub", tune: 430hz }
+song.rim.gate -> rim.trig
+song.rim.vel  -> rim.accent
+rim_s = sub { file: "../lib/strip.sub", gain: 0.5, pos: -0.35, send_gain: 1.6 }
+rim -> rim_s.in
+rim_l -> rim_s.level
+rim_s.fx -> room.in
+
+# A small tuned drum on the fifth, twelve steps against the sixteen.
+perc = modal { modes: 12, structure: 0.35, brightness: 0.35, damping: 0.55 }
+c3 -> perc.v_oct
+song.perc.gate -> perc_hit.trig
+song.perc.vel  -> perc_hit.in
+perc_hit = sh {}
+perc_env = func { rise: 0.0005, fall: 0.004 }
+song.perc.gate -> perc_env.trig
+perc_amp = math { op: mult }
+perc_env -> perc_amp.a
+perc_hit -> perc_amp.b
+perc_amp -> perc.in
+perc_s = sub { file: "../lib/strip.sub", gain: 0.75, pos: 0.45, send_gain: 0.7 }
+perc -> perc_s.in
+perc_l -> perc_s.level
+pump -> perc_s.duck
+perc_s.fx -> room.in
+
+# ==== bass ====================================================================
+
+d_bass = sub { def: die, prob: 0.2, s1: 61, s2: 62 }
+t.phrase -> d_bass.clk
+brk -> d_bass.sure
+grow_b = sub { def: grow, s1: 63, s2: 64 }
+t.clock -> grow_b.clk
+t.gate  -> grow_b.width
+song.bass_g.cva -> grow_b.odds : 0.1
+brk -> grow_b.fresh : 0.3
+steps_b = switch { mode: addr, n: 6, fade: 0, in1: 7, in2: 0, in3: 0, in4: 4, in5: 0, in6: 0 }
+grow_b.v -> steps_b.addr : 16             # only the numbers that beat their odds sound
+-0.5 -> steps_b.addr
+
+bass_gate = switch { mode: addr, n: 4, fade: 0 }
+bass_vel  = switch { mode: addr, n: 4, fade: 0, in4: 0.8 }
+bass_step = switch { mode: addr, n: 4, fade: 0 }
+d_bass.v -> bass_gate.addr : 4
+d_bass.v -> bass_vel.addr : 4
+d_bass.v -> bass_step.addr : 4
+-0.5 -> bass_gate.addr
+-0.5 -> bass_vel.addr
+-0.5 -> bass_step.addr
+song.bass_a.gate -> bass_gate.in1
+song.bass_b.gate -> bass_gate.in2
+song.bass_c.gate -> bass_gate.in3
+grow_b.gate      -> bass_gate.in4
+song.bass_a.vel -> bass_vel.in1
+song.bass_b.vel -> bass_vel.in2
+song.bass_c.vel -> bass_vel.in3
+song.bass_a.cva -> bass_step.in1
+song.bass_b.cva -> bass_step.in2
+song.bass_c.cva -> bass_step.in3
+steps_b         -> bass_step.in4
+
+# The root folded into E1..E2, plus the riff's own interval above it.
+b_root = sub { def: tone, mid: -1.917 }
+keys -> b_root.key
+modes -> b_root.mode
+chord_deg -> b_root.deg
+b_low = quant { scale: [0, 2, 3, 5, 7, 8, 9, 10], mask: 0 }
+b_top = quant { scale: [0, 2, 3, 5, 7, 8, 9, 10], mask: 0 }
+keys -> b_low.in : 0.0833333
+keys -> b_top.in : 0.0833333
+keys -> b_low.root
+keys -> b_top.root
+modes -> b_low.mask
+modes -> b_top.mask
+chord_deg -> b_low.degree
+chord_deg -> b_top.degree
+bass_step -> b_top.degree
+bass_p = math { op: add }
+b_root -> bass_p.a
+b_top  -> bass_p.a
+b_low  -> bass_p.b : -1
+
+bass = sub { file: "../lib/synth-voice.sub", wave1: tri, wave2: saw, blend: 0.15, sublvl: 0.65, sub_oct: 0,
+             cutoff: 170, res: 0.3, env_amt: 480, attack: 0.008, decay: 1.1, sustain: 0.4, release: 0.14,
+             track: 0.3, glide: 0.03 }
+bass_p    -> bass.voct
+bass_gate -> bass.gate
+bass_vel  -> bass.vel
+murk = random { rate: 97s, seed: 65 }
+murk -> bass.cut : 70
+bass_s = sub { file: "../lib/strip.sub", gain: 0.68 }
+bass -> bass_s.in
+bass_l -> bass_s.level
+pump -> bass_s.duck
+
+# ==== chords ==================================================================
+
+d_stab = sub { def: die, prob: 0.25, s1: 71, s2: 72 }
+t.phrase -> d_stab.clk
+brk -> d_stab.sure
+grow_s = sub { def: grow, s1: 73, s2: 74 }
+t.clock -> grow_s.clk
+t.gate  -> grow_s.width
+song.stab_g.cva -> grow_s.odds : 0.1
+brk -> grow_s.fresh : 0.3
+
+stab_gate = switch { mode: addr, n: 4, fade: 0 }
+stab_vel  = switch { mode: addr, n: 4, fade: 0 }
+d_stab.v -> stab_gate.addr : 4
+d_stab.v -> stab_vel.addr : 4
+-0.5 -> stab_gate.addr
+-0.5 -> stab_vel.addr
+song.stab_a.gate -> stab_gate.in1
+song.stab_b.gate -> stab_gate.in2
+song.stab_c.gate -> stab_gate.in3
+grow_s.gate      -> stab_gate.in4
+song.stab_a.vel -> stab_vel.in1
+song.stab_b.vel -> stab_vel.in2
+song.stab_c.vel -> stab_vel.in3
+grow_s.v        -> stab_vel.in4 : 0.8
+
+stab = sub { file: "../echo-first/dub-chord.sub", cutoff: 260, env_amt: 1400, decay: 1.1 }
+stab_gate -> stab.gate
+stab_vel  -> stab.vel
+c1 -> stab.p1
+c2 -> stab.p2
+c3 -> stab.p3
+c4 -> stab.p4
+# Three slow wanderers, none in step: how open, how long, how far away.
+open_w = random { rate: 61s, seed: 75 }
+long_w = random { rate: 113s, seed: 76 }
+far_w  = random { rate: 83s, seed: 77 }
+open_w -> stab.cut : 260
+energy -> stab.cut : 160
+brk    -> stab.cut : 200
+throw  -> stab.cut : 700
+long_w -> stab.long : 0.5
+brk    -> stab.long : 0.5
+stab_s = sub { file: "../lib/strip.sub", gain: 1.6, pos: 0.1, send_gain: 1.2 }
+stab -> stab_s.in
+pump -> stab_s.duck
+1 -> stab_s.send
+far_w -> stab_s.send : 0.3
+stab_s.fx -> room.in
+
+pad = sub { file: "../lib/poly-pad.sub", n: 4, attack: 2.5, decay: 2, sustain: 0.8, release: 3,
+            cutoff: 420, res: 0.2, hp: 170 }
+1 -> pad.gate                             # held; the chord moves under it
+c1 -> pad_p1.in
+c2 -> pad_p2.in
+c3 -> pad_p3.in
+c4 -> pad_p4.in
+pad_p1 = func { rise: 0.9, fall: 0.9, slew: time }
+pad_p2 = func { rise: 0.5, fall: 0.5, slew: time }
+pad_p3 = func { rise: 0.7, fall: 0.7, slew: time }
+pad_p4 = func { rise: 0.3, fall: 0.3, slew: time }
+pad_p1 -> pad.p1
+pad_p2 -> pad.p2
+pad_p3 -> pad.p3
+pad_p4 -> pad.p4
+long_w -> pad.cut : 180
+pad_s = sub { file: "../lib/strip.sub", gain: 0.5, pos: -0.12, send_gain: 0.5 }
+pad -> pad_s.in
+pad_l -> pad_s.level
+pump -> pad_s.duck
+pad_s.fx -> room.verb
+
+# ==== melody: eight notes that slowly change their mind =======================
+
+d_lead = sub { def: die, prob: 0.3, s1: 81, s2: 82 }
+t.phrase -> d_lead.clk
+brk -> d_lead.sure
+lead_gate = switch { mode: addr, n: 2, fade: 0 }
+lead_vel  = switch { mode: addr, n: 2, fade: 0 }
+d_lead.v -> lead_gate.addr : 2
+d_lead.v -> lead_vel.addr : 2
+-0.5 -> lead_gate.addr
+-0.5 -> lead_vel.addr
+song.lead_a.gate -> lead_gate.in1
+song.lead_b.gate -> lead_gate.in2
+song.lead_a.vel -> lead_vel.in1
+song.lead_b.vel -> lead_vel.in2
+tune = turing { len: 8, prob: 0.03, seed: 83 }
+lead_gate -> tune.clock
+brk -> tune.prob : 0.2
+tune_q = quant { scale: [0, 3, 5, 7, 10] }        # pentatonic: at home in either mode
+keys -> tune_q.root
+keys -> tune_q.in : 0.0833333
+tune -> tune_q.in : 1.3
+0.35 -> tune_q.in
+
+lead = sub { file: "../echo-first/tine.sub", ratio: 2, index: 0.16, decay: 2, ring: 0.7 }
+tune_q    -> lead.voct
+lead_gate -> lead.gate
+lead_vel  -> lead.vel
+open_w -> lead.cut : 900
+lead_s = sub { file: "../lib/strip.sub", gain: 0.4, pos: -0.2, send_gain: 0.9 }
+lead -> lead_s.in
+lead_l -> lead_s.level
+pump -> lead_s.duck
+lead_s.fx -> room.in
+
+# ==== dust, room, master ======================================================
+
+haze = sub { file: "../echo-first/haze.sub", seed: 3, rate: 7hz }
+0.75 -> haze.level
+far_w -> haze.level : 0.25
+haze.fx -> room.in : 0.5
+haze_s = sub { file: "../lib/strip.sub", gain: 1.8 }
+haze.l -> haze_s.in_l
+haze.r -> haze_s.in_r
+
+room = sub { file: "../echo-first/dub-room.sub", fb: 0.55, tone: 2500, size: 2, decay: 0.82 }
+t.bpm  -> room.bpm
+echoes -> room.stretch
+throw  -> room.throw : 0.27
+far_w  -> room.throw : 0.06
+wash   -> room.duck
+room_s = sub { file: "../lib/strip.sub", gain: 0.9, width: 1.1 }
+room.l -> room_s.in_l
+room.r -> room_s.in_r
+
+mast = sub { file: "../lib/master-chain.sub", key_bus: 0.35, clip_drive: 5, ceiling: -1, mid2_gain: 1.8, high_gain: 1.8 }
+kick_s.l -> mast.in_l
+kick_s.r -> mast.in_r
+hats_s.l -> mast.in_l
+hats_s.r -> mast.in_r
+rim_s.l -> mast.in_l
+rim_s.r -> mast.in_r
+perc_s.l -> mast.in_l
+perc_s.r -> mast.in_r
+bass_s.l -> mast.in_l
+bass_s.r -> mast.in_r
+stab_s.l -> mast.in_l
+stab_s.r -> mast.in_r
+pad_s.l -> mast.in_l
+pad_s.r -> mast.in_r
+lead_s.l -> mast.in_l
+lead_s.r -> mast.in_r
+haze_s.l -> mast.in_l
+haze_s.r -> mast.in_r
+room_s.l -> mast.in_l
+room_s.r -> mast.in_r
+kick -> mast.side_l : 0.7
+kick -> mast.side_r : 0.7
+1.1 -> mast.width
+# makeup follows the kick, or a kick-less phrase comes back louder than the drop
+glue_lvl = func { rise: 0.3, fall: 2 }
+kick_l -> glue_lvl.in
+2 -> mast.makeup
+glue_lvl -> mast.makeup : 5
+start = func { rise: 6, fall: 6 }         # the only fade-in it will ever need
+1 -> start.in
+fade_l = vca { gain: 0 }
+fade_r = vca { gain: 0 }
+mast.l -> fade_l.in
+mast.r -> fade_r.in
+start -> fade_l.cv
+start -> fade_r.cv
+fade_l -> out.left
+fade_r -> out.right

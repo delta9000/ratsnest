@@ -58,6 +58,7 @@ Prefer mise tasks (see `mise tasks`):
     cmake --preset render-only && cmake --build build-render  # no PipeWire: check/render/describe only
     mise run render -- patches/first.patch -d 10s -o take.wav
     mise run play -- patches/first.patch          # live PipeWire + hot-reload
+    mise run infinidub    # endless, evolving dub techno; a new --seed each time
     mise run complexity   # score for src/; fails past docs/complexity.json
     mise run baseline     # rewrite tests/data/render-baseline.txt (deliberate sound change)
     mise run syx -- bank.syx -o patches/dx/bank   # 6-op SysEx voices -> .sub (docs/reference/dx7-syx.md)

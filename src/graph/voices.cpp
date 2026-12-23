@@ -209,18 +209,6 @@ class Expander {
             groups_[gn].file);
   }
 
-  // Voice i's own random stream: the declared seed (else the default 1) moved
-  // on by a prime, so it does not land on a neighbour's small seed. Voice 0
-  // keeps the seed as written.
-  static void reseed(dsl::ModuleDecl& m, int i) {
-    const dsp::ModuleInfo* info = dsp::find_module(m.type);
-    const dsp::ConfigInfo* c = info ? info->config("seed") : nullptr;
-    if (!c || !c->per_voice) return;
-    auto p = std::find_if(m.params.begin(), m.params.end(), [](const auto& x) { return x.name == "seed"; });
-    if (p == m.params.end()) p = m.params.insert(p, {"seed", {dsl::Value::Kind::Num, 1.0, {}, {}}, m.line, m.col});
-    if (p->value.kind == dsl::Value::Kind::Num) p->value.num = std::abs(p->value.num) + 7919.0 * i;
-  }
-
   // Each member once per voice as `<member>#<i>`; voice decls dropped.
   std::vector<dsl::ModuleDecl> stamp_members() {
     std::vector<dsl::ModuleDecl> out;
@@ -231,7 +219,9 @@ class Expander {
       for (int i = 0; i < groups_[mg->second].n; ++i) {
         dsl::ModuleDecl copy = m;
         copy.name = m.name + "#" + std::to_string(i);
-        if (i > 0) reseed(copy, i);
+        // Each voice draws its own stream: a prime apart, so as not to land on
+        // a neighbour's small seed. Voice 0 keeps the seed as written.
+        if (double* s = i > 0 ? seed_value(copy) : nullptr) *s = std::abs(*s) + 7919.0 * i;
         out.push_back(std::move(copy));
       }
     }
@@ -325,6 +315,15 @@ class Expander {
 };
 
 }  // namespace
+
+double* seed_value(dsl::ModuleDecl& m) {
+  const dsp::ModuleInfo* info = dsp::find_module(m.type);
+  const dsp::ConfigInfo* c = info ? info->config("seed") : nullptr;
+  if (!c || !c->per_voice) return nullptr;
+  auto p = std::find_if(m.params.begin(), m.params.end(), [](const auto& x) { return x.name == "seed"; });
+  if (p == m.params.end()) p = m.params.insert(p, {"seed", {dsl::Value::Kind::Num, 1.0, {}, {}}, m.line, m.col});
+  return p->value.kind == dsl::Value::Kind::Num ? &p->value.num : nullptr;
+}
 
 void expand_voices(dsl::PatchAst& ast, Diags& errors) { Expander(ast, errors).run(); }
 

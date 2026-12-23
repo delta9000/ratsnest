@@ -83,6 +83,19 @@ with tempfile.TemporaryDirectory() as tmp:
     recorder("missing/take.wav", 1)
     assert "missing/take.wav" in run(root, *args, success=False).stderr
 
+    # --seed: the same number gives the same take, another number another one.
+    patch.write_text("n = noise {}\nn -> out.in\n")
+    takes = {}
+    for seed in ("", "1", "1", "9999", "random"):
+        seeded = run(root, *args, *(["--seed", seed] if seed else []))
+        takes.setdefault(seed, set()).add((root / mix).read_bytes())
+    assert all(len(t) == 1 for t in takes.values()) and takes[""] != takes["1"] != takes["9999"]
+    picked = seeded.stderr.split()[1]
+    run(root, *args, "--seed", picked)
+    assert {(root / mix).read_bytes()} == takes["random"], seeded.stderr
+    for bad in ("0", "10000", "-3", "2x", "", "99999999999999999999"):
+        assert "--seed takes" in run(root, *args, "--seed", bad, success=False).stderr, bad
+
     # A control tap prints values and stays out of the balance table; a mix
     # that runs away warns, with or without --stats, and still succeeds.
     patch.write_text("o = vco {}\nc = lfo {}\nv = vca { gain: 0.5 }\no -> v.in\nv -> out.in\n")

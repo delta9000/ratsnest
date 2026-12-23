@@ -51,6 +51,10 @@ module in ratsnest takes a `seed`, and the same seed gives the same sequence.
 Change `seed: 12` to `seed: 13` and you get a different melody, repeatably.
 When you find a seed you like, it is part of the piece.
 
+To hear other takes without editing, add `--seed 2` (any number to 9999) to
+`render` or `play`: it moves every seed in the patch at once. `--seed random`
+picks a number and prints it.
+
 ## Notes that sometimes rest
 
 A melody that plays every tick is relentless. Strike each note through a
@@ -121,5 +125,8 @@ That is the end of the tutorials. From here:
 - [Modules](../reference/modules.md) for everything you can patch.
 - [Patch craft](../explanation/patch-craft.md) for the lessons learned the
   hard way.
+- `patches/infinidub/infinidub.patch` for the same tools at full size: dub
+  techno that rewrites itself for as long as you leave it on
+  (`mise run infinidub`).
 - `patches/etudes/` for small generative patches that each make one idea
   clear, and `patches/` for complete pieces.

@@ -14,7 +14,8 @@ namespace ms::engine {
 // against the shadow, never against the live graph (race-free by design).
 class Controller {
  public:
-  Controller(RtRunner& runner, double sample_rate);
+  // `seed` as in graph::build_patch, for every load.
+  Controller(RtRunner& runner, double sample_rate, int seed = 0);
 
   struct LoadResult {
     bool ok = false;
@@ -44,6 +45,7 @@ class Controller {
 
   RtRunner& runner_;
   double rate_;
+  int seed_;
   std::unique_ptr<graph::Graph> shadow_;
   std::string watch_spec_;
   int pushed_ = 0;  // engines handed to the runner

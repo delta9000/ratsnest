@@ -1,6 +1,8 @@
 #include "graph/subs.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -842,9 +844,22 @@ SubExpansion expand_subs(dsl::PatchAst& ast, const std::string& patch_dir,
   return out;
 }
 
+// The seed a module gets in take `take`. Hashed (two multiply-and-shift rounds),
+// not added: nearby seeds give xorshift streams that open alike, and every
+// take would begin the same way. 31 bits, so that a voice group can still add
+// to it. Equal seeds stay equal, as two modules sharing one may be meant to.
+static double mix_seed(double written, int take) {
+  auto x = static_cast<uint32_t>(std::clamp(std::abs(written), 0.0, 4294967295.0));
+  constexpr uint32_t kGolden = 2654435769u;  // 2^32 / the golden ratio, odd
+  x ^= static_cast<uint32_t>(take) * kGolden;
+  for (int i = 0; i < 2; ++i) x = (x ^ x >> 15) * kGolden;
+  return static_cast<double>((x ^ x >> 16) >> 1);
+}
+
 PatchBuild build_patch(std::string_view src, const std::string& patch_path, double rate,
-                       bool instances) {
+                       bool instances, int seed) {
   PatchBuild b;
+  b.seed = seed;
   auto p = dsl::parse(src);
   b.compiled.errors = std::move(p.errors);
   if (!b.compiled.ok()) return b;
@@ -858,6 +873,9 @@ PatchBuild build_patch(std::string_view src, const std::string& patch_path, doub
   if (b.compiled.ok()) embed_tracker_files(p.ast, dir, read_text_file, b.files, b.compiled.errors, b.warnings);
   if (!b.compiled.ok()) return b;
   resolve_samples(p.ast, dir);
+  if (seed != 0)
+    for (auto& m : p.ast.modules)
+      if (double* s = seed_value(m)) *s = mix_seed(*s, seed);
   b.ast = std::move(p.ast);
   b.compiled = compile(b.ast, rate, instances);
   if (b.compiled.ok()) warn_clamped_cables(b.ast, b.warnings);
