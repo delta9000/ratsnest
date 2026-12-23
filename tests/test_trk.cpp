@@ -1,5 +1,6 @@
 // The .trk song format: every syntax element, every diagnostic with
 // line:col, and mutation fuzzing (rule 6: report, never crash or hang).
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -674,7 +675,7 @@ TEST_CASE("trk: mutation fuzz never crashes and always positions its error") {
       "pattern fill 2 hat\nlane hat 9.\n1 | x*3@.25?.5\n"
       "order main^2+fill@1:2 |: main+fill@3*2\n",
       "track r note\ntrack h note cva\ntrack b note cva vel from r,h\nkey C major\npattern c 8 r h\n| C2 | E4 G4>\n6 | . | . A4\n"
-      "pattern t 8 b\n| t5 1 .5>\n4 | t1\nlane b.cva ..1.a.\npattern u = t rows 2..5 len 1 stretch 2\n3 | _\n"
+      "pattern t 8 b\n| t5 1 .5>\n4 | t1 . 1\nlane b.cva ..1.a.\npattern u = t rows 2..5 len 1 stretch 2\n3 | _\n"
       "pattern v = c only h inv E4 rekey\norder (c+t%2:-*2 c+u)*2 |: c+u@0! v\n",
       "track h note cva\ntrack a note vel late -.1 len .5 from h\npattern p 6\n| C4 E4 | t1,~D4,x,.,off:2@.3?.5 .4\n03 | . | x*4:.5\n"
       "lane a@-.2:1.5 ....x0\npattern q = p rev late .1 to h,a len 1.5\npattern r = q rev stretch 2\norder p |: q^2 r\n",
@@ -1674,4 +1675,30 @@ TEST_CASE("trk: copies, groups and shifted layers move tuplets and early notes t
   CHECK(heard(ok(h + "pattern q = p rot 1\norder q\n")) == heard(ok(h + "order p>1\n")));
   // A shifted free line comes in on its own row N, of the shifted pattern.
   CHECK(heard(ok("track k note\ntrack a note\npattern bar 2 k\n| x\npattern s 3 a\n| A3\n| B3\n| C4\norder bar bar+s~1>1\n"), 1) == "2a 3c");
+}
+
+TEST_CASE("trk: found where features meet") {
+  const std::string a = "track a note cva\n";
+  // A slur right after a length that ends on it does not let the gate drop.
+  for (const char* late : {".05", ".1", ".3", "-.2", ".7"}) {
+    const TrkSong s = ok("track a note late " + std::string(late) + "\npattern p 4\n| C4:1\n| ~D4:1\norder p\n");
+    CHECK(std::count_if(s.hits.begin(), s.hits.end(), [](const auto& h) { return h.note && !h.on; }) == 1);
+  }
+  // A shifted ratchet ends with its note.
+  CHECK(heard(ok("track a note len 1\npattern p 4\n|\n| C4*4@-.5\norder p\n")) == "0.5d 0.875d 1.25d 1.5-");
+  // Bare values move with a late copy.
+  CHECK(heard(ok(a + "pattern p 4\n| C4 1\n2 | . 5\npattern q = p late .5\norder q\n")) == "0.5d 2.5=");
+  // A repeated copy climbs as a repeated entry does, notes or not.
+  const std::string up = a + "pattern up 2\n| C4 0>\n| D4\npattern top 1\n| . 8\n";
+  const auto want = ok(up + "order up*2 top\n");
+  for (const char* copy : {"pattern u = up rep 2\norder u top\n", "pattern u = up\norder u*2 top\n"}) {
+    const auto s = ok(up + copy);
+    for (int r = 0; r < 5; ++r) CHECK(at(s, r, 0).cva == doctest::Approx(at(want, r, 0).cva));
+  }
+  CHECK(at(want, 3, 0).cva == doctest::Approx(6.0f));
+  // `rev` turns round only what is heard of a tuplet cut short.
+  CHECK(heard(ok(a + "pattern p 4\n| A3,B3,C4,D4:4\n2 | E4:2\npattern q = p rev\norder q\n")) == "0h 2c 3a");
+  // Stretching keeps a roll's staccato.
+  CHECK(heard(ok(a + "pattern p 1\n| x*2:.5\npattern q = p stretch 2\norder q\n")) == "0a 0.25- 0.5a 0.75-");
+  fails(a + "pattern p 1\n| C4\npattern q = p\nlane a.cva 7\n| _\n", 6, 3, "'_' empties");
 }

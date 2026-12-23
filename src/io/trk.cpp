@@ -230,6 +230,7 @@ struct Stack { size_t live, end; bool drop = false; Bits set = 0; };
 // A ramp still looking for its next value: where it started (null: none).
 struct Glide { const Event* e = nullptr; int row = 0; };
 // A hit still to come from the note on song row `row`.
+constexpr double kSame = 1e-4;  // rows: two times closer than this are one, whatever the rounding
 struct Tail { int row; TrkHit h; double t() const { return row + static_cast<double>(h.time()); } };
 // A track's state while flattening: the row so far, what its sounding note
 // has yet to do (in time order), when its last change landed, open ramps per field, the pattern it
@@ -630,11 +631,13 @@ class Parser {
     const size_t w = p.tracks.size();
     for (size_t c = 0; c < w; ++c) {
       const std::vector<Event> h = held(p, c);
+      Bits open = 0;  // fields on a ramp that leaves the pattern: they hold nothing yet
       for (size_t r = 0; r < h.size(); ++r) {
         Event& e = p.ev[r * w + c];
+        open = static_cast<Bits>((open & ~e.set) | e.ramp);
         if (!sounds(e)) continue;
         spell(e, h[(r + h.size() - 1) % h.size()]);
-        carry(e, h[r], kAllFields);
+        carry(e, h[r], kAllFields & ~(open & ~e.set));
         if (e.kind == Kind::Hit) e.kind = attack(e);
       }
     }
@@ -677,6 +680,8 @@ class Parser {
         const size_t gap = next - r, len = e.len > 0 ? std::min(static_cast<size_t>(std::ceil(e.len)), gap) : gap;
         Event o = e;
         o.slope = 0;
+        if (const float cut = static_cast<float>(gap) / e.len; cut < 1.0f && !o.tuplet.empty())  // the notes that sound
+          o.tuplet.resize(static_cast<size_t>(std::ceil(static_cast<float>(o.tuplet.size()) * cut)));
         carry(o, h[r + len - 1], kAllFields);
         o.len = e.len > 0 ? std::min(e.len, static_cast<float>(gap)) : static_cast<float>(gap);
         o.kind = attack(o);
@@ -837,6 +842,17 @@ class Parser {
       p.bars.insert(p.bars.end(), bars.begin(), bars.end());
     }
     p.rows *= n;
+    for (size_t i = 0; i < ev.size(); ++i)
+      for (int f = kVel; f < kFieldCount; ++f)
+        if ((ev[i].ramp >> f) & 1u) join(p, i, ev.size(), f);
+  }
+  // The ramp of cell `i`, field `f`, runs on out of a pattern of `size` cells:
+  // if nothing else there writes the field, its repeats carry on that climb.
+  static void join(Pattern& p, size_t i, size_t size, int f) {
+    const size_t w = p.tracks.size();
+    for (size_t r = i % w; r < size; r += w)
+      if (r != i && written(p.ev[r], f)) return;
+    for (size_t r = i + size; r < p.ev.size(); r += size) wipe(p.ev[r], f);
   }
 
   // `pad N` or `pad 4x16`: empty rows at the end, up to that length. A plain
@@ -928,7 +944,8 @@ class Parser {
     std::vector<Event> ev(p.ev.size() * by);
     for (size_t i = 0; i < p.ev.size(); ++i) {
       Event& e = ev[i / w * by * w + i % w] = p.ev[i];
-      e.len = std::min(e.len * static_cast<float>(n), static_cast<float>(kMaxLen));
+      if (e.ratchet == 1 || e.len >= 1.0f)  // else each hit's share of its slot
+        e.len = std::min(e.len * static_cast<float>(n), static_cast<float>(kMaxLen));
       const Event& to = p.ev[(i + w) % p.ev.size()];
       for (int f = kVel; f < kFieldCount; ++f)
         if (((e.slope & to.set) >> f) & 1u && !to.tone[f]) slope(&e, to, w, by, f);
@@ -1115,7 +1132,11 @@ class Parser {
   }
 
   void note(const Tok& t, const Track& tr, Event& e) {
-    if (t.s == "_") { e = {}; return; }  // empties a cell that came with a copy
+    if (t.s == "_") {  // empties a cell that came with a copy
+      if (e.set & ~e.copied) return err(t, "'_' empties a copied cell, but this row writes a value there too");
+      e = {};
+      return;
+    }
     e.line = line_;
     std::string_view s = t.s.substr(0, std::min(t.s.find_first_of(":@*?"), t.s.size()));
     const bool many = s.find(',') != std::string_view::npos;
@@ -1990,7 +2011,7 @@ class Parser {
   // hits of song row `row`, and follows it.
   void drain(Voice& v, int row, double until) {
     size_t n = 0;
-    for (; n < v.tail.size() && v.tail[n].t() < until; ++n) {
+    for (; n < v.tail.size() && v.tail[n].t() < until - kSame; ++n) {
       TrkHit h = v.tail[n].h;
       h.at -= static_cast<float>(row - v.tail[n].row);
       v.s.voct = h.voct;
@@ -2035,10 +2056,9 @@ class Parser {
 
   // The one event of `st` over `c` that is a note, slur or off, if any.
   Cue striking(size_t tr, const Cue& c, const Stack& st) const {
-    const auto notes = [](const Cue& x) { return x.e && x.e->kind != Kind::None; };
-    if (!st.drop && notes(c)) return c;
+    if (!st.drop && strikes(c)) return c;
     for (size_t i = st.live; i < st.end; ++i)
-      if (notes(over_[tr][i].c)) return over_[tr][i].c;
+      if (strikes(over_[tr][i].c)) return over_[tr][i].c;
     return {};
   }
   // The same for any song row.
@@ -2052,14 +2072,17 @@ class Parser {
   // has it). An overlay's hold ends where those write the field, or play a
   // note once the overlay is over: an `x` under it still takes its pitch. A
   // dropped event's own values stay unheard.
+  static bool strikes(const Cue& c) { return c.e && c.e->kind != Kind::None; }
+  static bool takes_back(const Cue& c, int f, int row, const Voice& v) {
+    return c.e && (((c.e->set >> f) & 1u) || (sounds(*c.e) && row >= v.until[f]));
+  }
   void values(size_t tr, const Cue& c, int row, const Stack& st, Voice& v) {
     for (int f = kNote; f < kFieldCount; ++f) {
       const auto bit = static_cast<Bits>(1u << f);
-      const bool wrote = c.e && (c.e->set & bit);
-      if (st.drop && wrote) v.held |= bit;
-      else if (!st.drop && !(st.set & bit) && (wrote || (c.e && sounds(*c.e) && row >= v.until[f]))) v.held &= static_cast<Bits>(~bit);
+      if (st.drop && c.e && (c.e->set & bit)) v.held |= bit;
+      else if (!st.drop && !(st.set & bit) && takes_back(c, f, row, v)) v.held &= static_cast<Bits>(~bit);
       // A pitch moves with its note, maybe later than this row.
-      if ((v.held & bit) || (f == kNote && (st.drop || !c.e || c.e->kind == Kind::None))) continue;
+      if ((v.held & bit) || (f == kNote && (st.drop || !strikes(c)))) continue;
       const float to = field_of(out_.song.rows[cell_at(row, tr)], f);
       if (v.glide[f].e) climb(tr, f, v.glide[f].row, row, to);
       v.glide[f] = {};
@@ -2099,22 +2122,37 @@ class Parser {
     return true;
   }
 
-  // Track `tr` on song row `row`: what an earlier note still does up to here
-  // (all of it before this row's own note, which cuts the rest short), then
-  // the row's event and the overlays on it, never before the event ahead.
-  void tick(size_t tr, const Cue& c, int row, Voice& v) {
+  // Whether anything but a note happens on this row, from the state `was` on.
+  static bool moves(const Cue& c, const Stack& st, const TrkRow& was, const Voice& v) {
+    return (c.e && !blank(*c.e)) || st.end > v.at || !same_values(was, v.s) ||
+           std::any_of(std::begin(v.glide), std::end(v.glide), [](const Glide& g) { return g.e; });
+  }
+
+  // Follows the last note up to where row `row`'s change lands, its note `n`
+  // or a solo's silence cutting the rest of it short; returns that point.
+  float arrive(size_t tr, const Cue& c, Cue& n, const Stack& st, int row, Voice& v) {
+    static const Event kCut{.kind = Kind::Off};
     v.s.retrig = false;
     v.s.delay = 0.0f;
     v.s.ratchet = 1;
     v.s.chance = 1.0f;
-    static const Event kCut{.kind = Kind::Off};
+    const bool cut = !n.e && cuts(tr, st);
+    if (cut) n.e = &kCut;
+    const Cue by = n.e ? n : c.e || st.end == st.live ? c : over_[tr][st.end - 1].c;
+    const float at = std::max(late(tr, by), static_cast<float>(v.last - row));
+    drain(v, row, row + (n.e ? static_cast<double>(at) : 2 * kSame));
+    if (n.e) v.tail.clear();
+    v.s.on = v.s.on && !cut;
+    return at;
+  }
+
+  // Track `tr` on song row `row`: what an earlier note still does up to here
+  // (all of it before this row's own note, which cuts the rest short), then
+  // the row's event and the overlays on it, never before the event ahead.
+  void tick(size_t tr, const Cue& c, int row, Voice& v) {
     const Stack st = stack(tr, c, row, v.at);
     Cue n = striking(tr, c, st);
-    if (!n.e && cuts(tr, st)) n.e = &kCut;
-    const float at = std::max(late(tr, n), static_cast<float>(v.last - row));
-    drain(v, row, n.e ? row + static_cast<double>(at) : std::nextafter(row, row + 1.0));
-    if (n.e) v.tail.clear();
-    if (n.e == &kCut) v.s.on = false;
+    const float at = arrive(tr, c, n, st, row, v);
     const float low = out_.song.rows[cell_at(row, tr)].voct;
     TrkRow was = v.s;
     if (c.e || st.end > v.at) {
@@ -2125,8 +2163,7 @@ class Parser {
     }
     values(tr, c, row, st, v);
     for (size_t i = st.live; i < st.end; ++i) overlaid(tr, over_[tr][i], row, v);
-    const bool changes = (c.e && !blank(*c.e)) || st.end > v.at || !same_values(was, v.s) ||
-                         std::any_of(std::begin(v.glide), std::end(v.glide), [](const Glide& g) { return g.e; });
+    const bool changes = moves(c, st, was, v);
     if (n.e == c.e && !(v.held & 1u)) was.voct = v.low;  // the lower layers' own pitch
     if (n.e && !n.e->tuplet.empty()) spread(n, tones(tr, row), was, row, at, v);
     else if (n.e || changes) strike(n.e, row, at, v);
@@ -2171,7 +2208,10 @@ class Parser {
     }
     h.slot = 0.0f;
     h.at += e->len;
-    if (h.on && e->len > 0.0f && !each) release(row, h, v);
+    if (!h.on || e->len <= 0.0f || each) return;
+    const double end = row + static_cast<double>(h.time());  // a shifted ratchet may outrun it
+    std::erase_if(v.tail, [&](const Tail& x) { return x.t() >= end - kSame; });
+    release(row, h, v);
   }
 
   // Row `row`'s tuplet: its notes spread over its length, from `at` on. The

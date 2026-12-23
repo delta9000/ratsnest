@@ -617,11 +617,11 @@ TEST_CASE("tracker: an early note sounds in the row before, across a loop's wrap
   CHECK(t.o(col(0, kVoct)) == doctest::Approx(2.0f / 12));
   CHECK(t.o(kStep) == 1.0f);
   CHECK(lows(t.period(col(0, kGate))) == range(25, 100));
-  t.in[1] = 1.0f;  // reset, then a jump: the early note waits for the edge
+  t.in[1] = 1.0f;  // reset, then a jump: the early note waits for the edge, and keeps its length
   t.in[2] = 1.0f;
   t.run(0.0f);
   t.in[1] = 0.0f;
-  CHECK(lows(t.period(col(0, kGate))) == range(25, 100));
+  CHECK(lows(t.period(col(0, kGate))) == range(50, 100));
 }
 
 TEST_CASE("tracker: the first row's early note comes early at the wrap") {
@@ -670,4 +670,17 @@ TEST_CASE("tracker: a reload mid-row keeps what is still ahead in it") {
       CHECK(now.out == old.out);
     }
   }
+}
+
+TEST_CASE("tracker: after a reset at tempo, an early short note and a tuplet sound whole from the edge") {
+  Trk t("track a note\npattern p 4\n| C4@-.5:.5\n| .\n| .\norder p\n");
+  for (int i = 0; i < 4; ++i) t.period(col(0, kGate));
+  t.in[1] = 1.0f;
+  const auto g = t.period(col(0, kGate));
+  CHECK(std::count(g.begin(), g.end(), 1.0f) >= 49);
+  Trk miss("track a note\npattern i 1\n| C4\npattern e 2\n| .\n| x?0\norder |: i e\n");
+  for (int i = 0; i < 3; ++i) miss.tick();
+  CHECK(miss.o(col(0, kGate)) == 0.0f);
+  miss.tick();
+  CHECK(miss.o(col(0, kGate)) == 1.0f);
 }

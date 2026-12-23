@@ -115,7 +115,7 @@ class Tracker final : public Module {
     const io::TrkHit& h = hit_of(own ? p.i : p.j);
     if (period_ == 0) return own && (p.i <= p.cell || (p.cell < 0 && h.time() <= 0.0f)) ? 0 : kNotDue;
     const int w = time_of(h, own ? 0.0f : 1.0f);
-    return own && w < 0 ? w - p.lead : w;
+    return own ? w - p.lead : w;
   }
   // A row's length is taken as the one two rows back: under a transport's
   // swing rows alternate long and short, so that is the row's own length,
@@ -133,6 +133,7 @@ class Tracker final : public Module {
     ended_ = false;
     rng_ = seed_;
     pend_.fill({});
+    mute_.fill(false);
     due_.fill(kNotDue);
   }
   // One clock edge. False when the song has just ended.
@@ -188,7 +189,10 @@ class Tracker final : public Module {
       begin(t, last < 0 ? -1 : p.j);
       if (last + 1 == pos_ && last >= 0) continue;
       io::TrkRow& r = cur_[static_cast<size_t>(t)];
-      if (last < 0 || !strikes(p)) r = at(pos_, t);
+      if (last < 0 || !strikes(p)) {
+        r = at(pos_, t);
+        mute_[static_cast<size_t>(t)] = false;
+      }
       if (last < 0 && strikes(p)) r.on = false;
     }
   }
