@@ -50,6 +50,28 @@ struct RisingEdge {
   }
 };
 
+// The clock and reset of a sequencer. A tracker drops a re-articulated
+// note's gate for one sample, so a reset cabled from it rises one sample
+// after the clock edge that caused it, and a feedback cable adds one more.
+// Such a reset belongs to that clock: `tick` fires again with it, so the
+// position it lands on starts now instead of a whole tick later. The window
+// is in samples because the lag is, at every rate. `high` is the clock level,
+// held up for a late tick so a gate that follows the clock still opens.
+struct ClockReset {
+  struct Now { bool tick, reset, late, high; };
+  Now operator()(float clock, float reset) {
+    const bool rose = clock_(clock), rewind = reset_(reset);
+    since_ = rose ? 0 : std::min(since_ + 1, kLag + 1);
+    const bool late = rewind && !rose && since_ <= kLag;
+    return {rose || late, rewind, late, clock > 0.5f || late};
+  }
+
+ private:
+  static constexpr int kLag = 2;
+  RisingEdge clock_, reset_;
+  int since_ = kLag + 1;  // samples since the clock rose, up to past kLag
+};
+
 // Slews out a step in a signal (switch selection, sampler loop seam). After
 // jump(last_out, new_value, n) the output is the new signal plus an offset
 // that starts at their difference and falls linearly to zero over n samples,

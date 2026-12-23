@@ -21,6 +21,18 @@ machine-readable interface of any module, run `ratsnest describe <type>`
 | Sequencing | `transport`, `scene`, `phrase`, `clock`, `div`, `euclid`, `bern`, `turing`, `stepseq`, `tracker`, `tempo`, `alloc`, `chord`, `midi` |
 | Effects/I/O | `channel`, `clipper`, `saturate`, `compressor`, `gate`, `transient`, `crossover`, `dcblock`, `delay`, `echo`, `eq`, `grains`, `limiter`, `reverb`, `chorus`, `phaser`, `soundboard`, `scope`, `stereo`, `rec`, `extin`, `plugin`, `out` |
 
+## Clocks and resets
+
+`tracker`, `stepseq`, `scene`, `switch`, `euclid`, `phrase`, `div` and `bern`
+share one rule for their clock (`in` on `div`, `gate` on `bern`) and `reset`.
+A reset rewinds, and the next clock edge plays the first step. On the same
+sample as a clock edge, that edge plays it. **One or two samples after an edge,
+the reset still belongs to that edge:** the first step starts at once and
+lasts until the next edge like any other. So a table
+clocked by the transport can be reset by a tracker's `gateN`, which on
+back-to-back notes rises one sample after the edge. The step the edge first
+advanced to shows for that sample or two.
+
 ## `vca`
 
 `vca { gain: 1, response: lin }` — inputs `in` 0, `cv` 0, `gain` 1;

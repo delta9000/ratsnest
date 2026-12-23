@@ -61,6 +61,7 @@ TEST_CASE("divider reset clears its output until the next edge") {
   DivRig div(4.0f);
   (void)div.edge();
   (void)div.edge();
+  for (int i = 0; i < 3; ++i) (void)div.tick(0.0f);  // well after the edge
   div.ins[2] = 1.0f;
   CHECK(div.tick(0.0f) == doctest::Approx(0.0f));
   div.ins[2] = 0.0f;

@@ -35,22 +35,20 @@ public:
     hold_last_ = cfg_str(cfg, "end", "wrap") == "hold";
   }
   void process(const float *in, float *out) override {
-    const bool clock = in[0] > .5f, launch = in[2] > .5f, reset = in[3] > .5f;
-    const bool edge = clock && !clock_;
+    const bool launch = in[2] > .5f;
+    const auto now = sync_(in[0], in[3]);
     const int request = static_cast<int>(std::round(
         sanitize_clamp(in[1], -1, static_cast<float>(bars_.size() - 1), -1)));
-    if (reset && !reset_) {
+    if (now.reset) {
       index_ = -1;
       bar_ = 0;
       pending_ = -1;
     }
     queue(request, launch && !launch_);
-    clock_ = clock;
     launch_ = launch;
-    reset_ = reset;
     index_ = std::min(index_, static_cast<int>(bars_.size()) - 1);
     pending_ = std::min(pending_, static_cast<int>(bars_.size()) - 1);
-    const bool changed = edge && next_bar(in[4] <= .5f);
+    const bool changed = now.tick && next_bar(in[4] <= .5f);
     out[0] = static_cast<float>(std::max(0, index_));
     out[1] = as_gate(changed);
     out[2] = static_cast<float>(bar_);
@@ -62,9 +60,8 @@ public:
     bar_ = o.bar_;
     pending_ = o.pending_;
     request_ = o.request_;
-    clock_ = o.clock_;
+    sync_ = o.sync_;
     launch_ = o.launch_;
-    reset_ = o.reset_;
   }
 
 private:
@@ -103,7 +100,8 @@ private:
 
   std::vector<double> bars_;
   int index_ = -1, bar_ = 0, pending_ = -1, request_ = -1;
-  bool hold_last_ = false, clock_ = false, launch_ = false, reset_ = false;
+  bool hold_last_ = false, launch_ = false;
+  ClockReset sync_;
 };
 std::unique_ptr<Module> make() { return std::make_unique<Scene>(); }
 } // namespace

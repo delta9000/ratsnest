@@ -24,11 +24,10 @@ class Switch final : public Module {
   }
   void process(const float* ins, float* outs) override {
     const int n = round_clamp(ins[11], 1, 8, 8);
-    const bool reset = reset_edge_(ins[9]);
-    const bool rising = clock_edge_(ins[8]);
-    if (reset) index_ = -1;
+    const auto now = sync_(ins[8], ins[9]);
+    if (now.reset) index_ = -1;
     if (addressed_) index_ = round_clamp(ins[10], 0, n - 1, 0);
-    else if (rising) index_ = (index_ + 1) % n;
+    else if (now.tick) index_ = (index_ + 1) % n;
     const int selected = index_ < 0 ? 0 : std::min(index_, n - 1);
     if (selected != shown_) declick_.jump(out_, ins[selected], fade_);
     shown_ = selected;
@@ -37,8 +36,7 @@ class Switch final : public Module {
   void copy_state_from(const Module& other) override {
     const auto& o = static_cast<const Switch&>(other);
     index_ = o.index_;
-    clock_edge_ = o.clock_edge_;
-    reset_edge_ = o.reset_edge_;
+    sync_ = o.sync_;
     shown_ = o.shown_;
     out_ = o.out_;
     declick_ = o.declick_;
@@ -50,8 +48,7 @@ class Switch final : public Module {
   float fade_ = 0.0f;  // samples
   float out_ = 0.0f;
   Declick declick_;
-  RisingEdge clock_edge_;
-  RisingEdge reset_edge_;
+  ClockReset sync_;
 };
 std::unique_ptr<Module> make() { return std::make_unique<Switch>(); }
 }  // namespace
