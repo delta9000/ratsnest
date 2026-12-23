@@ -284,3 +284,82 @@ TEST_CASE("vco phase is an offset in cycles including when stopped") {
   m->process(ins, out);
   CHECK(out[0] == doctest::Approx(-1.0f));
 }
+
+TEST_CASE("vco fm is through-zero: the sidebands are phase modulation's") {
+  // f(t) = fc (1 + D cos wt) integrates to index D fc / fm, so the line at
+  // |fc + n fm| has level |J_n|. At 0 Hz a clamped oscillator stops instead,
+  // which raises the mean frequency and puts energy off these values.
+  auto m = find_module("vco")->create();
+  m->init(48000.0, {});
+  constexpr double fc = 1000.0, fm = 300.0, depth = 2.5;
+  std::vector<float> x(48000);
+  float ins[7] = {1000.f, 0.f, 0.f, 0.5f, 0.f, 0.f, 0.f};
+  for (size_t i = 0; i < x.size(); ++i) {
+    // Half a sample early: the module integrates by rectangles.
+    ins[2] = static_cast<float>(depth * std::cos(2.0 * std::numbers::pi * fm *
+                                                 (static_cast<double>(i) + 0.5) / 48000.0));
+    m->process(ins, &x[i]);
+  }
+  double mean = 0.0, worst = 0.0;
+  for (float v : x) {
+    mean += static_cast<double>(v) / 48000.0;
+    CHECK(std::abs(v) <= 1.0f);
+  }
+  for (int n = -14; n <= 14; ++n) {
+    const double want = std::cyl_bessel_j(static_cast<double>(std::abs(n)), depth * fc / fm);
+    worst = std::max(worst, std::abs(goertzel(x, std::abs(fc + n * fm), 48000.0) - std::abs(want)));
+  }
+  CHECK(worst < 2e-3);
+  CHECK(std::abs(mean) < 1e-4);
+}
+
+TEST_CASE("vco runs every wave backwards at a negative frequency") {
+  // fm = -2 makes 1000 Hz into -1000 Hz: the time reverse of the wave.
+  for (const char* wave : {"sine", "tri", "saw", "pulse"}) {
+    CAPTURE(wave);
+    auto a = find_module("vco")->create(), b = find_module("vco")->create();
+    const Config cfg{{"wave", ConfigValue{wave, 0, {}, false}}};
+    a->init(48000.0, cfg);
+    b->init(48000.0, cfg);
+    const float fwd[7] = {1000.f, 0.f, 0.f, 0.3f, 0.f, 0.f, 0.f};
+    const float back[7] = {1000.f, 0.f, -2.f, 0.3f, 0.f, 0.f, 0.f};
+    float x[96], y[96];
+    for (float& v : x) a->process(fwd, &v);
+    for (float& v : y) b->process(back, &v);
+    // Phase k/48 forwards is phase (48 - k)/48 backwards.
+    for (int k = 1; k < 48; ++k) CHECK(y[k - 1] == doctest::Approx(x[47 - k]).epsilon(1e-3));
+  }
+}
+
+TEST_CASE("hard sync is band-limited in reverse too") {
+  // A slave at -1712 Hz synced at 440 Hz: periodic at 440 Hz, so energy off
+  // its harmonics is aliasing. A saw's reverse is the negated saw, so this
+  // must do as well as the forward case and mirror it.
+  auto run = [](const char* wave, float fm, float phase) {
+    auto m = find_module("vco")->create(), s = find_module("vco")->create();
+    m->init(48000.0, {});
+    s->init(48000.0, {{"wave", ConfigValue{wave, 0, {}, false}}});
+    float mi[7] = {440.f, 0.f, 0.f, 0.5f, 0.f, 0.f, 0.f};
+    float si[7] = {1712.f, 0.f, fm, 0.5f, 0.f, 0.f, phase};
+    std::vector<float> x;
+    float v;
+    for (int i = 0; i < 96000; ++i) {
+      m->process(mi, &si[5]);
+      s->process(si, &v);
+      REQUIRE(std::abs(v) < 3.0f);
+      if (i >= 48000) x.push_back(v);
+    }
+    return x;
+  };
+  auto alias_db = [](const std::vector<float>& x) {
+    double total = 0.0, mean = 0.0, harm = 0.0;
+    for (float v : x) total += double(v) * v, mean += v;
+    total = total / 48000.0 - mean * mean / 48000.0 / 48000.0;
+    for (int k = 1; k * 440 < 24000; ++k) harm += 0.5 * std::pow(goertzel(x, k * 440.0, 48000.0), 2);
+    return 10.0 * std::log10(std::max(1e-30, (total - harm) / total));
+  };
+  const auto fwd = run("saw", 0.f, 0.f), back = run("saw", -2.f, 0.f);
+  CHECK(alias_db(back) < -55.0);
+  CHECK(alias_db(run("pulse", -2.f, 0.f)) < -55.0);
+  for (size_t i = 0; i < 2000; ++i) REQUIRE(back[i] == doctest::Approx(-fwd[i]).epsilon(1e-2));
+}

@@ -42,7 +42,9 @@ Only the live audio-device boundary clips to ±1. Internal sums are not normaliz
 `vco { freq: 220hz, wave: sine, pw: 0.5, phase: 0 }` — inputs `freq`, `v_oct`, relative
 linear `fm`, `pw`, `pwm`, rising-edge `sync`, phase offset in cycles; output `out`. Waves: `sine`,
 `tri`, `saw`, `pulse`. Effective Hz = `freq * 2^v_oct + fm * freq`, clamped
-to `0..0.45*rate` (negative frequencies stop the phase). `+1` v/oct doubles pitch.
+to `+/-0.45*rate`. `+1` v/oct doubles pitch. FM is through-zero: where `fm` (or
+`freq`) takes the frequency below zero the phase runs backwards, so `fm` swinging
+past `+/-1` adds sidebands while the mean pitch stays put.
 Linear FM depth scales with the `freq` base, not the tracked pitch, so a fixed
 `fm` cable gives a brighter index on low notes than high ones. Pulse width is
 `pw + pwm` clamped to `0.05..0.95` (non-finite reads 0.5).
