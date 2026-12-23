@@ -53,11 +53,11 @@ tempo ramps, granular freeze windows), which still needs a full pass.
 
 ## Verify timbre, not just level
 
-`--stats` is a level meter. It cannot see a drone that is supposed to be
-darkening, a filter arc that is being cancelled by something else rising, or an
-unmask that revealed the wrong layer. For any piece whose subject is timbre
+`--stats` is mostly a level meter. Its `bright` column (one number in Hz per
+window) shows a drone darkening, but not a filter arc that is being cancelled
+by something else rising, or an unmask that revealed the wrong layer. For any piece whose subject is timbre
 rather than dynamics — drones, generative beds, anything with no beat — level
-is nearly constant by design and the timeline tells you nothing.
+is nearly constant by design and the level columns tell you nothing.
 
 Split the render into bands and compare head against tail:
 
@@ -440,7 +440,10 @@ counter-line in chord degrees through `quant`):
   grid section is unnecessary. Add `|:` only for an endless loop.
 - **Proofread without rendering.** `ratsnest check song.trk` gives the length
   in rows and each track's range and longest note (a note of 200 rows is a
-  missing length); `--notes` lists every note.
+  missing length); `--notes` lists every note with its values, chance and
+  ratchets, and the ramps and knob moves between notes. `ratsnest
+  check song.patch` gives the length in seconds, and `render -d song --tail 4s`
+  renders it.
 - **Edit while it plays.** `play` watches the `.trk` files; a save keeps the
   current order step and row. A typo reports `song.trk:line:col` and the last
   good version keeps playing.

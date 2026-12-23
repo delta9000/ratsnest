@@ -170,3 +170,76 @@ TEST_CASE("tap: node -> node is the cables between them, after their gains") {
   std::vector<graph::Tap> bad{graph::parse_tap("x=osc->bus")};
   CHECK(graph::add_taps(b, kPatch, "t.patch", 48000.0, bad).find("no cable") != std::string::npos);
 }
+
+// A band in one file: a subdef instance with l/r, a file sub with one output,
+// a bus, a voice group; `amt` is a cable depth, `cv` an input.
+struct BandFiles {
+  std::filesystem::path dir = std::filesystem::temp_directory_path() / "ratsnest-test-tap-band";
+  std::string patch = (dir / "t.patch").string();
+  std::string src =
+      "b = sub { file: \"band.sub\", amt: 0.25 }\nk = lfo { freq: 3hz }\nk -> b.cv : 0.5\n"
+      "b.l -> out.left\nb.r -> out.right\n";
+  BandFiles() {
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir / "kick.sub") << "main = output {}\no = vco { freq: 55hz }\no -> main.in : 0.8\n";
+    std::ofstream(dir / "band.sub")
+        << "amt = param { default: 1 }\ncv = input {}\nl = output {}\nr = output {}\n"
+           "gl = subdef {}\ngl.l = output {}\ngl.r = output {}\ngl.o = vco { freq: 330hz }\n"
+           "gl.o -> gl.l.in : 0.5\ngl.o -> gl.r.in : 0.25\n"
+           "gl_s = sub { def: gl }\nkick_s = sub { file: \"kick.sub\" }\n"
+           "bus = mix { levels: [1] }\namp = vca {}\n"
+           "v = voice { n: 2 }\nv.o = vco { freq: 110hz }\n"
+           "kick_s -> bus.in1 : amt\ncv -> amp.in : 0.5\nv.o -> bus.in2\n"
+           "gl_s.l -> l.in\ngl_s.r -> r.in : 0.5\nbus.out_l -> l.in\nbus.out_r -> r.in\n";
+  }
+};
+
+TEST_CASE("tap: reaches a sub inside a sub, its gains resolved") {
+  const BandFiles f;
+  const auto patch_of = [&] { return graph::build_patch(f.src, f.patch, 48000.0); };
+  auto b = patch_of();
+  REQUIRE_MESSAGE(b.compiled.ok(), b.compiled.errors[0].msg);
+  std::vector<graph::Tap> taps;
+  for (const char* t : {"g=b.gl_s", "k=b.kick_s->b.bus", "o=b.kick_s.o", "go=b.gl_s.o", "gr=b.gl_s->b.r",
+                        "cv=b.cv->b.amp", "lfo=k", "v=b.v.o", "ks=b.kick_s"})
+    taps.push_back(graph::parse_tap(t));
+  const std::string err = graph::add_taps(b, f.src, f.patch, 48000.0, taps);
+  REQUIRE_MESSAGE(err.empty(), err);
+  CHECK(taps[0].stereo);
+  CHECK_FALSE(taps[1].stereo);
+  CHECK(taps[5].control);  // an lfo through two cables and a sub input
+  CHECK_FALSE(taps[1].control);
+  engine::Engine e(std::move(b.compiled.graph));
+  const auto at = [&](size_t t, size_t c = 0) { return e.output_value(static_cast<size_t>(taps[t].nodes[c]), 0); };
+  float l = 0, r = 0;
+  for (int i = 0; i < 500; ++i) {
+    e.process(&l, &r, 1);
+    REQUIRE(at(0) == doctest::Approx(at(3) * 0.5f));
+    REQUIRE(at(0, 1) == doctest::Approx(at(3) * 0.25f));
+    REQUIRE(at(1) == doctest::Approx(at(2) * 0.8f * 0.25f));
+    REQUIRE(at(8) == doctest::Approx(at(2) * 0.8f));
+    REQUIRE(at(4) == doctest::Approx(at(3) * 0.125f));
+    REQUIRE(at(5) == doctest::Approx(at(6) * 0.25f));
+  }
+  // A sub's inner cables do not reach the sub itself; its own ports do.
+  b = patch_of();
+  taps = {graph::parse_tap("in=->b")};
+  REQUIRE(graph::add_taps(b, f.src, f.patch, 48000.0, taps).empty());
+  CHECK(taps[0].control);
+  b = patch_of();
+  taps = {graph::parse_tap("x=b.nope.l")};
+  CHECK(graph::add_taps(b, f.src, f.patch, 48000.0, taps).find("--tap x=b.nope.l: ") == 0);
+}
+
+TEST_CASE("tap: control modules read as values, audio does not") {
+  const char* src = "e = adsr {}\nf = lfo {}\no = vco {}\nm = vca {}\ne -> m.cv\no -> m.in\nm -> out.in\n";
+  auto b = graph::build_patch(src, "t.patch", 48000.0);
+  REQUIRE(b.compiled.ok());
+  std::vector<graph::Tap> taps{graph::parse_tap("e"), graph::parse_tap("f"), graph::parse_tap("o"),
+                               graph::parse_tap("m"), graph::parse_tap("both=->m"), graph::parse_tap("cv=->m.cv")};
+  taps[3].control = true;  // --values
+  REQUIRE(graph::add_taps(b, src, "t.patch", 48000.0, taps).empty());
+  std::vector<bool> control;
+  for (const auto& t : taps) control.push_back(t.control);
+  CHECK(control == std::vector<bool>{true, true, false, true, false, true});
+}

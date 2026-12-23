@@ -54,8 +54,10 @@ seq = stepseq { steps: [0, 0.25, 0.58333], gates: [1, 0, 1] }
   name and multiplies the signal (default 1).
 - **Port lists:** `verb.out_[l, r] -> out.[left, right] : 0.5` is one cable
   per port, paired in order. A side without a list is used for each:
-  `osc -> bus.in_[l, r]`. The brackets end the name; two lists must be the
-  same length.
+  `osc -> bus.in_[l, r]`. Entries are names or whole numbers, joined to what
+  stands before the bracket: `song.voct[1, 2] -> m.in[4, 5]`,
+  `song.[voct1, gate1]`. A name may go on after the list
+  (`wall.[l, r].in`), one list to a side; two lists must be the same length.
 - **Comments:** `#` to the end of the line.
 - `->` is the only arrow; `=>` is reported as a typo. `#` cannot be a sharp
   sign: write `Cs4`.
@@ -136,7 +138,8 @@ harp.pluck -> out.in : 0.45     # inside -> outside: straight sum of voices
 `name = voice { notes: <module> }` stamps every `name.<member>` declaration
 once per voice, as `name.<member>#i` (`#` starts a comment in source, so
 instance names never collide with user names; `watch` shows `harp.osc#2`
-like any node). Voice count `n` is inherited from the module bound by
+like any node). A mistake in a member is reported once, under the name you
+wrote. Voice count `n` is inherited from the module bound by
 `notes:` — usually `alloc`, `chord` or `midi` — which must expose the indexed banks
 (`gate1..N`; `voct`/`vel` follow the same convention — validation keys on
 `gate1`); an
@@ -205,7 +208,11 @@ the shipped library: [Subpatch library](subpatch-library.md). Full design:
 `k = sub { file: "lib/kick.sub", tune: G1 }` — instantiate a subpatch.
 Exactly one of `file:` (quoted path, relative to the file containing the
 `sub`) or `def:` (an in-file `subdef` name); every other key overrides a
-`param` of that template (unknown keys are errors). Instance ports patch
+`param` of that template (unknown keys are errors). An `input` is not a
+param: `bus = sub { ..., makeup: 5 }` is refused with the cable to write,
+`5 -> bus.makeup`. Either `file:` or `def:` may be a param of the enclosing
+sub, so one wrapper takes any voice: `v = sub { file: voice }` inside
+`chan.sub`, then `lead = sub { file: "chan.sub", voice: "saw.sub" }`. Instance ports patch
 like module ports (`clk -> k.trig`, `k.main -> mix.in1`; bare `k` reads the
 first declared output). Stamped internals stay addressable
 (`0.1 -> k.kosc.v_oct`) — the declared interface is the stable surface, not
@@ -233,7 +240,16 @@ source (`tune -> osc.v_oct`), or as a cable depth (`a -> b.in : tune`).
 Where a config takes a word (`mode: soft`), its own words win over a param of
 the same name.
 Instantiation overrides replace the default before the body compiles; a
-`param` is a compile-time value, not a signal.
+`param` is a compile-time value, not a signal. `file` and `def` cannot be
+param names: in a `sub`'s braces they name the subpatch itself.
+
+A param may hold a path, for the `file:` of a `sub`, `tracker`, `sampler`,
+`grains` or `plugin` in the body. **A path starts at the file it was typed
+in**, however many subs pass it on: one given by a patch is relative to the
+patch, a `default:` is relative to the `.sub` declaring it. When there is
+no such file but there is one beside the `.sub` whose module reads it (where
+these paths used to start), that one is used. Absolute paths work anywhere.
+A `rec`'s `file:` is an output, and starts in the working directory.
 
 ### `input`
 

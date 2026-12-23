@@ -46,6 +46,8 @@ In rough order of how often each is the cause:
 - **Peak equal to RMS in a window:** squared off. `drive { amount: 0.5 }`
   is already a hard limiter; use `overdrive { mix: 0.5 }` for gentle grit.
 - **Louder after doubling a part:** two copies at the same pitch add 6 dB.
+- **`warning: the mix runs away`:** a feedback loop with gain above one and
+  nothing in it that saturates. The warning names the loop.
 - **Fine at 30 s, clipping at 3 minutes:** a feedback loop with gain above
   one. Render five minutes and read every window before trusting a patch with
   a delay or reverb that feeds itself.
@@ -62,8 +64,9 @@ In rough order of how often each is the cause:
 
 ## 5. If the shape is wrong over time
 
-`--stats` measures level, not timbre: a drone that fails to darken reads the
-same as one that works. Use the band-split check in
+RMS and LUFS measure level, not timbre: a drone that fails to darken reads the
+same as one that works. The `bright` column of `--stats` should fall as it
+darkens; to see which band moved, use the band-split check in
 [Patch craft](../explanation/patch-craft.md#verify-timbre-not-just-level). A
 window of perfectly flat RMS means nothing in the arrangement moved there.
 

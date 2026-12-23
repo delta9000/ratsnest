@@ -12,6 +12,7 @@ struct Value {
   std::string str;
   std::vector<Value> items;
   Unit unit = Unit::None;  // a Num's suffix
+  std::string dir{};  // of the file a param's value was typed in: paths start there
 };
 
 struct ParamDecl { std::string name; Value value; int line = 0, col = 0; };

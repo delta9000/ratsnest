@@ -108,8 +108,24 @@ TEST_CASE("a port list writes one cable per port") {
   CHECK(r.ast.cables[3].dst.module == "bus.in_r");
   CHECK(r.ast.cables[5].src.module == "m.b");
   CHECK(r.ast.cables[5].dst.module == "n.x");
-  for (const char* bad : {"a.[l, r] -> b.[x, y, z]\n", "a.[l, -> b\n", "a.[] -> b\n", "a.[l r] -> b\n", "a.[l, r\n", "a.[l, r].x -> b\n"}) {
+  for (const char* bad : {"a.[l, r] -> b.[x, y, z]\n", "a.[l, -> b\n", "a.[] -> b\n", "a.[l r] -> b\n", "a.[l, r\n", "a.in[4, 1.5] -> b\n", "a.in[4hz] -> b\n",
+                          "a.in[-1] -> b\n", "a.[l, r]. -> b\n"}) {
     CAPTURE(bad);
     CHECK(parse(bad).errors.size() == 1);
   }
+}
+
+TEST_CASE("a port list takes numbers after a stem, and names after the list") {
+  auto r = parse("s.voct[1, 2] -> m.in[4, 5]\ns.[voct1, gate1] -> w.[l, r].in : 0.5\no -> m.in_[l, 2]\n");
+  REQUIRE(r.ok());
+  REQUIRE(r.ast.cables.size() == 6);
+  CHECK(r.ast.cables[0].src.module == "s.voct1");
+  CHECK(r.ast.cables[0].dst.module == "m.in4");
+  CHECK(r.ast.cables[1].src.module == "s.voct2");
+  CHECK(r.ast.cables[1].dst.module == "m.in5");
+  CHECK(r.ast.cables[2].dst.module == "w.l.in");
+  CHECK(r.ast.cables[3].src.module == "s.gate1");
+  CHECK(r.ast.cables[3].dst.module == "w.r.in");
+  CHECK(r.ast.cables[3].depth == doctest::Approx(0.5));
+  CHECK(r.ast.cables[5].dst.module == "m.in_2");
 }

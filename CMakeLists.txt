@@ -165,7 +165,11 @@ add_test(NAME cli_check_song
 set_tests_properties(cli_check_song PROPERTIES PASS_REGULAR_EXPRESSION "[0-9]+ rows in [0-9]+ steps.*longest")
 add_test(NAME cli_check_song_notes
   COMMAND ratsnest check ${CMAKE_CURRENT_SOURCE_DIR}/patches/tutorial/first-song.trk --notes)
-set_tests_properties(cli_check_song_notes PROPERTIES PASS_REGULAR_EXPRESSION "vel [0-9.]+ +[0-9]+ row\\(s\\)  row 0 ")
+set_tests_properties(cli_check_song_notes PROPERTIES PASS_REGULAR_EXPRESSION "harm +A3 +cva C4 +cvb E4 +16 row\\(s\\)  row 0 .*step 1, verse: chords row 0")
+
+add_test(NAME cli_check_patch_notes
+  COMMAND ratsnest check ${CMAKE_CURRENT_SOURCE_DIR}/patches/tutorial/first-song.patch --notes)
+set_tests_properties(cli_check_patch_notes PROPERTIES PASS_REGULAR_EXPRESSION "\n +0:[0-9.]+ .* row 0 .*\n +0:0[1-9]\\.")
 
 # SysEx voice converter (tools/syx2patch.py): unit tests plus a synthesized
 # 32-voice bank converted, checked and rendered by this build's binary.
@@ -249,3 +253,5 @@ set_tests_properties(cli_render_tap_unknown PROPERTIES
 
 add_test(NAME cli_render_files
   COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_render_files.py $<TARGET_FILE:ratsnest>)
+add_test(NAME cli_render_song
+  COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_render_song.py $<TARGET_FILE:ratsnest>)

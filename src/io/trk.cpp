@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <set>
 #include <string>
 #include "dsl/lexer.h"
 #include "dsl/suggest.h"
@@ -41,6 +42,7 @@ bool is_tone(std::string_view s) { return s.size() >= 2 && s[0] == 't' && s[1] >
 // note's length in rows (`C4:3`, else the track's); 0 holds. `tone[f]` 1..8
 // makes v[f] an offset from a source track's note, cva, cvb or cvd.
 // `delay`, `ratchet` and `chance` are the note's `@D`, `*N` and `?P`.
+// `acc[f]`: how a pitch was written, -1 with an `s`, 1 with a `b`, else 0.
 // Bit f of `copied`: the field came with a copied pattern, so a cell written
 // here may replace it. Bit f of `ramp`: v[f] glides to the song's next value.
 struct Event {
@@ -48,10 +50,13 @@ struct Event {
   std::uint8_t set = 0, pitch = 0, copied = 0, ramp = 0;
   std::int16_t len = 0;
   std::uint8_t tone[5] = {};
+  std::int8_t acc[5] = {};
   float v[5] = {};
   float delay = 0.0f, chance = 1.0f;
   int ratchet = 1;
   int line = 0, col = 0;  // the last ramp's, for its error
+  Tok word{{}, 0};        // the note as written, and its line, for warnings
+  int word_line = 0;
 };
 bool blank(const Event& e) { return e.kind == Kind::None && !e.set; }
 bool sounds(const Event& e) { return e.kind != Kind::None && e.kind != Kind::Off; }
@@ -66,6 +71,7 @@ void carry(Event& to, const Event& from, unsigned mask) {
     if (!(mask & from.set & bit)) continue;
     to.v[f] = from.v[f];
     to.tone[f] = from.tone[f];
+    to.acc[f] = from.acc[f];
     to.set = static_cast<std::uint8_t>(to.set | bit);
     to.pitch = static_cast<std::uint8_t>((to.pitch & ~bit) | (from.pitch & bit));
   }
@@ -80,7 +86,6 @@ struct Pattern {
   int key = -1;           // the `key` in force where it was written; -1: none
   int line = 0;
   bool used = false;      // an order list, a section or a copy names it
-  bool rang = false;      // its last note left ringing has been reported
 };
 // `key E minor`: the root in semitones from A, and the scale's semitones
 // above it, rising from 0.
@@ -111,6 +116,15 @@ float scale_move(float v, int n, const Key& k) {
   const int from = degree_of(v, k);
   return static_cast<float>(semis_of(from + n, k) - semis_of(from, k)) / 12.0f;
 }
+// Whether pitch `v` is spelled with a flat in key `k` moved up `shift`
+// semitones: a sharp up to eight fifths above the root of the major key (of
+// the relative one if `k` is minor), else a flat. So C major and A minor
+// have Fs Cs Gs but Bb Eb, and D minor has Bb and Cs.
+bool flat_in(float v, const Key& k, int shift) {
+  const auto fifths = [](int semi, int from) { return (semi - 3) * 7 - 12 * floor_div((semi - 3) * 7 - from, 12); };  // from C
+  const int minor = static_cast<int>(std::count(k.scale.begin(), k.scale.end(), 3));
+  return fifths(static_cast<int>(std::lround(v * 12.0f)), 0) > fifths(k.root + 3 * minor + shift, -5) + 8;
+}
 // A layer as written in the order list (`name^N`), then resolved.
 // `steps` is `^Nd` (scale steps; `outer_steps` a section's).
 // `at` is the `@R` text (col 0: none). `outer` is a section's `^N`, which
@@ -139,7 +153,8 @@ struct Layer {
   bool solo = false;
 };
 int playing(const Layer& l, int pass) { return (pass + 1) % l.every == 0 ? l.hit : l.pat; }
-struct Entry { std::vector<Spec> specs; int repeat = 1; std::vector<Layer> layers; };
+// `sections`: those it names, as `verse: `.
+struct Entry { std::vector<Spec> specs; int repeat = 1; std::vector<Layer> layers; std::string sections = {}; };
 // `section <name> <layers>`: a named layer group for the order list.
 struct Section { std::string name; std::vector<Spec> specs; int line = 0; bool used = false; };
 // A `.2>` ramp: field `f` of cell `cell` (row * width + column) in pattern
@@ -150,10 +165,10 @@ struct Cue { const Event* e = nullptr; const Layer* l = nullptr; int key = -1; i
 // A ramp still looking for its next value: where it started (null: none).
 struct Glide { const Event* e = nullptr; int row = 0; };
 // A track's state while flattening: the row so far, the song row its sounding
-// note's length runs out (-1: none), open ramps per field, the pattern it
-// last played and how many rows ago that stopped with its note still held
-// (not counted for an `x`, which is mostly a drum whose length is unheard).
-struct Voice { TrkRow s; int off_at = -1; Glide glide[5] = {}; int pat = -1, rings = 0; bool pitched = false; };
+// note's length runs out (-1: none), open ramps per field, the last cue, the
+// one that started the note, and for how many rows the note has been held
+// since the last cue. `holds`: an `x` here is no plain drum hit.
+struct Voice { TrkRow s; int off_at = -1; Glide glide[5] = {}; TrkCell cell = {}; Cue last, note; int rings = 0; bool holds = false; };
 float& field_of(TrkRow& s, int f) {
   float* const v[] = {&s.voct, &s.vel, &s.cva, &s.cvb, &s.cvd};
   return *v[f];
@@ -593,7 +608,7 @@ class Parser {
     for (Event& e : p.ev)
       for (int f = kNote; f <= kCvd; ++f) {
         if (e.tone[f]) return err(t, "'inv' and 'rekey' move written notes; this pattern uses chord tones, which follow their source");
-        if ((e.pitch >> f) & 1u) e.v[f] = to(e.v[f]);
+        if ((e.pitch >> f) & 1u) e.v[f] = to(e.v[f]), e.acc[f] = 0;
       }
   }
 
@@ -758,6 +773,8 @@ class Parser {
       return err(c, "row " + std::to_string(r) + " of track '" + tr.name + "' is already written");
     e.kind = kind == 1 ? Kind::Off : Kind::Hit;
     e.len = static_cast<std::int16_t>(tr.len);
+    e.word = c;
+    e.word_line = line_;
     if (!vel) return;
     e.v[kVel] = static_cast<float>(kind - 2) / 9.0f;
     e.set = static_cast<std::uint8_t>(e.set | (1u << kVel));
@@ -766,6 +783,8 @@ class Parser {
   void note(const Tok& t, const Track& tr, Event& e) {
     if (t.s == "_") { e = {}; return; }  // empties a cell that came with a copy
     e.len = static_cast<std::int16_t>(tr.len);
+    e.word = t;
+    e.word_line = line_;
     std::string_view s = t.s.substr(0, std::min(t.s.find_first_of(":@*?"), t.s.size()));
     if (!suffixes(t, s.size(), e)) return;
     head(t, s, tr, e);
@@ -784,11 +803,17 @@ class Parser {
     e.set = static_cast<std::uint8_t>(e.set | (1u << kNote));
     e.pitch = static_cast<std::uint8_t>(e.pitch | (1u << kNote));
     if (is_tone(s)) return tone(t, s, tr, kNote, e);
-    if (to_value(s, e.v[kNote])) return;
+    if (to_value(s, e.v[kNote])) return spelled(s, kNote, e);
     e.kind = Kind::None;
     if (t.s.find('#') != std::string_view::npos)
       return err(t, "'" + std::string(t.s) + "' is not a note (Cs4 for sharp, Bb3 for flat)");
     err(t, "'" + std::string(t.s) + "' is not a note (uppercase: C4, Cs4, Bb3), number, x, ~note, t1..t4 (with 'from'), off, _ or .");
+  }
+
+  // Keeps the accidental that `s` in field `f` is written with.
+  void spelled(std::string_view s, int f, Event& e) {
+    e.acc[f] = static_cast<std::int8_t>((s.substr(1, 1) == "b") - (s.substr(1, 1) == "s"));
+    flats_ += e.acc[f];
   }
 
   // A note token's suffixes from `cut`, in any order: `:L` length in rows,
@@ -839,6 +864,7 @@ class Parser {
     if (s.size() > 2 && !to_int(off, -48, 48, n))
       return err(t, "'" + std::string(s) + "' is not a chord tone (t1..t4 with an optional semitone offset: t1-12, t3+7)");
     e.tone[f] = static_cast<std::uint8_t>(k);
+    e.acc[f] = 0;
     e.v[f] = static_cast<float>(n) / 12.0f;
     e.set = static_cast<std::uint8_t>(e.set | (1u << f));
     e.pitch = static_cast<std::uint8_t>(e.pitch | (1u << f));
@@ -856,6 +882,7 @@ class Parser {
     if (f == kVel && (std::isupper(static_cast<unsigned char>(t.s[0])) || !(v >= 0.0f && v <= 1.0f)))
       return err(t, "vel must be a number in 0..1 (a cell's values follow the track's field order)");
     e.v[f] = v;
+    spelled(t.s, f, e);
     e.set = static_cast<std::uint8_t>(e.set | (1u << f));
     if (std::isupper(static_cast<unsigned char>(t.s[0]))) e.pitch = static_cast<std::uint8_t>(e.pitch | (1u << f));
   }
@@ -1064,6 +1091,7 @@ class Parser {
         continue;
       }
       sections_[static_cast<size_t>(id)].used = true;
+      e.sections += std::string(sp.name.s) + ": ";
       if (sp.at.col) return err(sp.at.col - 1, "a section cannot be an '@' overlay (overlay a pattern)");
       if (sp.free) return err(sp.free, "a section cannot be free-running '~' (mark its patterns 'name~' inside the section)");
       if (sp.every > 1) return err(sp.name, "a section cannot take '%' (put it on a pattern inside the section)");
@@ -1223,6 +1251,7 @@ class Parser {
         song.step_start.push_back(static_cast<int>(total));
         const int id = playing(e.layers[0], k);
         song.step_pattern.push_back(id < 0 ? e.layers[0].id : id);
+        out_.step_sections.push_back(e.sections);
         total += pats_[static_cast<size_t>(e.layers[0].id)].rows;
         if (total > kTrkMaxRows) {
           line_ = entry_lines_[i];
@@ -1233,6 +1262,7 @@ class Parser {
     song.step_start.push_back(static_cast<int>(total));
     if (song.loop >= 0 && !loops_whole(total - song.step_start[static_cast<size_t>(song.loop)])) return;
     song.rows.resize(static_cast<size_t>(total) * tracks_.size());
+    out_.cells.resize(song.rows.size());
     std::vector<Cue> cue(song.rows.size());
     int row = 0;
     for (const Entry& e : entries_)
@@ -1240,6 +1270,7 @@ class Parser {
     // Track by track: a chord tone reads its source's finished rows.
     for (size_t tr = 0; tr < tracks_.size() && out_.errors.empty(); ++tr) {
       Voice v;
+      v.holds = holds(tr);
       for (row = 0; row < song.length(); ++row) tick(tr, cue[cell_at(row, tr)], row, v);
       leave(tr, v, true);
     }
@@ -1302,34 +1333,101 @@ class Parser {
     if (v.off_at == row) v.s.on = false;
     if (c.e) {
       leave(tr, v, false);
-      v.pat = c.pat;
+      v.last = c;
       apply(c, tones(tr, row), v.s);
+      spell(c, tr, row, v);
       glide(tr, *c.e, row, v);
       if (c.e->kind != Kind::None) {
         v.off_at = c.e->kind != Kind::Off && c.e->len > 0 ? row + c.e->len : -1;
-        v.pitched = c.e->kind != Kind::Hit;
+        v.note = c;
       }
-    } else if (v.s.on && v.off_at < 0 && v.pitched) {
+    } else if (v.s.on && v.off_at < 0) {
       ++v.rings;
     }
     out_.song.rows[cell_at(row, tr)] = v.s;
+    out_.cells[cell_at(row, tr)] = v.cell;
+  }
+
+  // Notes how the values that cue `c` writes are to be printed.
+  void spell(const Cue& c, size_t tr, int row, Voice& v) const {
+    for (int f = kNote; f <= kCvd; ++f) {
+      if (!((c.e->set >> f) & 1u)) continue;
+      const auto put = [&](std::uint8_t& bits, bool on) { bits = static_cast<std::uint8_t>((bits & ~(1u << f)) | (unsigned{on} << f)); };
+      put(v.cell.set, true);
+      put(v.cell.pitch, (c.e->pitch >> f) & 1u);
+      put(v.cell.flat, flat(c, f, field_of(v.s, f), tr, row));
+    }
+  }
+
+  // Whether pitch `v` of field `f` is spelled with a flat: as written; if it
+  // was moved, by the key its pattern was written in, moved by the same `^N`;
+  // with no key, by the accidental written, else by the song's commoner one.
+  bool flat(const Cue& c, int f, float v, size_t tr, int row) const {
+    const Event& e = *c.e;
+    if (const int k = e.tone[f] - 1; k >= 0) {  // a chord tone as it is: its source's
+      const size_t src = static_cast<size_t>(tracks_[tr].src[static_cast<size_t>(k / kTones)]);
+      const int sf = std::array{kNote, kCva, kCvb, kCvd}[static_cast<size_t>(k % kTones)];
+      if (v == tones(tr, row)[e.tone[f]]) return (out_.cells[cell_at(row, src)].flat >> sf) & 1u;
+    }
+    if (e.acc[f] && (c.key < 0 || v == e.v[f])) return e.acc[f] > 0;
+    return c.key < 0 ? flats_ > 0 : flat_in(v, keys_[static_cast<size_t>(c.key)], c.l->shift + c.l->outer);
   }
 
   // Reports what track `tr` left hanging when a pattern takes it up again,
   // and at the song's end (`last`) a ramp that never found its next value.
   void leave(size_t tr, Voice& v, bool last) {
-    if (v.rings >= kRingRows && !pats_[static_cast<size_t>(v.pat)].rang) {
-      Pattern& p = pats_[static_cast<size_t>(v.pat)];
-      p.rang = true;
-      warn(p.line, "the last note of '" + p.name + "' on track '" + tracks_[tr].name + "' has no length and rings on for " +
-                       std::to_string(v.rings) + " rows after the pattern stops (end it with 'off' or a length: C4:4, 'len 4')");
-    }
+    if (v.rings >= kRingRows && (v.holds || v.note.e->kind != Kind::Hit)) rang(tr, v);
     v.rings = 0;
     for (int f = kVel; f <= kCvd && last; ++f)
       if (const Event* e = v.glide[f].e) {
         line_ = e->line;
         err(e->col, std::string("a ramp '>' glides to the next number or note written in its ") + kFields[f] + " field; none follows");
       }
+  }
+
+  // Whether an `x` on track `tr` may hold a sound, so that its length is
+  // heard: a plain drum track writes no pitch, no cv (a slice, a chord) and
+  // no length by hand. An `off` tells nothing: hats are choked with it.
+  bool holds(size_t tr) const {
+    const auto held = [](const Event& e) {
+      return e.kind == Kind::Note || e.kind == Kind::Slur || e.set >> kCva || e.word.s.find(':') != std::string_view::npos;
+    };
+    for (const Pattern& p : pats_)
+      for (size_t i = 0; i < p.ev.size(); ++i)
+        if (p.tracks[i % p.tracks.size()] == static_cast<int>(tr) && held(p.ev[i])) return true;
+    return false;
+  }
+
+  // The pattern row of the event `c` plays.
+  int row_of(const Cue& c) const {
+    const Pattern& p = pats_[static_cast<size_t>(c.pat)];
+    return static_cast<int>(static_cast<size_t>(c.e - p.ev.data()) / p.tracks.size());
+  }
+
+  // The last row `c`'s pattern played, if the step's end kept it from a later
+  // row that would have ended the note; else -1.
+  int cut_after(const Cue& c) const {
+    const Pattern& p = pats_[static_cast<size_t>(c.pat)];
+    for (size_t i = static_cast<size_t>(c.e - p.ev.data()) + p.tracks.size(); i < p.ev.size(); i += p.tracks.size())
+      if (p.ev[i].kind != Kind::None) return row_of(c);
+    return -1;
+  }
+
+  // Warns of the note `v` left ringing, once per line of notes: those that
+  // end together (a chord and its bass) are fixed together.
+  void rang(size_t tr, const Voice& v) {
+    const Event& e = *v.note.e;
+    if (!rang_.insert(e.word_line).second) return;
+    const int cut = cut_after(v.last);
+    const std::string stops = cut < 0 ? " rows after the pattern stops"
+                                      : " rows after the step's end cuts '" + pats_[static_cast<size_t>(v.last.pat)].name +
+                                            "' short after row " + std::to_string(cut);
+    out_.warnings.push_back({e.word_line, e.word.col,
+                             "'" + std::string(e.word.s) + "' on row " + std::to_string(row_of(v.note)) + " of '" +
+                                 pats_[static_cast<size_t>(v.note.pat)].name + "', track '" + tracks_[tr].name +
+                                 "', has no length and rings on for " + std::to_string(v.rings) + stops +
+                                 " (end it with 'off' or a length: " + (e.kind == Kind::Hit ? "x" : "C4") + ":4, 'len 4')",
+                             {}});
   }
 
   // Closes track `tr`'s open ramps on the values event `e` writes on `row`,
@@ -1398,6 +1496,7 @@ class Parser {
 
   TrkParse out_;
   int line_ = 0, next_row_ = 0, loop_entry_ = -1;
+  int flats_ = 0;  // `b`s written less `s`s
   std::pair<int, int> loop_tok_{0, 0};
   struct Open { size_t first; int line, col; };
   std::vector<Open> open_;  // the order list's unclosed groups
@@ -1408,6 +1507,7 @@ class Parser {
   std::vector<int> entry_lines_;
   std::vector<Section> sections_;
   std::vector<Ramp> ramps_;
+  std::set<int> rang_;  // lines whose ringing note has been reported
 };
 
 }  // namespace

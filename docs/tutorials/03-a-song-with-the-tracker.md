@@ -184,10 +184,11 @@ then the full verse twice, then the verse transposed up five semitones (`^5`),
 then the verse in the original key. The bass follows the transposed chords
 by itself, because it reads them.
 
-Render forty seconds and listen to the form:
+Render the whole song, with four seconds more for the last notes to die away,
+and listen to the form:
 
 ```sh
-mise run render -- patches/mine/first-song.patch -d 44s -o song.wav --stats 4s
+mise run render -- patches/mine/first-song.patch -d song --tail 4s -o song.wav --stats 4s
 ```
 
 The `--stats` timeline shows the quiet intro for the first eight seconds and

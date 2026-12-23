@@ -153,6 +153,8 @@ main_lvl -> out.level : 1.0
 mise run render -- patches/x.patch -d 240s -o /tmp/x.wav --stats 4s
 ```
 
+(`-d song --tail 4s` instead of `240s` when a tracker plays the song.)
+
 Check, in order:
 
 1. **Overall peak** ≤ the limiter threshold. If not, something bypasses the chain.
@@ -162,7 +164,7 @@ Check, in order:
 5. **No dead air** after the fade, and no return of the intro (grid wrap).
 
 `render --stats` prints the integrated LUFS, loudness range and true peak
-(dBTP) on its first two lines, and LUFS per window in the timeline; it matches
+(dBTP) on its first two lines, and LUFS per window in the timeline; its loudness matches
 `ffmpeg -af ebur128=peak=true` to 0.1 LU. Calibrate `makeup` against those
 numbers instead of rendering twice. For a 16-bit delivery, render with
 `--bits 16` (TPDF-dithered) rather than letting an encoder truncate the float.

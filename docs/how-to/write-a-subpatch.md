@@ -82,7 +82,7 @@ The `file:` path is relative to the file that contains the `sub`; from
 another folder it would be `"../mine/pluck.sub"`. Once a voice is worth
 sharing across pieces, move it into `patches/lib/`. Every key
 other than `file:` overrides a param; an unknown key is an error with a
-suggestion. The same file with different params gives independent instances.
+suggestion, and an input is set by a cable instead (`5 -> m.cv`). The same file with different params gives independent instances.
 Saving the `.sub` hot-reloads every patch that uses it.
 
 ## Tips
@@ -92,6 +92,11 @@ Saving the `.sub` hot-reloads every patch that uses it.
   in `patches/lib/` do.
 - **Reach inside when you must:** `0.1 -> m.osc.v_oct` works. The declared
   interface is the stable surface; the insides may change.
+- **Pass files in:** a param can hold a sample, a `.trk` or another `.sub`
+  (`wav = param { default: "hit.wav" }`, `s = sampler { file: wav }`). The
+  path is relative to the file it is typed in, so a patch names its own
+  samples: `m = sub { file: "../lib/hit.sub", wav: "samples/clap.wav" }`. Do
+  not call the param `file`; that key is the `sub`'s own.
 - **Inline templates:** for a voice used only in one patch, declare
   `td = subdef {}` and prefix its body with `td.`, then
   `t = sub { def: td }`.

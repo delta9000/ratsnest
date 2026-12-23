@@ -41,4 +41,8 @@ SplitEndpoint split_endpoint(IsDeclared&& is_declared, const std::string& chain)
 // `errors`; when any error is produced the AST is left unmodified.
 void expand_voices(dsl::PatchAst& ast, Diags& errors);
 
+// A stamped name or endpoint as the patch wrote it: `lead.osc#3.v_oct` ->
+// `lead.osc.v_oct`. A written name has no `#`.
+std::string written_name(std::string name);
+
 }  // namespace ms::graph

@@ -6,7 +6,7 @@ default. Exit status is 0 on success, 1 on a patch or file error, and 2 on a
 usage error.
 
 ```text
-ratsnest check    <patch>
+ratsnest check    <patch> [--notes]
 ratsnest check    <song.trk> [--notes]
 ratsnest render   <patch> [options]
 ratsnest play     <patch> [options]
@@ -14,7 +14,7 @@ ratsnest describe [module_type]
 ratsnest plugins  [file ["Name=value"...]]
 ```
 
-**Durations** (`-d`, `--start`, `--stats`) take `90`, `90s`, `500ms` or
+**Durations** (`-d`, `--tail`, `--start`, `--stats`) take `90`, `90s`, `500ms` or
 `2m`. `<patch>` may be a `.patch` or a `.sub`; a `.sub` plays as an
 instance with default params, and its `demo.*` section runs
 ([Subpatches](patch-syntax.md#subpatches)).
@@ -29,21 +29,68 @@ Parses, expands subpatches and voice groups, and type-checks the patch
 without running it. Errors print as `file:line:col: error: ...`; a
 misspelled module, port, parameter, enum value or subpatch port comes with
 its closest valid name. A mistake in a `.trk` file reports against that file.
-Warns (without failing) when nothing is cabled into `out`, and about
+Warns (without failing) when nothing is cabled into `out` (not for a file that
+declares `output`s), and about
 patterns never played or notes left ringing in a tracker song
 ([Warnings](tracker-format.md#warnings)). Exits 1 on any
 error. A clean check establishes that the patch is valid, not that it sounds
 right.
 
+After `ok` comes a line for each `tracker` in the patch, with its song's
+length (`m:ss.mmm`) and rows:
+
+```text
+ok
+song: 3:42.500, 512 rows
+drums.song: loops 0:12.000..3:40.000, 448 rows
+```
+
+A `.trk` has no tempo, so the length is measured: the part of the patch that
+clocks the trackers is run offline, with its swing, tempo columns and resets,
+up to the sample where the tracker's `end` rises. A looping song shows where
+it first enters its loop and where it first wraps. A song has no length, and
+says why, when it sees no row for two minutes (no clock, or a MIDI one) or is
+still playing after half an hour. Measuring costs about 0.2 s per minute of song.
+
+`ratsnest check song.patch --notes` lists every note too, as below, each line
+beginning with the time its row starts (`0:07.500`), or `-:--.---` for a row
+the clock never reached. A late note (`@D`) shows the time of its row.
+
 ```sh
 ratsnest check song.trk            # length, steps, and each track's notes
-ratsnest check song.trk --notes    # every note: track, pitch, velocity, rows, place
+ratsnest check song.trk --notes    # every note and value change, as the synth plays them
 ```
 
 A tracker song can be checked on its own. It prints the song's length in rows
 and steps, and per track the number of notes, the range and the longest note
-with where it starts. `--notes` lists the notes as the synth will play them,
-after every copy, transposition and overlay.
+with where it starts (`x..x` is a track of hits with no pitch). `--notes`
+lists the notes as the synth will play them, after every copy, transposition
+and overlay, in the song's own notation:
+
+```text
+harm         Eb3?.5     vel .8     cva G3     4 row(s)  row 0 (step 0, verse: a row 0)
+knob         .          cva 0>1 (6 rows) cvd 7       row 0 (step 0, verse: a row 0)
+harm         .          vel .3      row 2 (step 0, verse: a row 2)
+kick         x*3@.25    7 row(s) off@.5 row 8 (step 1, a row 0)
+```
+
+- A note has its suffixes: chance `?P`, delay `@D`, ratchet `*N`. `~D4` is a
+  slur, `x` a hit on a track that has had no pitch yet, `A3+14c` a pitch 14
+  cents above A3. A note cut inside a row ends with that row's `off@D`.
+- After it come the values it starts with, of the fields the song has written
+  on that track so far, then how many rows it sounds.
+- `.` marks a line with no new note: values that change under a held note, or
+  on a track without notes. `cva 0>1 (6 rows)` is a ramp, or any run of two
+  or more equal steps, printed once where it starts.
+- A value written as a note name prints as one, a number as a number.
+- The place is the song row, the step (from 0), the section the step names, if
+  any, and the row in the step's first pattern.
+
+Pitches keep the accidental they were written with. One that was moved (`^N`,
+`^Nd`, `inv`, `rekey`, a chord tone with an offset) is spelled in the `key` its
+pattern was written in, moved by the same `^N`; with no `key`, it keeps the
+accidental it was written with, or takes the one the song writes more often. A
+plain chord tone is spelled as its source is.
 
 ## `render`
 
@@ -58,19 +105,41 @@ deterministic: the same patch, options and seeds give the same bytes
 | Option | Default | Meaning |
 |---|---|---|
 | `-d <dur>` | `10s` | Length of the take. |
+| `-d song` | | Until every tracker song in the patch has ended, or, if it loops, first wrapped: the take stops on the sample before the last `end` rises. An error if no tracker has a length. |
+| `-d loop` | | One pass of the tracker's loop, to repeat seamlessly. |
+| `--tail <dur>` | `0` | Render this much more after `-d`, for the last releases and reverb. The default adds nothing, so `-d song` is exactly the song and a looping one does not run into its second pass. |
 | `--start <dur>` | `0` | Begin the take this far in. The patch still runs from zero (a stateful graph has no seek) and the skipped samples are discarded, so it costs the same time as rendering the whole span. Stats report absolute piece time. |
 | `-o <file.wav>` | `out.wav` | Output path. |
 | `--rate <hz>` | `48000` | Sample rate. Modules sound the same at any rate ([Signal conventions](patch-syntax.md#signal-conventions)). |
 | `--bits 16\|24\|32` | `32` | `32` is float and keeps headroom above 0 dBFS. `16`/`24` write integer PCM with TPDF dither from a fixed seed, so a take's bytes repeat. |
-| `--stats [<dur>]` | window `10s` | Print peak (dBFS), true peak (dBTP), integrated loudness (LUFS, ITU-R BS.1770-4 gating), loudness range (LU, EBU Tech 3342), RMS and DC, then a timeline of RMS, peak and LUFS per window. |
+| `--stats [<dur>]` | window `10s` | Print peak (dBFS), true peak (dBTP), integrated loudness (LUFS, ITU-R BS.1770-4 gating), loudness range (LU, EBU Tech 3342), RMS, DC and brightness (Hz), then a timeline of RMS, peak, LUFS and brightness per window. |
 | `--tap 'NAME=node->node'` | | The same, for what the patch's own cables carry from one node to another, after their gains. Either side may be left out: `--tap 'verb=->rev'` is all that enters `rev`. |
 | `--tap NAME[=node[.port]]` | | Also write `<out-stem>.NAME.wav` from that endpoint and print its own stats table. Repeatable. `NAME` alone taps the node of that name. |
+| `--values NAME[=...]` | | A `--tap` (either form) whose table shows values instead of levels, for a control signal. |
 | `--midi <file.mid>` | | Play a Standard MIDI File (format 0 or 1, any tempo map) into every `midi` module, each event on its own sample. Without it, `midi` modules output their defaults offline. |
+
+**`-d loop`** writes the second pass, from the first wrap to the next, so the
+tails of the pass before are already in it and the file's end runs into its own
+start. The length is a whole number of samples at any `--rate`. It repeats
+exactly when the rest of the patch does: a free-running `lfo`, noise or a
+`x?` chance differs from pass to pass and leaves a seam. With several looping trackers
+it takes the longest loop and warns about each one that does not fit a whole
+number of times into it. It is an error when nothing loops (`|:` in the
+[order](tracker-format.md)), and with `--start` or `--tail`. With `-d song`,
+`--start` skips into the song and the take still stops at its end. `--midi`
+counts towards both: a song clocked from the file has a length.
+
+```sh
+ratsnest render song.patch -d song --tail 4s -o song.wav
+ratsnest render groove.patch -d loop --rate 44100 --bits 24 -o groove.wav
+```
 
 A tap reads the endpoint itself, before any cable gain, and does not change
 the mix. It is stereo when the endpoint has `l`/`r` or `out_l`/`out_r`. It
 may name anything a cable source can: a sub's output, a voice member, a
-default port. Each `NAME` must be distinct, non-empty, and free of `/`, `\`
+default port. Names reach into subs at any depth: `--tap g=band.gl_s`,
+`--tap 'k=band.kick_s->band.bus'`, with sub params and cable depths applied.
+Each `NAME` must be distinct, non-empty, and free of `/`, `\`
 and `..`:
 
 ```sh
@@ -79,21 +148,52 @@ ratsnest render x.patch -o take.wav --stats 8s --tap kick --tap pad=pad_s
 ```
 
 An arrow taps cables instead, so it hears a part at the level it has in the
-mix. With two or more taps a last table puts the loudness of each beside the
+mix. Constants cabled in are left out. With two or more audio taps a last table puts the loudness of each beside the
 mix's, a line per window:
 
 ```sh
 ratsnest render x.patch -o take.wav --stats 8s --tap 'kick=kick_s->bus' --tap 'pad=pad_s->bus'
 ```
 
+A tap of a control signal prints the values it takes, over the take and per
+window, and has no column in the loudness table:
+
+```text
+tap cut = song.cva3 (mono, values) -> take.cut.wav
+min    0.1000   max    0.8000   mean    0.4500
+    0.0s  start    0.1000  end    0.4500  min    0.1000  max    0.4500  mean    0.2750
+    8.0s  start    0.4500  end    0.8000  min    0.4500  max    0.8000  mean    0.6250
+```
+
+`--tap` does this by itself when everything it reads comes from a module that
+only makes controls: `adsr`, `alloc`, `bern`, `chord`, `clock`, `div`,
+`euclid`, `follow`, `func`, `lfo`, `logic`, `midi`, `phrase`, `quant`,
+`random`, `scene`, `stepseq`, `tempo`, `tracker`, `transport`, `turing`. For
+a control that has passed through anything else (a `vca`, a `math`), ask with
+`--values`.
+
 Example `--stats` output:
 
 ```text
 rendered 4.0s -> /tmp/f.wav
 peak   -6.7 dBFS   true peak   -6.2 dBTP   rms  -15.8 dBFS   dc -0.00018
-loudness  -13.8 LUFS integrated   range  0.8 LU
-    0.0s  rms  -15.6  peak   -6.7  lufs  -13.7  |##############------|
-    2.0s  rms  -16.1  peak   -7.3  lufs  -14.1  |##############------|
+loudness  -13.8 LUFS integrated   range  0.8 LU   brightness  1240 Hz
+    0.0s  rms  -15.6  peak   -6.7  lufs  -13.7  bright  1310  |##############------|
+    2.0s  rms  -16.1  peak   -7.3  lufs  -14.1  bright  1165  |##############------|
+```
+
+Brightness is the frequency of the sine whose sample-to-sample difference is
+as strong beside its level: a sine reads its own frequency, white noise a
+quarter of the sample rate, and closing a filter lowers it. It leans towards
+the highs, so compare windows or takes at one sample rate rather than reading
+it as a pitch.
+
+If the mix passes +40 dBFS, `render` warns on stderr, with or without
+`--stats`, and says where it came from. The take is still written and the
+exit code is still 0:
+
+```text
+x.patch: warning: the mix runs away: past +40 dBFS at 0.002 s; the loop v -> v has gain above 1 and nothing to limit it
 ```
 
 Float output is never clipped. Put a `clipper` or `limiter` in the patch

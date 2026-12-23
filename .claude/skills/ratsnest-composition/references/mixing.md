@@ -133,7 +133,9 @@ mise run render -- patches/x.patch -d 120s -o /tmp/x.wav --stats 4s
 | crest > 18 dB in a dense section | something is too transient, or too quiet |
 | DC ≠ 0 | pulse at `pw != 0.5`, `math{abs}`, or a folder — add `dcblock` |
 | peak > limiter threshold | something bypasses the chain |
-| flat, unchanging RMS for a whole section | nothing in the arrangement moved |
+| flat, unchanging RMS for a whole section | nothing in the arrangement moved, unless `bright` did |
+| `bright` (Hz) falling | the section darkens: a filter closing, highs leaving; compare windows, not absolute values |
+| `warning: the mix runs away` | a feedback loop with gain above 1; it names the loop |
 
 ## Genre loudness targets (drop-window RMS, mastered)
 
