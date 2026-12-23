@@ -5,6 +5,7 @@
 // Upstream: https://github.com/pichenettes/eurorack/tree/master/rings/dsp
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstddef>
 #include <cstdint>
 #include <numbers>
@@ -63,6 +64,11 @@ class Svf {
     tick(in);
     return lp_;
   }
+  // Lowpass transfer function at z, for the coefficients in use.
+  std::complex<float> lp_response(std::complex<float> z) const {
+    const std::complex<float> p = (z - 1.0f) / ((z + 1.0f) * g_);
+    return 1.0f / (1.0f + p * (p + r_));
+  }
   void flush_denormals() {
     if (std::abs(s1_) < 1e-20f) s1_ = 0.0f;
     if (std::abs(s2_) < 1e-20f) s2_ = 0.0f;
@@ -117,8 +123,9 @@ class CosineSeries {
 };
 
 // Power-of-two ring buffer. write() then read(k) returns the sample
-// written k writes ago (read(0) = the sample just written), matching
-// stmlib::DelayLine so the Rings loop structure ports one-to-one.
+// written k writes ago (read(0) = the sample just written). stmlib::DelayLine
+// counts from one, so the same argument reads one sample later here: a loop
+// that reads d before it writes is d + 1 samples long.
 class DelayLine {
  public:
   void init(std::size_t min_size) {
@@ -191,6 +198,11 @@ class DampingFir {
     gh0_step_ = (gain * h0 - gh0_) * inv;
     gh1_step_ = (gain * h1 - gh1_) * inv;
   }
+  // Transfer function at z with configure()'s arguments, without the one
+  // sample of delay.
+  static std::complex<float> response(float gain, float brightness, std::complex<float> z) {
+    return gain * 0.5f * (1.0f + brightness + (0.5f - 0.5f * brightness) * (z + 1.0f / z));
+  }
   float process(float x) {
     gh0_ += gh0_step_;
     gh1_ += gh1_step_;
@@ -211,6 +223,9 @@ class DcBlocker {
   void init(float pole) {
     pole_ = pole;
     x_ = y_ = 0.0f;
+  }
+  std::complex<float> response(std::complex<float> z) const {  // transfer function
+    return (z - 1.0f) / (z - pole_);
   }
   float process(float in) {
     y_ = in - x_ + pole_ * y_;
