@@ -301,4 +301,10 @@ class Expander {
 
 void expand_voices(dsl::PatchAst& ast, Diags& errors) { Expander(ast, errors).run(); }
 
+std::string written_name(std::string name) {
+  const size_t at = name.find('#');
+  if (at != std::string::npos) name.erase(at, name.find_first_not_of("0123456789", at + 1) - at);
+  return name;
+}
+
 }  // namespace ms::graph

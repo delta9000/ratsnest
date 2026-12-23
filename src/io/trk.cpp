@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <set>
 #include <string>
 #include "dsl/lexer.h"
 #include "dsl/suggest.h"
@@ -52,6 +53,8 @@ struct Event {
   float delay = 0.0f, chance = 1.0f;
   int ratchet = 1;
   int line = 0, col = 0;  // the last ramp's, for its error
+  Tok word{{}, 0};        // the note as written, and its line, for warnings
+  int word_line = 0;
 };
 bool blank(const Event& e) { return e.kind == Kind::None && !e.set; }
 bool sounds(const Event& e) { return e.kind != Kind::None && e.kind != Kind::Off; }
@@ -80,7 +83,6 @@ struct Pattern {
   int key = -1;           // the `key` in force where it was written; -1: none
   int line = 0;
   bool used = false;      // an order list, a section or a copy names it
-  bool rang = false;      // its last note left ringing has been reported
 };
 // `key E minor`: the root in semitones from A, and the scale's semitones
 // above it, rising from 0.
@@ -150,10 +152,10 @@ struct Cue { const Event* e = nullptr; const Layer* l = nullptr; int key = -1; i
 // A ramp still looking for its next value: where it started (null: none).
 struct Glide { const Event* e = nullptr; int row = 0; };
 // A track's state while flattening: the row so far, the song row its sounding
-// note's length runs out (-1: none), open ramps per field, the pattern it
-// last played and how many rows ago that stopped with its note still held
-// (not counted for an `x`, which is mostly a drum whose length is unheard).
-struct Voice { TrkRow s; int off_at = -1; Glide glide[5] = {}; int pat = -1, rings = 0; bool pitched = false; };
+// note's length runs out (-1: none), open ramps per field, the last cue, the
+// one that started the note, and for how many rows the note has been held
+// since the last cue. `holds`: an `x` here is no plain drum hit.
+struct Voice { TrkRow s; int off_at = -1; Glide glide[5] = {}; Cue last, note; int rings = 0; bool holds = false; };
 float& field_of(TrkRow& s, int f) {
   float* const v[] = {&s.voct, &s.vel, &s.cva, &s.cvb, &s.cvd};
   return *v[f];
@@ -758,6 +760,8 @@ class Parser {
       return err(c, "row " + std::to_string(r) + " of track '" + tr.name + "' is already written");
     e.kind = kind == 1 ? Kind::Off : Kind::Hit;
     e.len = static_cast<std::int16_t>(tr.len);
+    e.word = c;
+    e.word_line = line_;
     if (!vel) return;
     e.v[kVel] = static_cast<float>(kind - 2) / 9.0f;
     e.set = static_cast<std::uint8_t>(e.set | (1u << kVel));
@@ -766,6 +770,8 @@ class Parser {
   void note(const Tok& t, const Track& tr, Event& e) {
     if (t.s == "_") { e = {}; return; }  // empties a cell that came with a copy
     e.len = static_cast<std::int16_t>(tr.len);
+    e.word = t;
+    e.word_line = line_;
     std::string_view s = t.s.substr(0, std::min(t.s.find_first_of(":@*?"), t.s.size()));
     if (!suffixes(t, s.size(), e)) return;
     head(t, s, tr, e);
@@ -1240,6 +1246,7 @@ class Parser {
     // Track by track: a chord tone reads its source's finished rows.
     for (size_t tr = 0; tr < tracks_.size() && out_.errors.empty(); ++tr) {
       Voice v;
+      v.holds = holds(tr);
       for (row = 0; row < song.length(); ++row) tick(tr, cue[cell_at(row, tr)], row, v);
       leave(tr, v, true);
     }
@@ -1302,14 +1309,14 @@ class Parser {
     if (v.off_at == row) v.s.on = false;
     if (c.e) {
       leave(tr, v, false);
-      v.pat = c.pat;
+      v.last = c;
       apply(c, tones(tr, row), v.s);
       glide(tr, *c.e, row, v);
       if (c.e->kind != Kind::None) {
         v.off_at = c.e->kind != Kind::Off && c.e->len > 0 ? row + c.e->len : -1;
-        v.pitched = c.e->kind != Kind::Hit;
+        v.note = c;
       }
-    } else if (v.s.on && v.off_at < 0 && v.pitched) {
+    } else if (v.s.on && v.off_at < 0) {
       ++v.rings;
     }
     out_.song.rows[cell_at(row, tr)] = v.s;
@@ -1318,18 +1325,58 @@ class Parser {
   // Reports what track `tr` left hanging when a pattern takes it up again,
   // and at the song's end (`last`) a ramp that never found its next value.
   void leave(size_t tr, Voice& v, bool last) {
-    if (v.rings >= kRingRows && !pats_[static_cast<size_t>(v.pat)].rang) {
-      Pattern& p = pats_[static_cast<size_t>(v.pat)];
-      p.rang = true;
-      warn(p.line, "the last note of '" + p.name + "' on track '" + tracks_[tr].name + "' has no length and rings on for " +
-                       std::to_string(v.rings) + " rows after the pattern stops (end it with 'off' or a length: C4:4, 'len 4')");
-    }
+    if (v.rings >= kRingRows && (v.holds || v.note.e->kind != Kind::Hit)) rang(tr, v);
     v.rings = 0;
     for (int f = kVel; f <= kCvd && last; ++f)
       if (const Event* e = v.glide[f].e) {
         line_ = e->line;
         err(e->col, std::string("a ramp '>' glides to the next number or note written in its ") + kFields[f] + " field; none follows");
       }
+  }
+
+  // Whether an `x` on track `tr` may hold a sound, so that its length is
+  // heard: a plain drum track writes no pitch, no cv (a slice, a chord) and
+  // no length by hand. An `off` tells nothing: hats are choked with it.
+  bool holds(size_t tr) const {
+    const auto held = [](const Event& e) {
+      return e.kind == Kind::Note || e.kind == Kind::Slur || e.set >> kCva || e.word.s.find(':') != std::string_view::npos;
+    };
+    for (const Pattern& p : pats_)
+      for (size_t i = 0; i < p.ev.size(); ++i)
+        if (p.tracks[i % p.tracks.size()] == static_cast<int>(tr) && held(p.ev[i])) return true;
+    return false;
+  }
+
+  // The pattern row of the event `c` plays.
+  int row_of(const Cue& c) const {
+    const Pattern& p = pats_[static_cast<size_t>(c.pat)];
+    return static_cast<int>(static_cast<size_t>(c.e - p.ev.data()) / p.tracks.size());
+  }
+
+  // The last row `c`'s pattern played, if the step's end kept it from a later
+  // row that would have ended the note; else -1.
+  int cut_after(const Cue& c) const {
+    const Pattern& p = pats_[static_cast<size_t>(c.pat)];
+    for (size_t i = static_cast<size_t>(c.e - p.ev.data()) + p.tracks.size(); i < p.ev.size(); i += p.tracks.size())
+      if (p.ev[i].kind != Kind::None) return row_of(c);
+    return -1;
+  }
+
+  // Warns of the note `v` left ringing, once per line of notes: those that
+  // end together (a chord and its bass) are fixed together.
+  void rang(size_t tr, const Voice& v) {
+    const Event& e = *v.note.e;
+    if (!rang_.insert(e.word_line).second) return;
+    const int cut = cut_after(v.last);
+    const std::string stops = cut < 0 ? " rows after the pattern stops"
+                                      : " rows after the step's end cuts '" + pats_[static_cast<size_t>(v.last.pat)].name +
+                                            "' short after row " + std::to_string(cut);
+    out_.warnings.push_back({e.word_line, e.word.col,
+                             "'" + std::string(e.word.s) + "' on row " + std::to_string(row_of(v.note)) + " of '" +
+                                 pats_[static_cast<size_t>(v.note.pat)].name + "', track '" + tracks_[tr].name +
+                                 "', has no length and rings on for " + std::to_string(v.rings) + stops +
+                                 " (end it with 'off' or a length: " + (e.kind == Kind::Hit ? "x" : "C4") + ":4, 'len 4')",
+                             {}});
   }
 
   // Closes track `tr`'s open ramps on the values event `e` writes on `row`,
@@ -1408,6 +1455,7 @@ class Parser {
   std::vector<int> entry_lines_;
   std::vector<Section> sections_;
   std::vector<Ramp> ramps_;
+  std::set<int> rang_;  // lines whose ringing note has been reported
 };
 
 }  // namespace

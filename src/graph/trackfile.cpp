@@ -58,12 +58,12 @@ void embed(const dsl::PatchAst& ast, dsl::ModuleDecl& m, const dsl::ParamDecl& p
   io::TrkParse song = io::parse_trk(text);
   for (Diag d : song.errors) {
     d.file = path;
-    errors.push_back(std::move(d));
+    add_once(errors, std::move(d));  // two trackers may read one song
   }
   if (!song.ok()) return;
   for (Diag d : song.warnings) {
     d.file = path;
-    warnings.push_back(std::move(d));
+    add_once(warnings, std::move(d));
   }
   check_tracks(ast, m, song.song.tracks, pf.value.str, errors);
   set_text(m, pf, std::move(text));
