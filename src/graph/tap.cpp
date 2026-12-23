@@ -100,7 +100,8 @@ std::vector<Channel> channels(const PatchBuild& b, const std::string& endpoint) 
   const auto port = [&](const std::string& chain) {
     Channel ch;
     resolve(b, chain, 1.0, ch);
-    return ch.empty() ? Channel{{chain, 1.0}} : ch;
+    if (ch.empty()) ch.push_back({chain, 1.0});
+    return ch;
   };
   std::vector<std::string> ports;
   for (const auto& [inst, outs] : b.sub_outputs)
