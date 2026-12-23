@@ -38,13 +38,39 @@ right.
 
 ```sh
 ratsnest check song.trk            # length, steps, and each track's notes
-ratsnest check song.trk --notes    # every note: track, pitch, velocity, rows, place
+ratsnest check song.trk --notes    # every note and value change, as the synth plays them
 ```
 
 A tracker song can be checked on its own. It prints the song's length in rows
 and steps, and per track the number of notes, the range and the longest note
-with where it starts. `--notes` lists the notes as the synth will play them,
-after every copy, transposition and overlay.
+with where it starts (`x..x` is a track of hits with no pitch). `--notes`
+lists the notes as the synth will play them, after every copy, transposition
+and overlay, in the song's own notation:
+
+```text
+harm         Eb3?.5     vel .8     cva G3     4 row(s)  row 0 (step 0, verse: a row 0)
+knob         .          cva 0>1 (6 rows) cvd 7       row 0 (step 0, verse: a row 0)
+harm         .          vel .3      row 2 (step 0, verse: a row 2)
+kick         x*3@.25    7 row(s) off@.5 row 8 (step 1, a row 0)
+```
+
+- A note has its suffixes: chance `?P`, delay `@D`, ratchet `*N`. `~D4` is a
+  slur, `x` a hit on a track that has had no pitch yet, `A3+14c` a pitch 14
+  cents above A3. A note cut inside a row ends with that row's `off@D`.
+- After it come the values it starts with, of the fields the song has written
+  on that track so far, then how many rows it sounds.
+- `.` marks a line with no new note: values that change under a held note, or
+  on a track without notes. `cva 0>1 (6 rows)` is a ramp, or any run of two
+  or more equal steps, printed once where it starts.
+- A value written as a note name prints as one, a number as a number.
+- The place is the song row, the step (from 0), the section the step names, if
+  any, and the row in the step's first pattern.
+
+Pitches keep the accidental they were written with. One that was moved (`^N`,
+`^Nd`, `inv`, `rekey`, a chord tone with an offset) is spelled in the `key` its
+pattern was written in, moved by the same `^N`; with no `key`, it keeps the
+accidental it was written with, or takes the one the song writes more often. A
+plain chord tone is spelled as its source is.
 
 ## `render`
 

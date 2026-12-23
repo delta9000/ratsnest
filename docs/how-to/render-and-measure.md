@@ -104,7 +104,8 @@ has a band-split check for timbre.
 ## Proofread a tracker score
 
 `ratsnest check song.trk` prints the song's length in rows and each track's
-range and longest note; `--notes` lists every note as it will be played.
+range and longest note; `--notes` lists every note and value change as it
+will be played ([how to read it](../reference/cli.md#check)).
 
 ## Choose a duration for a tracker score
 

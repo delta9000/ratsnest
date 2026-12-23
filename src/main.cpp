@@ -33,7 +33,7 @@
 #include "graph/tap.h"
 #include "io/loudness.h"
 #include "io/smf.h"
-#include "io/trk.h"
+#include "io/trk_list.h"
 #include "io/wav.h"
 #include "io/watcher.h"
 #include "rt/denormal.h"
@@ -231,57 +231,6 @@ std::unique_ptr<ms::graph::Graph> take_graph(const std::string& path, ms::graph:
   return std::move(b.compiled.graph);
 }
 
-// One note of a flattened song: the rows it sounds, from `row`.
-struct SongNote { int track, row, rows; };
-
-// Every note, in song order. A slur starts a new one.
-std::vector<SongNote> song_notes(const ms::io::TrkSong& song) {
-  std::vector<SongNote> notes;
-  std::vector<int> last(static_cast<size_t>(song.tracks), -1);  // each track's sounding note
-  for (int row = 0; row < song.length(); ++row)
-    for (int t = 0; t < song.tracks; ++t) {
-      const ms::io::TrkRow* r = &song.rows[static_cast<size_t>(row * song.tracks + t)];
-      int& n = last[static_cast<size_t>(t)];
-      const bool starts = r->on && (n < 0 || r->retrig || std::abs(r->voct - (r - song.tracks)->voct) > 1e-4f);
-      if (starts) {
-        n = static_cast<int>(notes.size());
-        notes.push_back({t, row, 0});
-      }
-      if (!r->on) n = -1;
-      else ++notes[static_cast<size_t>(n)].rows;
-    }
-  return notes;
-}
-
-// `row 64 (step 2, verse row 0)`.
-std::string song_place(const ms::io::TrkParse& p, int row) {
-  const auto& at = p.song.step_start;
-  const auto step = static_cast<size_t>(std::upper_bound(at.begin(), at.end(), row) - at.begin() - 1);
-  return "row " + std::to_string(row) + " (step " + std::to_string(step) + ", " +
-         p.pattern_names[static_cast<size_t>(p.song.step_pattern[step])] + " row " + std::to_string(row - at[step]) + ")";
-}
-
-void print_tracks(const ms::io::TrkParse& p, const std::vector<SongNote>& notes) {
-  for (int t = 0; t < p.song.tracks; ++t) {
-    int count = 0;
-    float lo = 1e9f, hi = -1e9f;
-    SongNote longest{t, 0, 0};
-    for (const SongNote& n : notes) {
-      if (n.track != t) continue;
-      const float v = p.song.rows[static_cast<size_t>(n.row * p.song.tracks + t)].voct;
-      ++count;
-      lo = std::min(lo, v);
-      hi = std::max(hi, v);
-      if (n.rows > longest.rows) longest = n;
-    }
-    std::printf("%3d %-12s %5d notes", t + 1, p.track_names[static_cast<size_t>(t)].c_str(), count);
-    if (count)
-      std::printf("  %s..%s  longest %d row(s) from %s", ms::dsl::note_name(lo).c_str(), ms::dsl::note_name(hi).c_str(),
-                  longest.rows, song_place(p, longest.row).c_str());
-    std::printf("\n");
-  }
-}
-
 // A .trk on its own: its errors and warnings, then its shape or its notes.
 int check_song(const std::string& path, bool list) {
   std::string text;
@@ -293,15 +242,9 @@ int check_song(const std::string& path, bool list) {
   report(path, p.errors);
   if (!p.ok()) return 1;
   report(path, p.warnings, "warning");
-  const std::vector<SongNote> notes = song_notes(p.song);
   std::printf("%d rows in %d steps, %s\n", p.song.length(), p.song.steps(),
               p.song.loop < 0 ? "then it ends" : ("looping from step " + std::to_string(p.song.loop)).c_str());
-  if (!list) return print_tracks(p, notes), 0;
-  for (const SongNote& n : notes) {
-    const auto& r = p.song.rows[static_cast<size_t>(n.row * p.song.tracks + n.track)];
-    std::printf("%-12s %-4s vel %.2f  %d row(s)  %s\n", p.track_names[static_cast<size_t>(n.track)].c_str(),
-                ms::dsl::note_name(r.voct).c_str(), static_cast<double>(r.vel), n.rows, song_place(p, n.row).c_str());
-  }
+  std::fputs((list ? ms::io::list_notes(p) : ms::io::list_tracks(p)).c_str(), stdout);
   return 0;
 }
 
