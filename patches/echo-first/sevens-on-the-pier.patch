@@ -125,7 +125,7 @@ bell = sub { file: "tine.sub", ratio: 5.02, index: 0.09, decay: 2.6, ring: 0.9, 
 song.voct9 -> bell.voct
 song.gate9 -> bell.gate
 song.vel9  -> bell.vel
-bell_s = sub { file: "../lib/strip.sub", gain: 0.22, pos: 0.55, send_gain: 0.9 }
+bell_s = sub { file: "../lib/strip.sub", gain: 0.33, pos: 0.55, send_gain: 0.9 }
 bell -> bell_s.in
 bell_lvl -> bell_s.level
 pump -> bell_s.duck
