@@ -141,7 +141,7 @@ kick_lvl -> shk_s.level
 
 # ---- drone on Ab ----
 dclk = clock { bpm: 20 }
-drone = sub { file: "../lib/sym-drone.sub", tune: Ab2, damp: 0.9, damp2: 0.92, prate: 0.05 }
+drone = sub { file: "../lib/sym-drone.sub", tune: Ab2, damp: 0.9, damp2: 0.92, prate: 0.05, detune: 0.008 }
 dclk -> drone.trig
 drone_s = sub { file: "../lib/strip.sub", gain: 1.0, send_gain: 0.3 }
 drone -> drone_s.in

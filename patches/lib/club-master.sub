@@ -1,5 +1,5 @@
-# club-master.sub -- master-chain.sub preset for club loudness (about -9 to
-# -8 LUFS integrated on a full techno mix), true-peak safe.
+# club-master.sub -- master-chain.sub preset for club loudness (about -8 to
+# -7 LUFS on a full techno mix), true-peak safe.
 #
 #   mast = sub { file: "lib/club-master.sub" }
 #   bus_l -> mast.in_l
@@ -12,22 +12,38 @@
 # Same ports as master-chain.sub (`width` default 1.0 and `makeup` default
 # 10.5 dB are inputs, so lanes can ride them). What changes against its
 # defaults: a firmer glue (-18 dB, 3:1) keyed partly from the bus itself
-# (`key_bus` 0.35, so a kick-less breakdown is still held, not handed +8 dB
-# of makeup uncompressed); the soft clipper SERIAL (`clip_blend` 1) at
-# `drive` dB, so it does the loudness work instead of the limiter; and the
-# limiter in `true_peak: on` mode at `ceiling` -1.0 dBTP.
+# (`key_bus` 0.35); 6 dB of the gain into the clipper held back whenever the
+# glue is not compressing (`hold_back`); the soft clipper SERIAL
+# (`clip_blend` 1) at `drive` dB, so it does the loudness work instead of the
+# limiter; and the limiter in `true_peak: on` mode at `ceiling` -1.0 dBTP.
 #
-# Measured on patches/tracker/undertow.patch's bus (kick at 0.7, sidechain
-# 0.7), mastered with this preset in place of its own chain: -8.5 LUFS
-# integrated, sample peak -1.0 dBFS, true peak -0.5 dBTP (ffmpeg ebur128);
-# drops -7.8 dBFS RMS, the kick-less break -10.1. Each dB of `drive` or
-# `makeup` is roughly 0.5 dB of LUFS (drive 13 + makeup 11: -8.0). At this
-# loudness the break sits only 2.3 dB under the drop -- mix it lower than
-# you think (the whole song measured -10.5 LUFS on its gentler chain).
+# Why `hold_back`: makeup plus drive is 23 dB into a soft clipper, enough to
+# flatten a dense bed 8 dB under the band, while the kicked band is pulled
+# down by the glue on every beat. Without it the quiet section comes out
+# louder. With it the clipper's drive follows the glue's gain reduction, so
+# the last 6 dB arrive with the first kick and fade over a few seconds
+# (2 s time constant) once the kick stops. The kick key must reach about 6 dB
+# of gain reduction to earn them all; at 0.7 a full-scale kick gives 11.
+#
+# Measured with `render --stats` on 30 s and 12 s windows of
+# patches/tracker/undertow.patch's bus (kick at 0.7), mastered with this
+# preset in place of its own chain. LUFS:
+#                         bus in   hold_back 0   6 (default)   10
+#   groove, bars 57-64     -14.2       -8.2         -8.2       -8.2
+#   kick-less break        -22.7       -6.6        -11.0      -14.5
+#   drop, bars 81-86       -13.5       -6.8         -6.8       -6.9
+# (break: 10-15 s after the last kick). True peak -1.0 dBTP throughout; the
+# drop is -8.1 dBFS RMS. A distorted-guitar bed alone, 6 dB under its full
+# band going in, came out 1.2 dB over it at `hold_back: 0` and 2.5 dB under
+# it at 6. Near the top each dB of `drive` or `makeup` is about 0.4 dB of
+# LUFS (drive 13 with makeup 11: -6.4 in the drop). The break keeps about a
+# third of its mixed contrast at 6 and three quarters at 10, so mix
+# kick-less sections lower than you want them or raise `hold_back`.
 
 ceiling = param { default: -1.0 }   # dBTP
 drive   = param { default: 12.5 }    # clipper drive, dB: the loudness knob
 key_bus = param { default: 0.35 }
+hold_back = param { default: 6 }     # dB withheld while the glue idles; 0 = never
 
 in_l   = input {}
 in_r   = input {}
@@ -39,7 +55,7 @@ l = output {}
 r = output {}
 
 mc = sub { file: "master-chain.sub", comp_thr: -18, comp_ratio: 3,
-           key_bus: key_bus, clip_drive: drive, clip_blend: 1,
+           key_bus: key_bus, hold_back: hold_back, clip_drive: drive, clip_blend: 1,
            ceiling: ceiling, true_peak: on }
 in_l -> mc.in_l
 in_r -> mc.in_r

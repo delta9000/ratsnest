@@ -14,8 +14,12 @@
 # to detune that voice, `0.005 -> pad.p2`), `gate` (one gate for the whole
 # chord; a one-sample drop retriggers every voice, a pitch change under a
 # held gate -- a tracker slur -- glides nothing and retriggers nothing),
-# `vel` (default 1, latched per chord), `level` (default 1, per voice,
-# post-envelope), `cut` (Hz summed onto `cutoff`: `lane -> pad.cut : 4000`).
+# `vel` (default 1; followed while `gate` is high, so a tracker `vel` ramp
+# swells a held chord, and held through the release; scales level and
+# `env_amt` as in synth-voice), `level` (default 1, per voice, post-envelope),
+# `cut` (Hz summed onto `cutoff`: `lane -> pad.cut : 4000`), `res_mod` and
+# `decay_mod` (default 0, summed onto `res` and `decay`:
+# `lane -> pad.res_mod : 0.5`; synth-voice.sub, "Sweeping").
 # Output `main`: the straight sum of the `n` voices (no hidden 1/n).
 #
 # Params: `n` voices (1..8, as `chord`; voice i plays `p<i>`, so cable p1..pN:
@@ -29,8 +33,11 @@
 # Measured, main -> out.in at unity, the demo's Am7/Fmaj7 (four voices,
 # defaults): peak -3.3 dBFS, RMS -17.3.
 #
-# Gotcha avoided here: `chord.vel` has base 1, so a cable into it sums to 2
-# -- `ch` is declared `vel: 0` and this file's `vel` (default 1) sets it.
+# Measured, a held chord's `vel` ramped .2 to 1 over eight seconds: the level
+# rises 11 dB, first second to last.
+#
+# `vel` bypasses the `chord` bank, whose own `vel` latches at the gate, for a
+# track-and-hold: a velocity written on a rest leaves the ringing tail alone.
 
 n       = param { default: 4 }
 strum   = param { default: 0 }
@@ -63,11 +70,15 @@ gate  = input {}
 vel   = input { default: 1 }
 level = input { default: 1 }
 cut   = input {}
+res_mod   = input {}
+decay_mod = input {}
 main  = output {}
 
-ch = chord { n: n, strum: strum, vel: 0 }   # vel base 0: `vel` (default 1) sets it
+ch = chord { n: n, strum: strum }
 gate -> ch.gate
-vel  -> ch.vel
+vel_hold = sh { mode: track }     # live while held, frozen in the release
+vel  -> vel_hold.in
+gate -> vel_hold.trig
 p1 -> ch.p1
 p2 -> ch.p2
 p3 -> ch.p3
@@ -85,9 +96,11 @@ tone.v = sub { file: "synth-voice.sub", wave1: wave1, wave2: wave2, blend: blend
                release: release, curve: curve }
 ch.voct -> tone.v.voct
 ch.gate -> tone.v.gate
-ch.vel  -> tone.v.vel
+vel_hold -> tone.v.vel
 level -> tone.v.level
 cut   -> tone.v.cut
+res_mod   -> tone.v.res_mod
+decay_mod -> tone.v.decay_mod
 tone.v -> main.in
 
 # Audition: `mise run play -- patches/lib/poly-pad.sub` -- Am7 then Fmaj7,

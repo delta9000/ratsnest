@@ -240,7 +240,8 @@ the echo does not stop.
    together instead of independently — wronger, and much more physical.
 2. **Push feedback past 1 on one tap.** `delay` self-oscillates and DC-blocks
    its own feedback. Ride it with a lane that pulls back to 0.6 after four
-   bars; the near-runaway howl is a lead instrument.
+   bars; the howl is a lead instrument. It settles near full scale rather than
+   growing for ever, so set its level for the howl, not for the echoes.
 3. **Make the stab a `modal` strike.** `modal { ratios: [...], damping: 0.9 }`
    into the same chain gives you a struck metal chord instead of a synth one.
    Rhythm & Sound with a gamelan.

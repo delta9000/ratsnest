@@ -28,8 +28,13 @@
 #   compressed at all but still gets `makeup`, so it comes back louder than
 #   it was mixed (a breakdown measured 1 dB under its chorus). Mix kick-less
 #   sections ~6 dB lower, pull `makeup` down with the form lane, or set
-#   `key_bus` (0..1: that much of the bus itself joins the key, so the glue
-#   works in every section).
+#   `hold_back` (dB, default 0 = off): that much of the gain into the clipper
+#   is given only while the glue is compressing. It follows the glue's gain
+#   reduction (peak-held, 2 s release), so a kicked section keeps its level
+#   once the kick takes `hold_back` dB or more, and a section the glue does
+#   not touch comes out up to `hold_back` dB lower. `key_bus` (0..1: that much
+#   of the bus itself joins the key) keeps the glue working on loud kick-less
+#   sections, but a quiet one stays under the threshold and is still lifted.
 # - The soft clipper is PARALLEL (`clip_blend` 0.32): the dry share passes
 #   unclipped, so its output overshoots the -2.5 dB threshold by 2.4-3.4 dB.
 #   The limiter catches it; the clipper only rounds peaks.
@@ -54,6 +59,7 @@ comp_blend = param { default: 0.85 }
 key_bus    = param { default: 0 }    # share of the bus in the comp key
 clip_drive = param { default: 6.5 }
 clip_blend = param { default: 0.32 }
+hold_back  = param { default: 0 }    # dB of gain withheld while the glue idles
 ceiling    = param { default: -0.4 }
 true_peak  = param { default: on }   # limiter detector: off = sample peaks only
 
@@ -96,6 +102,15 @@ width -> field.width
 clip = clipper { mode: soft, threshold: -2.5, drive: clip_drive, mix: clip_blend }
 field.out_l -> clip.in_l
 field.out_r -> clip.in_r
+
+# hold_back: drive offset = min(held gain reduction, hold_back) - hold_back.
+held = follow { attack: 0.02, release: 2 }
+glue.gr -> held.in
+lift = math { op: min }
+held.env -> lift.a
+hold_back -> lift.b
+lift -> clip.drive
+hold_back -> clip.drive : -1
 
 brick = limiter { threshold: ceiling, release: 0.07, true_peak: true_peak }
 clip.out_l -> brick.in_l

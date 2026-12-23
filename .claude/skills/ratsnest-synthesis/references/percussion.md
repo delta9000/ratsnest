@@ -229,20 +229,25 @@ ringdown and you just hear the click.
 
 ## The kit voice contract (`patches/lib/kit/*.sub`)
 
-Eight voices — `kick`, `snare`, `tom`, `rim`, `hat`, `hat_model`, `clap`
+Ten voices — `kick`, `snare`, `brush`, `tom`, `rim`, `hat`, `hat_model`, `clap`,
+`crash`, `ride`
 (plus `lib/kick.sub` and `lib/hat.sub`, the older non-kit pair) — share one
 interface. Match it and your voice drops into `kit.patch` unchanged.
 
 **Ports.** `trig` (input), `accent` (input, `default: 0.7`), `main` (output,
-declared first so a bare instance name reads it). Hats add `choke`.
+declared first so a bare instance name reads it). Hats and cymbals add
+`choke`, `ride` adds `bell` (0 bow, 1 bell), `brush` adds `stir` (a held level
+for the swish; `trig` is the tap).
 
 **Params.** `tune` — fundamental, Hz on the modal voices, v/oct on
 `hat_model`. `decay` — **0..1 ring amount onto `modal.damping` on the modal
-voices, but seconds on `clap.sub` and `hat_model.sub`.** That inconsistency is
+voices, but seconds on `clap`, `hat_model`,
+`crash`, `ride` and `brush`.** That inconsistency is
 real and documented in the files; check before you set it. Voice-specific
 extras: `bend` (kick, tom), `snap` (snare), `tone` (hats).
 
-**The accent idiom**, identical in all seven:
+**The accent idiom** (`ride` differs: its accent scales the strike, not the
+output, so a soft hit leaves the ringing wash alone):
 
 ```text
 acc = sh {}
@@ -253,7 +258,7 @@ body = modal { ..., brightness: 0.19 }
 acc -> body.brightness : 0.3    # base chosen so acc 0.7 lands on the target
 lvl = vca { gain: 0.5 }
 acc -> lvl.cv : 0.5             # level = 0.5 + 0.5 * acc
-lvl -> main.in : 1.8            # per-voice makeup: all eight land in a ballpark
+lvl -> main.in : 1.8            # per-voice makeup: all land in a ballpark
 ```
 
 Two consequences. The brightness base is offset *downward* so the 0.7 default

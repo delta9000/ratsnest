@@ -88,9 +88,11 @@ does that you have to plan around:
   breakdown with no kick gets no gain reduction but the full makeup: one
   measured breakdown came back 1 dB under the chorus it was mixed 6 dB
   below. Mix kick-less sections ~6 dB lower than you want them, ride
-  `makeup` down with the form lane, or key from the bus too
-  (`key_bus: 0.35` adds that share of the bus to the key, so the glue holds
-  every section).
+  `makeup` down with the form lane, or set `hold_back: 6`: that many dB of
+  the gain into the clipper arrive only while the glue is compressing.
+  `key_bus: 0.35` adds that share of the bus to the key and helps a loud
+  kick-less section; a quiet one stays under the threshold and is still
+  lifted.
 - **The clipper overshoots its threshold.** At the default `clip_blend` 0.32
   the clip is parallel: the dry 68 % passes unclipped, so the clipper's
   output overshoots its −2.5 dB threshold by 2.4–3.4 dB. It rounds peaks; the
@@ -101,11 +103,22 @@ does that you have to plan around:
 
 `patches/lib/club-master.sub` is the club preset: glue at −18 dB 3:1 keyed
 by kick plus 35 % bus, serial soft clip at `drive` 12.5 dB, makeup 10.5 dB
-(an input), true-peak limiter at −1.0 dBTP. On undertow's bus it measured
-**−8.5 LUFS integrated, −1.0 dBFS sample peak, −0.5 dBTP**, drops −7.8 dBFS
-RMS (crest ~7 dB: loud, as club masters are). `drive: 13` with `makeup` 11
-reaches −8.0. At that density a kick-less break sits only ~2.3 dB under the
-drop, so mix breaks lower still.
+(an input), `hold_back` 6 dB, true-peak limiter at −1.0 dBTP. On undertow's
+bus it measured **−8.2 LUFS in the groove, −6.8 in the drop**, true peak
+−1.0 dBTP, drop −8.1 dBFS RMS (crest ~7 dB: loud, as club masters are).
+
+Makeup plus drive is 23 dB into a soft clipper, which flattens a dense bed
+even when it is mixed far down, while the kick pulls the full band down on
+every beat. `hold_back` is what keeps the order right. Undertow's kick-less
+break, 8.5 LU under the groove going in, comes out 1.6 LU over it at
+`hold_back: 0`, 2.8 under at the default 6 and 6.3 under at 10; the groove
+and the drop stay within 0.1. After the last kick the gain takes a few seconds
+to fall. If the kick is quiet or not cabled to `side_l`/`side_r`, the glue may
+never reach 6 dB of reduction and the whole song loses some of that gain:
+tap
+`gr=mast.mc.glue.gr` (its value is dB, so 6 dB of reduction shows as a peak of
++15.6 dBFS). Compare sections in LUFS, not RMS, which
+hid this inversion on undertow (the break read 0.6 dB under in RMS).
 
 ## Colour before the clipper
 

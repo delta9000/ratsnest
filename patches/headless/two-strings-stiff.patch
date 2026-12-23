@@ -142,7 +142,7 @@ mallet -> m_s.in
 m_lvl -> m_s.level
 
 # ---- an E drone of sympathetic strings ----
-drone = sub { file: "../lib/sym-drone.sub", tune: E2 }
+drone = sub { file: "../lib/sym-drone.sub", tune: E2, detune: 0.008 }
 cc -> drone.trig
 d_s = sub { file: "../lib/strip.sub", gain: 1.4 }
 drone -> d_s.in

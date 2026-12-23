@@ -141,12 +141,13 @@ every three beats and are maximally apart in between. Pan them opposite.
 Other useful pairs: `0.75` vs `0.5` (mainstage's arp lattice), `0.25` vs
 `0.375` for a nervous stutter.
 
-**Feedback near self-oscillation.** `feedback: 0.68` with `tone: 2000` is
-about as far as you go before the tail stops decaying. The tone filter is
-what saves you: the darker the feedback path, the higher the feedback can go
-before it screams, because each pass loses top end. `feedback` above 1 self-
-oscillates by design — legitimate as a drone source, but put a `limiter` or
-a `drive { mode: soft }` after it.
+**Feedback near self-oscillation.** Each repeat falls by the feedback in dB
+(0.68 is −3.3 dB, 0.9 is −0.9 dB), and by more in the top end, which the
+`tone` filter darkens on every pass. Any `feedback` below 1 decays. Above 1
+the loop self-oscillates by design and is a legitimate drone source. It does
+not grow without limit: a tanh in the loop settles it near full scale (−2.6 dBFS
+peak at 1.2 after a noise burst, +3.1 dBFS with a ±0.5 tone still feeding
+it), so scale the return down or put a `limiter` after it.
 
 **`reverb` freeze.** `freeze` mutes the input and makes the tank lossless.
 It's a gate, so the base plus cable must land above 0.5:
