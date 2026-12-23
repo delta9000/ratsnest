@@ -1,5 +1,6 @@
 #include "dsl/parser.h"
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <unordered_set>
 #include "dsl/lexer.h"
@@ -171,7 +172,7 @@ class Parser {
       }
     }
     // `a.out_[l, r] -> b.[l, r]` is a cable per pair; a side with no list
-    // takes part in every one.
+    // takes part in every one. `a.in[4, 5]` is in4 and in5.
     if (from.size() > 1 && to.size() > 1 && from.size() != to.size())
       return err(cbl.line, cbl.col, "a cable's two port lists differ in length");
     for (size_t i = 0; i < std::max(from.size(), to.size()); ++i) {
@@ -190,10 +191,17 @@ class Parser {
     ports.clear();
     do {
       next();
-      if (!at(Tok::Ident)) return expect(Tok::Ident, "a port name in '[l, r]'");
-      ports.push_back(next().text);
+      const double n = cur().num;
+      const bool index = at(Tok::Number) && cur().unit == Unit::None && n == std::clamp(std::floor(n), 0.0, 999.0);
+      if (!index && !at(Tok::Ident)) return expect(Tok::Ident, "a port name or number in '[l, r]'");
+      ports.push_back(index ? std::to_string(static_cast<int>(n)) : cur().text);
+      next();
     } while (at(Tok::Comma));
-    return expect(Tok::RBracket, "']' to close the port list");
+    if (!expect(Tok::RBracket, "']' to close the port list")) return false;
+    std::string tail;  // `wall.[l, r].in`
+    if (!dotted(tail)) return false;
+    for (auto& p : ports) p += tail;
+    return true;
   }
 
   // Appends any `.ident` segments to `name`; false (reported) on a bare '.'.

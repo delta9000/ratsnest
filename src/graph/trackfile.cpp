@@ -2,7 +2,6 @@
 // See docs/superpowers/specs/2026-10-21-tracker-design.md §5.
 #include <algorithm>
 #include <cstdlib>
-#include <filesystem>
 #include <string_view>
 #include "graph/subs.h"
 #include "io/trk.h"
@@ -49,10 +48,7 @@ void check_tracks(const dsl::PatchAst& ast, const dsl::ModuleDecl& m, int tracks
 void embed(const dsl::PatchAst& ast, dsl::ModuleDecl& m, const dsl::ParamDecl& pf,
            const std::string& patch_dir, const FileReader& read,
            std::vector<std::string>& files, Diags& errors, Diags& warnings) {
-  const std::filesystem::path dir =
-      m.file.empty() ? std::filesystem::path(patch_dir)
-                     : std::filesystem::path(m.file).parent_path();
-  const std::string path = (dir / pf.value.str).lexically_normal().string();
+  const std::string path = resolve_path(pf.value, decl_dir(m, patch_dir));
   if (std::find(files.begin(), files.end(), path) == files.end()) files.push_back(path);
   std::string text;
   if (!read(path, text)) {

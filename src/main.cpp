@@ -313,7 +313,7 @@ int cmd_check(const std::string& path, int argc, char** argv) {
   ms::graph::PatchBuild b;
   if (!build(path, 48000.0, src, b)) return 1;
   report(path, b.warnings, "warning");
-  take_graph(path, b);
+  if (!b.is_sub) take_graph(path, b);  // a sub sounds through its outputs, not `out`
   std::printf("ok\n");
   return 0;
 }

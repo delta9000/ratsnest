@@ -1,3 +1,5 @@
+#include <filesystem>
+#include <fstream>
 #include <map>
 #include <string>
 #include <vector>
@@ -524,4 +526,123 @@ TEST_CASE("a voice error inside a sub names the sub's file") {
     REQUIRE(!c.ok());
     CHECK(c.errors[0].file == "patches/a.sub");
   }
+}
+
+TEST_CASE("sub: file: and def: may be params of the enclosing sub") {
+  const std::map<std::string, std::string> files = {
+      {"patches/lib/chan.sub",
+       "voice = param { default: \"own.sub\" }\nmain = output {}\nv = sub { file: voice }\nv -> main\n"},
+      {"patches/lib/own.sub", "main = output {}\no = vco { wave: sine }\no -> main\n"},
+      {"patches/mine/saw.sub", "main = output {}\no = vco { wave: saw }\no -> main\n"}};
+  auto e = expand("a = sub { file: \"lib/chan.sub\" }\n"
+                  "b = sub { file: \"lib/chan.sub\", voice: \"mine/saw.sub\" }\n", files);
+  REQUIRE(e.errors.empty());
+  CHECK(find_cfg(*find_mod(e.ast, "a.v.o"), "wave")->value.str == "sine");
+  CHECK(find_cfg(*find_mod(e.ast, "b.v.o"), "wave")->value.str == "saw");
+  CHECK(e.files == std::vector<std::string>{"patches/lib/chan.sub", "patches/lib/own.sub", "patches/mine/saw.sub"});
+
+  auto d = expand("a = sub { file: \"k.sub\", kind: t2 }\n",
+                  {{"patches/k.sub", "kind = param { default: t1 }\nt1 = subdef {}\nt1.o = vco { wave: sine }\n"
+                                     "t2 = subdef {}\nt2.o = vco { wave: saw }\nv = sub { def: kind }\n"}});
+  REQUIRE(d.errors.empty());
+  CHECK(find_cfg(*find_mod(d.ast, "a.v.o"), "wave")->value.str == "saw");
+}
+
+TEST_CASE("sub: a file: param that is missing, a cycle or not a path is reported where it is used") {
+  const std::string chan = "voice = param { default: 1 }\nmain = output {}\nv = sub { file: voice }\nv -> main\n";
+  const std::pair<const char*, const char*> cases[] = {{"\"nope.sub\"", "cannot read subpatch 'patches/nope.sub'"},
+                                                       {"\"lib/chan.sub\"", "cycle at 'patches/lib/chan.sub'"},
+                                                       {"2", "expects a quoted path"}};
+  for (const auto& [arg, want] : cases) {
+    CAPTURE(arg);
+    auto e = expand(("a = sub { file: \"lib/chan.sub\", voice: " + std::string(arg) + " }\n").c_str(),
+                    {{"patches/lib/chan.sub", chan}});
+    REQUIRE(e.errors.size() == 1);
+    CHECK(e.errors[0].msg.find(want) != std::string::npos);
+    CHECK(e.errors[0].file == "patches/lib/chan.sub");
+    CHECK(e.errors[0].line == 3);
+  }
+  auto missing = expand("a = sub { file: \"lib/chan.sub\", voice: \"nope.sub\" }\n", {{"patches/lib/chan.sub", chan}});
+  CHECK(missing.files.back() == "patches/nope.sub");  // watched, so creating it reloads
+}
+
+TEST_CASE("sub: a param named file or def is refused where it is declared") {
+  for (const char* name : {"file", "def"}) {
+    auto e = expand((std::string("main = output {}\n  ") + name + " = param { default: 1 }\n").c_str());
+    REQUIRE(e.errors.size() == 1);
+    CHECK(e.errors[0].line == 2);
+    CHECK(e.errors[0].col == 3);
+    CHECK(e.errors[0].msg.find("can never be set") != std::string::npos);
+  }
+}
+
+TEST_CASE("sub: an input set in braces gets the cable to write instead") {
+  const std::map<std::string, std::string> files = {{"patches/a.sub", "makeup = input {}\nx = output {}\nmakeup -> x\n"}};
+  const std::pair<const char*, const char*> cases[] = {
+      {"5", "5 -> bus.makeup"}, {"400ms", "0.4 -> bus.makeup"}, {"lfo", "lfo -> bus.makeup"}};
+  for (const auto& [arg, want] : cases) {
+    auto e = expand(("bus = sub { file: \"a.sub\", makeup: " + std::string(arg) + " }\n").c_str(), files);
+    REQUIRE(e.errors.size() == 1);
+    CHECK(e.errors[0].msg.find("is an input of sub 'bus'") != std::string::npos);
+    CHECK(e.errors[0].msg.find(want) != std::string::npos);
+  }
+}
+
+namespace {
+// A patch in song/, a sub in lib/ and a sub in lib/deep/, each with its own files.
+struct Tree {
+  std::filesystem::path root = std::filesystem::temp_directory_path() / "ms_subs_paths_test";
+  Tree() {
+    std::filesystem::remove_all(root);
+    write("lib/mid.sub", "s = param { default: \"mid.trk\" }\nmain = output {}\n"
+                         "v = sub { file: \"deep/leaf.sub\", s: s }\nv -> main\n");
+    write("lib/deep/leaf.sub", "s = param { default: \"leaf.trk\" }\nmain = output {}\n"
+                               "t = tracker { file: s }\nw = sampler { file: s }\nt.cva1 -> main\nw -> main\n");
+  }
+  ~Tree() { std::filesystem::remove_all(root); }
+  std::string path(const std::string& name) const { return (root / name).string(); }
+  void write(const std::string& name, const std::string& text) const {
+    std::filesystem::create_directories((root / name).parent_path());
+    std::ofstream(root / name) << text;
+  }
+  void song(const std::string& name) const { write(name, "track a cva\npattern p 1\n| 1\norder p\n"); }
+  // The tracker file the patch `src` loads; the sampler must agree.
+  std::string loaded(const std::string& src) const {
+    auto b = graph::build_patch(src, path("song/p.patch"), 48000.0);
+    REQUIRE(b.compiled.ok());
+    for (const auto& m : b.ast.modules)
+      if (m.type == "sampler") CHECK(find_cfg(m, "file")->value.str == b.files.back());
+    return b.files.back();
+  }
+};
+}  // namespace
+
+TEST_CASE("a path starts at the file it was typed in, through nested subs") {
+  Tree t;
+  for (const char* f : {"song/a.trk", "lib/a.trk", "lib/deep/a.trk", "lib/mid.trk", "lib/deep/leaf.trk", "lib/deep/old.trk"})
+    t.song(f);
+  CHECK(t.loaded("v = sub { file: \"../lib/mid.sub\", s: \"a.trk\" }\nv -> out.in\n") == t.path("song/a.trk"));
+  CHECK(t.loaded("v = sub { file: \"../lib/mid.sub\" }\nv -> out.in\n") == t.path("lib/mid.trk"));
+  CHECK(t.loaded("v = sub { file: \"../lib/deep/leaf.sub\" }\nv -> out.in\n") == t.path("lib/deep/leaf.trk"));
+  CHECK(t.loaded("v = sub { file: \"../lib/mid.sub\", s: \"" + t.path("lib/a.trk") + "\" }\nv -> out.in\n") ==
+        t.path("lib/a.trk"));
+  // Not beside the caller: the place these paths used to start.
+  CHECK(t.loaded("v = sub { file: \"../lib/mid.sub\", s: \"old.trk\" }\nv -> out.in\n") == t.path("lib/deep/old.trk"));
+}
+
+TEST_CASE("a plugin's path starts beside the patch; a name or a path from elsewhere is left alone") {
+  Tree t;
+  t.write("song/synths/x.clap", "not a library");
+  for (const auto& [typed, want] : {std::pair<std::string, std::string>{"synths/x.clap", t.path("song/synths/x.clap")},
+                                    {"No Such Synth", "No Such Synth"},
+                                    {"~/no/such.clap", "~/no/such.clap"}}) {
+    auto b = graph::build_patch("p = plugin { file: \"" + typed + "\" }\np -> out.in\n", t.path("song/p.patch"), 48000.0);
+    REQUIRE(b.compiled.ok());
+    CHECK(find_cfg(*find_mod(b.ast, "p"), "file")->value.str == want);
+  }
+}
+
+TEST_CASE("a build says whether the patch is itself a sub") {
+  CHECK(graph::build_patch("o = vco {}\nx = output {}\no -> x\n", "a.sub", 48000.0).is_sub);
+  CHECK_FALSE(graph::build_patch("o = vco {}\n", "a.patch", 48000.0).is_sub);
 }

@@ -61,6 +61,12 @@ with tempfile.TemporaryDirectory() as tmp:
     (root / "tone.wav").unlink()
     assert str(wav) in run(root, "check", patch).stderr
 
+    # A sub sounds through its outputs; only a patch can leave `out` empty.
+    silent = "nothing is cabled into 'out'"
+    assert silent not in run(root, "check", library / "sample.sub").stderr
+    patch.write_text("o = vco {}\n")
+    assert silent in run(root, "check", patch).stderr
+
     def recorder(destination, value):
         patch.write_text(
             f'r = rec {{ file: "{destination}", secs: 1 }}\n'

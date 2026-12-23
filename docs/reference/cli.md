@@ -29,7 +29,8 @@ Parses, expands subpatches and voice groups, and type-checks the patch
 without running it. Errors print as `file:line:col: error: ...`; a
 misspelled module, port, parameter, enum value or subpatch port comes with
 its closest valid name. A mistake in a `.trk` file reports against that file.
-Warns (without failing) when nothing is cabled into `out`, and about
+Warns (without failing) when nothing is cabled into `out` (not for a file that
+declares `output`s), and about
 patterns never played or notes left ringing in a tracker song
 ([Warnings](tracker-format.md#warnings)). Exits 1 on any
 error. A clean check establishes that the patch is valid, not that it sounds

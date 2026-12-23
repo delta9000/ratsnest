@@ -81,7 +81,12 @@ value needs to move at runtime, make it an `input`.
   `mise run play -- patches/lib/mallet.sub`. Give every sub a demo; it is the
   cheapest test you will ever write.
 - **Unknown keys are compile errors.** A typo in `sub { tunee: A2 }` fails
-  `check` instead of silently doing nothing.
+  `check` instead of silently doing nothing. An `input` is set by a cable
+  (`5 -> bus.makeup`), never in the braces; `check` says so.
+- **A param can hold a file**: a sample, a `.trk`, or a `.sub`
+  (`v = sub { file: voice }`), so one wrapper serves every voice. The path
+  starts at the file it was typed in: the caller's folder for an override, the
+  `.sub`'s for a `default:`. Name it anything but `file` or `def`.
 - **Nesting is fine** (16 deep, cycles rejected), and `sub` composes with
   `voice` groups in both directions.
 - **Saving a `.sub` hot-reloads every patch that includes it.**
