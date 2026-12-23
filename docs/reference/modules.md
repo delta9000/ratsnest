@@ -293,7 +293,9 @@ which keeps loud resonance bounded: a 0.8 sine at the cutoff peaks at 1.7 at
 self-oscillates** with no input into a clean sine of about ±1 on all three
 outputs (THD ≈0.4 % `lp`, 1.3 % `bp`, 4 % `hp`), within ~1 cent of the
 effective cutoff from 55 Hz to 3.5 kHz — at `res: 1` it is a sine oscillator
-played through `v_oct`. Input still mixes in, and a loud input pulls the
+played through `v_oct`. From silence it builds up from −120 dB in a fixed
+number of cycles: about 50 at `res: 1` (0.05 s at 1 kHz, 0.85 s at 55 Hz),
+160 at 0.98; an input starts it sooner. Input still mixes in, and a loud input pulls the
 oscillation's level around. Patch note pitch into `v_oct` for musical
 tracking. Modulate `cutoff` for additive Hz movement, or `v_oct` for
 proportional movement; both remain audio-rate.
@@ -409,7 +411,9 @@ and 2.2 at `res: 1` (a ±4 input: 4.0 / 5.5). Small-signal gain at the cutoff:
 −12 dB at `res: 0`, −4 dB at 0.5, +6 dB at 0.75, +21 dB at 0.9. Above about
 **0.93 it self-oscillates** with no input into a clean sine (THD ≈0.25 %) that
 reaches ±1 at `res: 1`, within 0.5 cent of the effective cutoff — play it as
-an oscillator through `v_oct`. The passband still drops as `res` rises, but
+an oscillator through `v_oct`. From silence it builds up from −120 dB in
+about 50 cycles at `res: 1` (0.05 s at 1 kHz, 0.9 s at 55 Hz), 200 at 0.95,
+and far more right at the edge; an input starts it sooner. The passband still drops as `res` rises, but
 only partly (input gain `1 + 0.6·k·res²` against the loop's `1/(1+k)`): at
 100 Hz, cutoff 1 kHz, −5.6 dB at 0.25 (uncompensated −5.9), −7 dB at 0.5
 (−9.5), −6 dB at 0.75 (−12), −4.5 dB at 0.9 (−13). At `res: 0` it is
@@ -488,7 +492,9 @@ Inputs `in` 0, `time` 0.4 s (`0..10`), `pitch` 0 v/oct, `feedback` 0.35
 (`0..1.2`), equal-power `mix` 0.5, feedback `tone` 8000 Hz (`20..0.45*rate`),
 `slew` 0.1 s (one-pole time constant of the time glide); output `out`.
 Effective time is `time * 2^-pitch` (at least 2 samples). The dark,
-DC-blocked, tanh-saturated feedback can self-oscillate above 1. `tone` sits in
+DC-blocked, tanh-saturated feedback can self-oscillate above 1: what is in the
+line then grows and holds instead of fading, but an empty line stays silent
+until something is played into it. `tone` sits in
 the feedback path only: the first echo is undarkened, later repeats darken. Example: `{ time: 375ms, feedback: .65, mix: 1 }`.
 Mono; for a stereo or ping-pong echo use `echo`.
 
