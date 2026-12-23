@@ -27,8 +27,6 @@ std::string validate(const Config &cfg) {
     if (v.num < 1 || v.num > max || std::floor(v.num) != v.num)
       return "'" + key + "' must be an integer in 1.." +
              std::to_string(static_cast<int>(max));
-    if (key == "division" && v.num != 1 && static_cast<int>(v.num) % 2)
-      return "division must be 1 or even (swing operates on pairs)";
   }
   return {};
 }
@@ -189,11 +187,12 @@ private:
   }
   // Index of the current `division` step within the beat, with every second
   // step of a pair delayed by swing; `local` is the phase within that step.
+  // An odd division has no whole pairs in a beat, so it stays straight.
   int swung_step(double &local) const {
     const double x = phase_ * division_;
     const int pair = static_cast<int>(x / 2);
     const double p = x - 2 * pair;
-    const double split = division_ == 1 ? 1 : 1 + swing_;
+    const double split = division_ % 2 ? 1 : 1 + swing_;
     const bool second = p >= split;
     local = second ? (p - split) / (2 - split) : p / split;
     return 2 * pair + (second ? 1 : 0);

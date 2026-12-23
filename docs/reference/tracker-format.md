@@ -91,7 +91,9 @@ All resolved when the file loads; the ports never change.
   lands, so `arp^2d` is a third above the chord as played. Worked:
   `patches/etudes/scale-steps.patch`.
 - **Note length:** `track hat note len 1` (every note sounds one row), or per
-  cell `C4:3`, `x:2`, `~D4:4`. The gate drops L rows later unless another
+  cell `C4:3`, `x:2`, `~D4:4`. Fractions work (`C4:.5`, `C4:1.5`, `len .5`):
+  any length over 0 up to 4096. The gate drops L rows after the note starts,
+  so a late note keeps its length, unless another
   note, slur or `off` on that track comes first; counted in song rows, so a
   looping layer's note can ring into the next step. No `len` holds.
 - **Chord tones:** `track arp note vel from harm` (an earlier track with
@@ -132,7 +134,9 @@ All resolved when the file loads; the ports never change.
   `1`–`9` hit at vel n/9 (if the track has `vel`), `0` off. `lane brk.cva
   0.3. a.2.` writes one value field instead: `0`–`9` then `a`–`z` are 0..35,
   for slice or degree numbers (`lane brk.vel` reads `0`–`9` as ninths). Lanes and row
-  lines mix; writing the same cell twice is an error.
+  lines mix; writing the same cell twice is an error. A hit lane's track
+  takes note suffixes, for all its hits: `lane snare@.1?.8 ....x...`
+  (`@D` also moves its `0`s).
 - **Bars:** `pattern verse 4x16 bass harm` is four bars of 16 rows (64).
   Its row labels, and `@R` overlays over it, may then be `bar:row`, bar
   from 1 and row from 0: `3:06` is row 38. Plain numbers still work.
@@ -152,11 +156,12 @@ All resolved when the file loads; the ports never change.
 
   | Operation | Effect |
   |---|---|
-  | `rev` | Plays it backwards. Whole notes flip: each keeps its length and starts where it used to end, slurs stay slurs, ramps run the other way. |
+  | `rev` | Plays it backwards. Whole notes flip: each keeps its length and starts where it used to end (on the first of the rows it sounded in, so a `:.5` hit stays on its row), slurs stay slurs, ramps run the other way, a tuplet's notes run backwards. |
   | `rot N` | Moves everything N rows later (earlier if negative), wrapping round. |
+  | `late D` | Moves everything D of a row later, or earlier if negative (-1 to 1): `late .1`. It adds to each cell's own `@`. |
   | `to <track>` | Puts the pattern on another track, which must declare every field the pattern writes, and the same `from` if it uses chord tones. A pattern of several tracks takes as many names, in its order: `to a,b`. |
   | `vel G` | Multiplies every velocity by G (0..1). A note with none written counts as 1. |
-  | `len N` | Makes every note N rows long (1..4096). A copy keeps its source's lengths, not the new track's `len`, so this is how an echo of a long tune is cut short. |
+  | `len N` | Makes every note N rows long (over 0, up to 4096; `len .5`), and spreads every tuplet over N. A copy keeps its source's lengths, not the new track's `len`, so this is how an echo of a long tune is cut short. |
   | `rows A..B` | Keeps rows A to B, both included, as a shorter pattern. `bar:row` works. |
   | `only <track>[,b]` | Keeps those tracks. |
   | `inv <note>` | Turns the tune upside down around that note: by scale steps if a `key` is in force, else by semitones. |
@@ -195,9 +200,12 @@ All resolved when the file loads; the ports never change.
   `patches/tracker/undertow-rules.patch`.
 - **Sub-row timing:** suffixes on a note token, in any order with `:L`.
   `C4@.25` lands the row's change (pitch, gate, values) a quarter of a
-  clock period late (flams, laid-back hits, per-note swing; 0 up to but not
-  1), and `off@.5` cuts a note mid-row. `x*3` ratchets: three hits spread
-  evenly over the rest of the row (1..16). `x?.5` sounds half the time; a
+  row late, `C4@-.25` a quarter early, in the row before it (flams,
+  laid-back or pushed hits, per-note swing; between -1 and 1), and `off@.5`
+  cuts a note mid-row. `x*3` ratchets: three hits spread
+  evenly over the rest of the row (1..16), each held until the next, or
+  with a length under a row for that share of its slot: `x*4:.5` is a
+  staccato roll. `x?.5` sounds half the time; a
   miss keeps the gate low until the track's next note or `x`. The draws come
   from config `seed` (default 1), so renders repeat; rising `reset` rewinds
   them, while a looping song draws fresh each pass. `*N`/`?P` go on notes
@@ -214,7 +222,36 @@ All resolved when the file loads; the ports never change.
   12 | x*4      | x*3@.5       # a snare roll into the next bar
   ```
 
+  An early note at the song's first row, or on the first row after a `reset`,
+  has no row before it and sounds on the edge. The first row after `|:` does
+  sound early each time the song wraps. A note never overtakes the one before
+  it on its track: at the earliest it lands with it, and replaces it. In the
+  first two rows after load, with no row measured yet, a length ending inside
+  a row lasts to the row's end and a tuplet or ratchet plays its first note.
+
   Worked: `patches/tracker/rollcall.patch`.
+- **Late and early tracks:** `track snare note vel late .08` plays everything
+  the track does (notes, `off`s, values, the ends of lengths) that part of a
+  row late; `late -.05` is early. Track, copy (`late D`) and cell (`@D`) add
+  up. A sum of a whole row or more, either way, is an error: write the note
+  on the next row instead. `*N` spreads over the row left after the cell's
+  own `@`, then the track moves it as it is.
+- **Tuplets:** `C4,D4,E4:2` spreads its notes evenly over the cell's length,
+  here a triplet over two rows; without a `:L` they share one row, whatever
+  the track's `len`. No spaces; 2 to 16 of any note token (`C4`, a number,
+  `x`, `~D4`, `t2+12`), `off` for a rest, or `.` to hold the note before:
+  `C4,.,E4` is a shuffle. Suffixes come once, at the end, and are the whole
+  tuplet's: `@D` moves it, `?P` rolls once for all its notes, and `*N` is an
+  error (write `x,x,x`). The cell's values land with the first note. The next
+  note, slur or `off` on the track cuts what is left of it, and the row after
+  holds the last pitch. `^N`, `^Nd`, `inv`, `rekey` and `stretch` treat each
+  note like any other. Chord tones all read the tuplet's own row.
+
+  ```text
+  pattern fill 4 lead snare
+  00 | C4,D4,E4:2 .8 | x,x,x:2 .7   # three in the time of two rows
+  02 | G4,.,F4       | x*4:.5       # long, short; a tight roll
+  ```
 - **Ramps:** a trailing `>` on a `vel`/`cva`/`cvb`/`cvd` value (`.2>`, `A3>`)
   glides linearly, one step per row, to the next value written in that field
   on that track, in this pattern or a later one (an error if none follows).

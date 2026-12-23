@@ -181,8 +181,8 @@ a musical 120 BPM.
 `transport { bpm: 120, beats: 4, bars: 4, division: 4, swing: 0 }` is a shared
 musical clock. BPM counts quarter notes. Config `beats` is quarter notes per bar
 (1..32), `bars` is bars per phrase (1..256), and `division` is subdivisions per
-quarter note (1 or an even integer through 32). Thus 6/8 uses `beats: 3`, and
-`division: 2` produces eighth notes. This is a quarter-note count, not a meter label.
+quarter note (1..32). Thus 6/8 uses `beats: 3`, and
+`division: 2` produces eighth notes, `division: 3` triplets. This is a quarter-note count, not a meter label.
 For 5/8 or 7/8 count eighths instead: `beats: 5` at twice the BPM.
 
 Outputs `clock`, `beat`, `bar`, and `phrase` are **one-sample pulses**, including
@@ -193,7 +193,8 @@ note duration should follow the subdivision. Use `phrase_phase` into an
 `lfo { freq: 0 }` phase input for tempo-locked slow modulation.
 
 Input `swing` clamps to 0..0.75 and delays every second subdivision in a pair;
-0.5 produces a 3:1 pair. Swing is latched at beat boundaries. Downbeats, bars,
+0.5 produces a 3:1 pair. An odd `division` cannot be split into pairs within
+a beat, so it ignores `swing` and stays even. Swing is latched at beat boundaries. Downbeats, bars,
 and phrase duration stay fixed. `run: 0` (or BPM <= 0) stops pulses and gate,
 freezing phase; resume continues there without an extra clock pulse. A gate may
 rise on resume if paused in its high half. Rising `reset` rewinds to the first
