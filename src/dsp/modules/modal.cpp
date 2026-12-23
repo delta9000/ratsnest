@@ -64,13 +64,19 @@ class Modal final : public Module {
     position_step_ = 0.0f;
     fc_ = 0.01f;
     strike_edge_ = RisingEdge{};
+    struck_ = false;
   }
 
   void process(const float* ins, float* outs) override {
-    if (countdown_ == 0) update_block(ins);
-    --countdown_;
-
+    // A strike starts a new block, so it hits a bank already tuned to the
+    // pitch that came with it; at most once per block, which bounds the cost.
     const bool strike = strike_edge_(ins[3]);
+    const bool early = strike && !struck_ && countdown_ > 0;
+    if (countdown_ == 0 || early) {
+      update_block(ins);
+      struck_ = early;
+    }
+    --countdown_;
 
     // The bank is a feedback-free but long-ringing structure; one hostile
     // sample would ring as NaN forever.
@@ -106,6 +112,7 @@ class Modal final : public Module {
     position_step_ = o.position_step_;
     fc_ = o.fc_;
     strike_edge_ = o.strike_edge_;
+    struck_ = o.struck_;
     num_active_ = std::min(o.num_active_, static_cast<int>(modes_.size()));
     countdown_ = 0;  // recompute coefficients for this instance's bank size
   }
@@ -193,6 +200,7 @@ class Modal final : public Module {
   float position_step_ = 0.0f;
   float fc_ = 0.01f;
   RisingEdge strike_edge_;
+  bool struck_ = false;  // this block was started by a strike
 };
 
 std::unique_ptr<Module> make() { return std::make_unique<Modal>(); }

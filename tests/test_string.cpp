@@ -146,6 +146,21 @@ TEST_CASE("string pickup at the middle cancels the second partial") {
   CHECK(std::abs(bin(x, 4800, 9600, 2.0 * w)) < 0.01 * std::abs(bin(x, 4800, 9600, w)));
 }
 
+TEST_CASE("string strike does not depend on the control block") {
+  // The same two notes, the second at a new pitch, slid across the 32-sample grid.
+  auto level = [](int offset) {
+    StringRig s;
+    s.ins[1] = 110.0f;
+    for (int i = 0; i < 640 + offset; ++i) s.tick();
+    s.pluck_and_collect(6050);
+    s.ins[1] = 494.0f;
+    s.ins[5] = 0.4f;
+    return 20.0 * std::log10(rms(s.pluck_and_collect(4800), 0, 4800));
+  };
+  const double ref = level(0);
+  for (int offset = 1; offset < 32; ++offset) CHECK(std::abs(level(offset) - ref) < 0.3);
+}
+
 TEST_CASE("string damping orders decay time; damping 1 sustains") {
   auto tail = [](float damping) {
     StringRig s;

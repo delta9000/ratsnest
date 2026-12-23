@@ -1124,7 +1124,10 @@ entry, or combining with `modes:` is a patch error. The drumkit voices in
 `patches/lib/kit/` are built on this (membrane and metal ratio sets; see
 docs/attribution.md). Bowed and blown textures come from `noise -> vca -> m.in` with slow `vca.cv`.
 Like Rings, it reads `freq`/`v_oct`/`structure`/`brightness`/`damping` every 32
-samples (`position` is ramped per sample; `strike` and `in` are sample-exact);
+samples (`position` is ramped per sample; `strike` and `in` are sample-exact).
+A `strike` also reads them on the spot, at most once per 32 samples, so a hit
+sounds the pitch and tone that arrive with it. Modes still ringing move to the
+new pitch and add to the hit, in or out of phase;
 the fundamental clamps to a quarter of the sample rate (12 kHz at 48 kHz).
 Rings runs at 48 kHz; here the Q ladder is scaled by `rate / 48 kHz` so a
 mode's decay is the same in seconds at every rate.
@@ -1151,7 +1154,8 @@ the loop, up to where the rattle starts; the curved bridge detunes hard, high
 plucks by a few cents (9 flat at 1760 Hz and `structure` 0).
 Like Rings, controls are read every 32 samples and the loop delay, pickup
 position, dispersion and phase compensation are ramped per sample; `strike` and
-`in` are sample-exact.
+`in` are sample-exact, and a `strike` also reads the controls on the spot, at
+most once per 32 samples, so a pluck takes the pitch and tone that arrive with it.
 Away from 48 kHz the loop FIR's rolloff, the pluck burst's level and the pluck
 comb's longest period are rescaled so a pluck sounds the same at any rate.
 

@@ -56,13 +56,21 @@ class StringModule final : public Module {
     curved_bridge_ = 0.0f;
     strike_edge_ = RisingEdge{};
     countdown_ = 0;
+    struck_ = false;
   }
 
   void process(const float* ins, float* outs) override {
-    if (countdown_ == 0) update_block(ins);
+    // A strike starts a new block, so it plucks at the pitch and tone that
+    // came with it; at most once per block, which bounds the cost.
+    const bool strike = strike_edge_(ins[3]);
+    const bool early = strike && !struck_ && countdown_ > 0;
+    if (countdown_ == 0 || early) {
+      update_block(ins);
+      struck_ = early;
+    }
     --countdown_;
 
-    if (strike_edge_(ins[3])) {
+    if (strike) {
       // Effective f0 from the clamped delay: hostile freq cannot request a
       // multi-minute noise burst.
       plucker_.trigger(1.0f / delay_target_, 8.0f * exc_fc_, pos_raw_);
@@ -120,6 +128,7 @@ class StringModule final : public Module {
     curved_bridge_ = o.curved_bridge_;
     strike_edge_ = o.strike_edge_;
     countdown_ = 0;
+    struck_ = o.struck_;
   }
 
  private:
@@ -302,6 +311,7 @@ class StringModule final : public Module {
   float curved_bridge_ = 0.0f;
   RisingEdge strike_edge_;
   int countdown_ = 0;
+  bool struck_ = false;  // this block was started by a strike
 };
 
 std::unique_ptr<Module> make() { return std::make_unique<StringModule>(); }
