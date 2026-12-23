@@ -85,15 +85,15 @@ class Lister {
   void measure(int t) {
     std::vector<Note>& notes = notes_[static_cast<size_t>(t)];
     bool on = false;
-    float end = 0.0f;  // where the last note stopped, if it is not `on`
-    const auto stop = [&](float now) {
-      if (!notes.empty()) notes.back().len = (on ? now : end) - (static_cast<float>(notes.back().row) + notes.back().hit->time());
+    double end = 0.0;  // where the last note stopped, if it is not `on`
+    const auto stop = [&](double now) {
+      if (!notes.empty()) notes.back().len = static_cast<float>((on ? now : end) - when(notes.back().row, *notes.back().hit));
     };
     for (int row = 0; row < p_.song.length(); ++row)
       for (int i = p_.song.hit_at(row, t); i < p_.song.hit_at(row + 1, t); ++i) {
         const TrkHit& h = p_.song.hits[static_cast<size_t>(i)];
         if (!h.note) continue;
-        const float now = static_cast<float>(row) + h.time();
+        const double now = when(row, h);
         if (h.on && h.slot == 0.0f && (h.art || !on || std::abs(h.voct - notes.back().hit->voct) > 1e-4f)) {
           stop(now);
           notes.push_back({row, &h, 0.0f});
@@ -101,8 +101,9 @@ class Lister {
         if (on && !h.on) end = now;
         on = h.on;
       }
-    stop(static_cast<float>(p_.song.length()));
+    stop(p_.song.length());
   }
+  static double when(int row, const TrkHit& h) { return row + static_cast<double>(h.time()); }
 
   std::string range(int t, const std::vector<Note>& notes) const {
     const auto [lo, hi] = std::minmax_element(notes.begin(), notes.end(), [](const Note& a, const Note& b) { return a.hit->voct < b.hit->voct; });
