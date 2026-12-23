@@ -283,11 +283,12 @@ def key_table(op):
 
 
 def velocity_curve():
-    """dB per unit of `vel_depth` (sensitivity 8) at the 64 table steps."""
+    """dB per unit of `vel_depth` (sensitivity 8), flat over each table
+    step's two velocities: exact at every MIDI velocity / 127."""
     pts = []
     for j, t in enumerate(VELOCITY):
-        pts += [2 * j / 127.0, (t - 239) / 16.0 * 6.020599913279624]
-    pts += [1.0, pts[-1]]
+        db = (t - 239) / 16.0 * 6.020599913279624
+        pts += [2 * j / 127.0, db, (2 * j + 1) / 127.0, db]
     return pts
 
 
@@ -479,7 +480,8 @@ def voice_sub(v, source, index):
         "vel = input { default: 1 }",
         "main = output {}",
         "",
-        "op = fm { " + (",\n         ".join(body)) + " }",
+        # `vel` rests at 1: the 0 lets the cable own it.
+        "op = fm { vel: 0,\n         " + (",\n         ".join(body)) + " }",
         "voct -> op.v_oct",
         "gate -> op.gate",
         "vel -> op.vel",
