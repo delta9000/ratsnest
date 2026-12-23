@@ -52,6 +52,45 @@ order |: verse+beat*3       # '|:' = loop point; without one the song ends
   until first written); `cva`/`cvb`/`cvd` take numbers or note names (0
   until written). Note names are uppercase.
   **Every value holds until changed.**
+- **Chord names:** `D3m7` in the note field writes the root there and the
+  chord's other notes to the track's `cva`, `cvb` and `cvd`, exactly as if
+  spelled out, so `^N`, `t1`..`t4` and copies treat it the same. The octave is
+  always written, and a digit never follows it: `G2dom7`, not `G27`. The
+  cell's other values go to the fields that are left, in order:
+
+  ```text
+  track harm note vel cva cvb cvd
+  pattern p 4 harm
+  | D3m7 .8          # D3 .8 F3 A3 C4
+  | ~G2dom7:2        # suffixes and slurs work as on a note
+  ```
+
+  Notes in semitones above the root:
+
+  | Name | Notes | Name | Notes | Name | Notes |
+  |---|---|---|---|---|---|
+  | `maj` | 0 4 7 | `maj6` | 0 4 7 9 | `dom7sus4` | 0 5 7 10 |
+  | `m` | 0 3 7 | `m6` | 0 3 7 9 | `dom7b9` | 0 4 10 13 |
+  | `dim` | 0 3 6 | `dom7` | 0 4 7 10 | `dom7s9` | 0 4 10 15 |
+  | `aug` | 0 4 8 | `maj7` | 0 4 7 11 | `add9` | 0 4 7 14 |
+  | `sus2` | 0 2 7 | `m7` | 0 3 7 10 | `dom9` | 0 4 10 14 |
+  | `sus4` | 0 5 7 | `mmaj7` | 0 3 7 11 | `maj9` | 0 4 11 14 |
+  | `pow` | 0 7 | `m7b5` | 0 3 6 10 | `m9` | 0 3 10 14 |
+  | | | `dim7` | 0 3 6 9 | `dom13` | 0 4 10 21 |
+
+  Ninth chords other than `add9`, and `dom13`, leave out the fifth. Columns
+  left over take the chord's notes again an octave up, so a triad on four
+  columns doubles its root (`C3maj` is C3 E3 G3 C4) and `pow` its root and
+  fifth. More notes than the track has columns is an error. All of the
+  track's `cva`, `cvb` and `cvd` are chord columns here; levels belong in
+  `vel` or `cve`..`cvh`, which a chord never touches.
+- **Tuning:** a note name takes an offset, in `note` and the cv columns:
+  semitones (`C4+7`), cents (`E4-14c`, `C4+1.5c`) or a frequency ratio
+  (`C4+5/4` is a 5/4 above C4, `C4-3/2` a 3/2 below), up to four octaves. The
+  result is a written pitch, so `^N` and `^Nd` move it and it keeps its
+  cents. This is how to write a just chord: `| C4 C4+5/4 C4+3/2`. As bare
+  numbers in cv columns the same pitches would stay put under `^N`. A chord
+  name takes no offset.
 - **Slides:** output `slideN` is 1 while track N's sounding note was slurred
   into (`~D4`) and 0 otherwise, so portamento can follow the slurs themselves
   rather than a flag column; it stays right when a pattern is turned round
@@ -78,12 +117,13 @@ All resolved when the file loads; the ports never change.
 
 - **Transpose** a layer in the order list: `order verse verse^5 bass^-2+beat`
   (semitones, ±48). It moves the note field and any `cva`/`cvb`/`cvd` value
-  written as a note name; numeric levels stay put.
+  written as a note name; plain numbers stay put, since they are levels.
 - **Scale steps:** `riff^2d` moves a layer (or a section) N steps along its
   key's scale instead of N semitones, so it stays in the key: `riff+harm^-2d`
   is a harmony in thirds, `order riff riff^1d riff^2d` a rising sequence. It
   moves the same values `^N` does. A note outside the scale keeps its
-  distance from the scale note below. `^2d^5` does both, steps first, and a
+  distance from the scale note below, and a detuned one (`E4-14c`) counts as
+  its nearest semitone and keeps its cents. `^2d^5` does both, steps first, and a
   section's `^N` carries the scale along: in `verse^2` the steps inside
   `verse` follow the new key. A chord tone moves from where its source
   lands, so `arp^2d` is a third above the chord as played. Worked:
@@ -96,10 +136,31 @@ All resolved when the file loads; the ports never change.
   `note`, optionally `cva`/`cvb`/`cvd`), or two of them: with `from root,harm`
   `t1`..`t4` read `root` and `t5`..`t8` read `harm`. In `arp`'s cells `t1`, `t2`, `t3`,
   `t4` are harm's resolved note, cva, cvb, cvd on that song row (after harm's
-  `^N`), with an optional semitone offset and length: `| t1+12 .8`,
-  `| ~t4-12:2`. They work in the note field (a note; `~t2` slurs) and in
+  `^N`), with an optional offset (semitones, cents or a ratio: `t1+7`,
+  `t1-14c`, `t1+5/4`) and length: `| t1+12 .8`, `| ~t4-12:2`. They work in the note field (a note; `~t2` slurs) and in
   `cva`/`cvb`/`cvd`. One 16-row riff
   then loops under every chord: `order chords+arp`.
+- **Whole chords:** a bare `t` in the note field copies the (first) source's
+  whole chord: `t1` to `note`, `t2`..`t4` to `cva`, `cvb`, `cvd`, for each of
+  those the source has. The track must have them too. An offset moves every
+  note, and the cell's other values go to the fields that are left:
+
+  ```text
+  track harm note cva cvb cvd
+  track stab note vel cva cvb cvd len 1 from harm
+  pattern comp 8 stab
+  2 | t .8
+  5 | t+12 .5
+  ```
+
+- **The next chord:** `n1`..`n4` (`n5`..`n8` for a second source, bare `n`
+  for the whole chord) read like the `t` tones, but from the source's next
+  chord: its first later note, slur or `x` on which `note`, `cva`, `cvb` or
+  `cvd` differs from now, in whichever pattern or section that is. A chord
+  struck again is not a change, nor is a value written without a note. At the
+  song's end they look round the `|:` loop; with no change to come they read
+  the current chord. `| n1-1` is a bass note leading into the next root,
+  `| n` a stab that anticipates the chord.
 - **Overlays:** in a layer group, `name@R` plays once from row R of the step
   (not looping), and its non-empty events replace the earlier layers' on
   the same tracks: `order verse+beat+fill@48`. Only overlays may share
@@ -241,6 +302,14 @@ polyphony per track: patch modules to the CVs (`func` slew for portamento,
 - a pitched note at the end of a pattern with no length that rings on for 16
   rows or more after the pattern, because nothing else plays on its track.
   Give it a length or an `off`. (Drum hits, `x`, are not reported.)
+- a chord that leaves an old note in place: a new note with some of `cva`,
+  `cvb`, `cvd` spelled as pitches, while a later one still holds a pitch from
+  a different chord (`| D3 F3 A3 C4`, then `| E3 G3 B3`). Write that note too,
+  or use a chord name.
+- a layer moved by `^` whose track writes the same cv column both as notes
+  and as plain numbers, since only the notes move.
+
+  The last two are reported once per track.
 
 `ratsnest check song.trk` prints a song's length and each track's range and
 longest note without a patch, and `--notes` lists every note
