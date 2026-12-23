@@ -440,7 +440,8 @@ counter-line in chord degrees through `quant`):
   grid section is unnecessary. Add `|:` only for an endless loop.
 - **Proofread without rendering.** `ratsnest check song.trk` gives the length
   in rows and each track's range and longest note (a note of 200 rows is a
-  missing length); `--notes` lists every note.
+  missing length); `--notes` lists every note. `ratsnest check song.patch`
+  gives the length in seconds, and `render -d song --tail 4s` renders it.
 - **Edit while it plays.** `play` watches the `.trk` files; a save keeps the
   current order step and row. A typo reports `song.trk:line:col` and the last
   good version keeps playing.

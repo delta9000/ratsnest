@@ -249,3 +249,5 @@ set_tests_properties(cli_render_tap_unknown PROPERTIES
 
 add_test(NAME cli_render_files
   COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_render_files.py $<TARGET_FILE:ratsnest>)
+add_test(NAME cli_render_song
+  COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_render_song.py $<TARGET_FILE:ratsnest>)

@@ -28,6 +28,7 @@
 #include "engine/pipewire_out.h"
 #endif
 #include "engine/rt_runner.h"
+#include "engine/song_time.h"
 #include "graph/graph.h"
 #include "graph/subs.h"
 #include "graph/tap.h"
@@ -48,6 +49,9 @@ int usage() {
       "                                      print its length and tracks, or every note\n"
       "  ratsnest render <patch> [options]   offline render to a stereo WAV\n"
       "      -d <dur>          length (default 10s)\n"
+      "      -d song           until every tracker song has ended, or first looped\n"
+      "      -d loop           one pass of the tracker loop, to repeat seamlessly\n"
+      "      --tail <dur>      this much more after -d, for releases and reverb\n"
       "      --start <dur>     begin the take this far in (the skipped part still runs)\n"
       "      -o <file.wav>     output path (default out.wav)\n"
       "      --rate <hz>       sample rate (default 48000)\n"
@@ -313,8 +317,11 @@ int cmd_check(const std::string& path, int argc, char** argv) {
   ms::graph::PatchBuild b;
   if (!build(path, 48000.0, src, b)) return 1;
   report(path, b.warnings, "warning");
-  take_graph(path, b);
+  const auto graph = take_graph(path, b);
   std::printf("ok\n");
+  ms::rt::flush_denormals_on_this_thread();
+  for (const auto& s : ms::engine::measure_songs(*graph))
+    std::printf("%s\n", ms::engine::song_line(s).c_str());
   return 0;
 }
 
@@ -366,8 +373,13 @@ std::string meter(int fill) {
 
 // ---- render -----------------------------------------------------------------
 
+constexpr const char* kSpans[] = {"song", "loop", nullptr};  // what -d takes beside a duration
+constexpr int kLoop = 1;
+
 struct RenderOpts {
   double seconds = 10.0, rate = 48000.0, start_sec = 0.0;
+  int span = -1;      // -d song or -d loop, in kSpans: the trackers give the length
+  double tail = 0.0;  // --tail: this much longer than -d
   std::string out_path = "out.wav";
   double stats_window = 10.0;  // also the window of each --tap's table
   bool stats = false;
@@ -378,7 +390,8 @@ struct RenderOpts {
 
 bool parse_render(int argc, char** argv, RenderOpts& o) {
   for (int i = 3; i < argc; ++i) {
-    if (const char* v = option(argc, argv, i, "-d")) o.seconds = parse_duration(v);
+    if (const char* v = option(argc, argv, i, "-d")) o.span = ms::dsp::enum_index(kSpans, v, -1), o.seconds = parse_duration(v);
+    else if (const char* v = option(argc, argv, i, "--tail")) o.tail = parse_duration(v);
     else if (const char* v = option(argc, argv, i, "-o")) o.out_path = v;
     else if (const char* v = option(argc, argv, i, "--start")) o.start_sec = parse_duration(v);
     else if (const char* v = option(argc, argv, i, "--rate")) { if (!rate_option(v, o.rate)) return false; }
@@ -618,15 +631,40 @@ bool render_files(ms::engine::Engine& engine, const RenderOpts& o, size_t frames
   return true;
 }
 
+// What is wrong with -d, --start and --tail, or "".
+std::string bad_length(const RenderOpts& o) {
+  // Negated so a NaN (an unparsable duration) fails too.
+  if (o.span < 0 && !(o.seconds > 0.0)) return "-d needs a positive duration (90, 90s, 500ms, 2m), song or loop";
+  if (!(o.start_sec >= 0.0 && o.tail >= 0.0)) return "--start and --tail need a duration >= 0 (90, 90s, 500ms, 2m)";
+  if (o.span == kLoop && o.start_sec + o.tail > 0.0)
+    return "-d loop writes exactly one pass; it takes no --start or --tail";
+  return "";
+}
+
+// Sets the start and length of -d song and -d loop from the patch's trackers.
+// "" on success, else what is wrong.
+std::string resolve_span(const std::string& patch, RenderOpts& o, const ms::graph::Graph& g, MidiFeed midi) {
+  if (o.span < 0) return "";
+  const bool loop = o.span == kLoop;
+  const auto songs = ms::engine::measure_songs(g, loop ? 2 : 1, [&](ms::engine::Engine& e, size_t at, size_t n) {
+    midi.deliver(e, at);
+    return midi.span(at, n);
+  });
+  const ms::engine::Span span = ms::engine::render_span(songs, loop, o.rate);
+  for (const auto& w : span.warnings) std::fprintf(stderr, "%s: warning: %s\n", patch.c_str(), w.c_str());
+  if (span.end <= span.start)
+    return loop ? "-d loop: no tracker in the patch loops (its order needs a '|:')"
+                : "-d song: no tracker in the patch has a length";
+  o.start_sec = std::max(span.start, std::round(o.start_sec * o.rate) / o.rate);  // a whole frame, so the end is one
+  o.seconds = span.end - o.start_sec;
+  return o.seconds > 0.0 ? "" : "--start is past the end of the song";
+}
+
 int cmd_render(const std::string& patch, int argc, char** argv) {
   RenderOpts o;
   if (!parse_render(argc, argv, o)) return usage();
-  // Negated so a NaN (an unparsable duration) fails too.
-  if (!(o.seconds > 0.0)) { std::fprintf(stderr, "error: -d needs a positive duration (90, 90s, 500ms, 2m)\n"); return 2; }
-  if (!(o.start_sec >= 0.0)) { std::fprintf(stderr, "error: --start needs a duration >= 0 (90, 90s, 500ms, 2m)\n"); return 2; }
-
-  const std::string bad_tap = ms::graph::check_taps(o.taps);
-  if (!bad_tap.empty()) { std::fprintf(stderr, "error: %s\n", bad_tap.c_str()); return 2; }
+  for (const std::string& bad : {bad_length(o), ms::graph::check_taps(o.taps)})
+    if (!bad.empty()) { std::fprintf(stderr, "error: %s\n", bad.c_str()); return 2; }
 
   std::string src;
   ms::graph::PatchBuild b;
@@ -642,7 +680,11 @@ int cmd_render(const std::string& patch, int argc, char** argv) {
     if (!err.empty()) { std::fprintf(stderr, "error: --midi %s\n", err.c_str()); return 1; }
   }
 
-  const double count = o.seconds * o.rate;
+  ms::rt::flush_denormals_on_this_thread();
+  const std::string span_err = resolve_span(patch, o, engine.graph(), midi);
+  if (!span_err.empty()) { std::fprintf(stderr, "error: %s\n", span_err.c_str()); return 1; }
+  o.seconds += o.tail;
+  const double count = std::round(o.seconds * o.rate);
   if (!(count >= 1 && count <= (UINT32_MAX - 36u) / 8u)) {
     std::fputs("error: duration must fit at least one frame and a stereo RIFF WAV\n", stderr);
     return 2;
@@ -653,8 +695,7 @@ int cmd_render(const std::string& patch, int argc, char** argv) {
   }
   const size_t frames = static_cast<size_t>(count);
   const size_t win = static_cast<size_t>(std::clamp(o.stats_window * o.rate, 1.0, count));
-  ms::rt::flush_denormals_on_this_thread();
-  const size_t skip = static_cast<size_t>(o.start_sec * o.rate);
+  const size_t skip = static_cast<size_t>(std::llround(o.start_sec * o.rate));
   skip_frames(engine, skip, midi);
   const bool rendered = render_files(engine, o, frames, win, midi, skip);
   return !(engine.finish() && rendered);

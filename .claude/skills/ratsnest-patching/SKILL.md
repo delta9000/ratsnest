@@ -47,6 +47,10 @@ mise run check  -- patches/x.patch                       # parse + port validati
 mise run render -- patches/x.patch -d 30s -o /tmp/x.wav --stats 4s
 ```
 
+With a `tracker` in the patch, `check` also prints each song's length; render
+all of it with `-d song --tail 4s`, or one seamless pass of its loop with
+`-d loop`, rather than working the seconds out from the BPM.
+
 `--stats` is your ears: a per-window peak/RMS/DC timeline. Read it as
 
 - **silence** → a `vca` with `gain: 0` and nothing on `cv`, or an envelope
