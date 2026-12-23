@@ -685,7 +685,11 @@ TEST_CASE("trk: mutation fuzz never crashes and always positions its error") {
       "pattern r 4 s\n| t+12 .8\n| n2-1 .5\n| ~n+5/4:1 .2\norder c+r |: c^2d+r\n",
       "track a note vel cva\ntrack b note cva\ntrack m cva\ntrack z note\npattern p 2x4 a m\n| C4 .5 1> | 0>\n5 | x | 1\n"
       "pattern t 1x3 b\n| E4 2\n| x\npattern f 3 a b\n| . .9 | G4 5>\n| D4\n| . . 3> | . 1\npattern l 8 z\n"
-      "section v l+p+t~1:02+f@-2!\norder p*2 |: v+f@2:01*2 l v p+f@4!+f@4^2*3\n"};
+      "section v l+p+t~1:02+f@-2!\norder p*2 |: v+f@2:01*2 l v p+f@4!+f@4^2*3\n",
+      "track a note vel cva\ntrack b note cva\nkey C minor\npattern p 2x3+2 a\n| C4 .5 a>\n1:2 | B4 . 2\n2:1 | x .5> 3>\n3:1 | . .2 1\n"
+      "key C major\npattern q = p^2d^-1 rev stretch 2 rekey rep 2 ^3\nlane a ._x\nlane a.cva ._c\n"
+      "pattern r = p drop vel to b pad 2x5 rows 2:0..2:4\n"
+      "order ((q+r>2~ p>-3%2:p*2)^3*2 p)^-1d\n"};
   const char alphabet[] = "|#.-~x*+:0129 \nCsbvAoffpatternrackorder=^@>tlnesci?%vkyd()!_,/mj7";
   std::uint32_t rng = 0x2545F491u;
   auto next = [&] {
@@ -1494,4 +1498,180 @@ TEST_CASE("trk: overlays, solos and pickups land on time with shifted, short and
 TEST_CASE("trk: the next chord counts one an overlay plays") {
   auto s = ok("track h note cva\ntrack b note from h\npattern c 4 h\n| D3 F3\npattern o 1 h\n| G3 B3\npattern w 4 b\n| n1\norder c+o@2+w\n");
   CHECK(line(s, 1, 0, 1) == "G3");
+}
+
+namespace {
+// Two songs that must sound the same, row for row.
+void same(const std::string& a, const std::string& b) {
+  const TrkSong x = ok(a), y = ok(b);
+  INFO(a << "---\n" << b);
+  REQUIRE(x.rows.size() == y.rows.size());
+  CHECK(x.step_pattern.size() == y.step_pattern.size());
+  for (size_t i = 0; i < x.rows.size(); ++i) {
+    INFO("row " << i / static_cast<size_t>(x.tracks) << " track " << i % static_cast<size_t>(x.tracks));
+    CHECK(x.rows[i].voct == doctest::Approx(y.rows[i].voct));
+    CHECK(x.rows[i].vel == doctest::Approx(y.rows[i].vel));
+    CHECK(x.rows[i].cva == doctest::Approx(y.rows[i].cva));
+    CHECK(x.rows[i].on == y.rows[i].on);
+    CHECK(x.rows[i].retrig == y.rows[i].retrig);
+  }
+}
+
+const std::string kChords =
+    "track h note vel cva\ntrack b note cva from h\ntrack k note\nkey C minor\n"
+    "pattern c 8 h\n| C3 .8 Eb3\n4 | F3 .5 2\npattern t 4 b\n| t1 t2+1\n2 | G3 .3\n";
+
+}  // namespace
+
+TEST_CASE("trk: a copy transposes as the order list does") {
+  for (const std::string by : {"^-12", "^2d", "^2d^5", "^5^2d"}) {
+    same(kChords + "pattern q = c" + by + "\norder q\n", kChords + "order c" + by + "\n");
+    same(kChords + "pattern q = c rev " + by + "\norder q\n", kChords + "pattern q = c rev\norder q" + by + "\n");
+  }
+  same(kChords + "pattern q = t^3\norder c+q\n", kChords + "order c+t^3\n");  // chord tones: an offset
+  fails(kChords + "pattern q = t^2d\n", 11, 13, "put it on the layer in the order list");
+  fails(kChords + "pattern q = c rev ^60\n", 11, 19, "transpose must be");
+  fails(kChords + "pattern q = c~\n", 11, 13, "'^N' and '^Nd' only");
+  fails(kChords + "pattern q = c>2\n", 11, 13, "'rot N' here");
+  fails(kChords + "pattern q = d^2\n", 11, 13, "unknown pattern 'd'");
+}
+
+TEST_CASE("trk: rep and pad lengthen a copy") {
+  same(kChords + "pattern q = c rep 3\norder q\n", kChords + "pattern l 24 k\norder l+c\n");
+  auto s = ok(kChords + "pattern q = c len 2 pad 12\norder q c\n");
+  CHECK(s.length() == 20);
+  CHECK(at(s, 4, 0).on);
+  CHECK_FALSE(at(s, 8, 0).on);
+  // Bars go on: 2x4 repeated is 4x4, padded by 6 is 4 4 4 2.
+  const std::string h = "track a note\npattern p 2x4\n| C4\n";
+  CHECK(at(ok(h + "pattern q = p rep 2\n4:01 | D4\norder q\n"), 13, 0).retrig);
+  CHECK(at(ok(h + "pattern q = p pad 14\n4:01 | D4\norder q\n"), 13, 0).retrig);
+  CHECK(at(ok(h + "pattern q = p pad 2x7\n2:06 | D4\norder q\n"), 13, 0).retrig);
+  fails(h + "pattern q = p pad 14\n4:02 | D4\n", 5, 1, "rows 0..1)");
+  fails(h + "pattern q = p pad 4\n", 4, 19, "already has 8 rows");
+  fails(h + "pattern q = p pad 0\n", 4, 19, "row count");
+  fails(h + "pattern q = p rep 129\n", 4, 19, "1024 rows");
+  fails(h + "pattern q = p rep\n", 4, 15, "needs a value");
+  fails(h + "pattern q = p rows 4..9\n", 4, 20, "'pad N' first adds empty rows");
+  fails(h + "pattern q = p rows 1:00..3:00\n", 4, 26, "'rep N' repeats");
+}
+
+TEST_CASE("trk: name>N plays a layer N rows later, as its rot copy") {
+  const std::string h = "track a note vel\ntrack b note\npattern l 14 b\n| C2\npattern l3 14 b\n3 | C2\npattern p 4 a\n| C4 .5\n1 | D4>\n2 | x .9\n";
+  const std::string g = "track a note vel\ntrack b note\npattern l 14 b\n| C2\npattern p 4 a\n| C4 .5\n1 | D4\n2 | x .9\n"
+                        "pattern o 4 a\n| E4\npattern r = p rot 3\npattern ro = o rot 3\n";
+  fails(h, 9, 5, "not a note");  // `>` is a ramp only on values
+  for (const auto& [mark, copy] : {std::pair<std::string, std::string>{"l+p>3", "l+r"}, {"l+p>-1", "l+r"}, {"l+p>3^2", "l+r^2"},
+                                   {"l+p>3~ l^1+p>3~", "l+r~ l^1+r~"}, {"l+p>7%2:o", "l+r%2:ro"}, {"l+p%2:-", "l+p>4%2:-"}})
+    same(g + "order " + mark + "\n", g + "order " + copy + "\n");
+  auto r = parse_trk(g + "order p>3*2 p l+r%2:ro\n");
+  REQUIRE(r.ok());
+  CHECK(r.warnings.empty());
+  CHECK(r.pattern_names == std::vector<std::string>{"l", "p", "o", "r", "ro"});
+  CHECK(r.song.step_pattern == std::vector<int>{1, 1, 1, 0});
+  same(g + "section s l+p>3\norder s\n", g + "order l+r\n");
+  fails(g + "order l+p@2>3\n", 13, 10, "'rot N' copy");
+  fails(g + "order l+p>x\n", 13, 10, "N rows later");
+  fails(g + "section s l+p\norder s>2\n", 14, 7, "cannot take '>'");
+}
+
+TEST_CASE("trk: a group transposes what is in it") {
+  const std::string h = kChords + "section s c+t^1\n";
+  same(h + "order (c^1 s*2)^3\n", h + "order c^4 s^3*2\n");
+  same(h + "order (c s)^3*2\n", h + "order c^3 s^3 c^3 s^3\n");
+  same(h + "order (c s)*2^3\n", h + "order c^3 s^3 c^3 s^3\n");
+  same(h + "order ((c s)^1d c)^1d^2\n", h + "order c^2d^2 s^2d^2 c^1d^2\n");
+  fails(h + "order (c c)^x\n", 12, 12, "transpose must be");
+  fails(h + "order (c c)+t\n", 12, 10, "cannot be a layer");
+}
+
+TEST_CASE("trk: drop leaves out fields a new track lacks") {
+  auto s = ok(kChords + "pattern q = c drop vel,cva to k\norder c+q\n");
+  CHECK(line(s, 2, 0, 8) == line(s, 0, 0, 8));
+  s = ok(kChords + "pattern q = c drop vel\norder q\n");
+  CHECK(at(s, 0, 0).vel == 1.0f);
+  CHECK(at(s, 4, 0).cva == 2.0f);
+  fails(kChords + "pattern q = c to k\n", 11, 18, "no vel,cva field, which this pattern writes (leave it out: 'drop vel,cva to k')");
+  fails(kChords + "pattern q = c drop note\n", 11, 20, "takes value fields");
+  fails(kChords + "pattern q = c drop vel,cvb\n", 11, 24, "no track of this pattern has a cvb");
+}
+
+TEST_CASE("trk: a stretched ramp still steps every row") {
+  const std::string h = "track a cva\npattern p 6\n| 0>\n2 | 1\n5 | 4>\npattern e 1\n| 8\n";
+  auto s = ok(h + "pattern q = p stretch 4\norder q e\n");
+  for (int r = 0; r <= 8; ++r) CHECK(at(s, r, 0).cva == doctest::Approx(static_cast<float>(r) / 8.0f));
+  CHECK(at(s, 19, 0).cva == 1.0f);
+  for (int r = 20; r <= 24; ++r) CHECK(at(s, r, 0).cva == doctest::Approx(static_cast<float>(r - 16)));  // out of the pattern
+  s = ok("track a cva\npattern p 6\n| 0>\n4 | 4\npattern q = p rev stretch 2\npattern c = p rows 0..2 stretch 2\norder q c\n");
+  CHECK(at(s, 2, 0).cva == 4.0f);
+  for (int r = 2; r <= 10; ++r) CHECK(at(s, r, 0).cva == doctest::Approx(5.0f - static_cast<float>(r) * .5f));
+  CHECK(at(s, 12 + 3, 0).cva == doctest::Approx(1.5f));
+  CHECK(at(s, 12 + 5, 0).cva == 2.0f);  // cut off: holds
+}
+
+TEST_CASE("trk: rekey keeps a raised note the new scale has") {
+  const std::string h = "track a note\nkey C minor\npattern p 4\n| C4\n| B3\n| Bb3\n| E4\nkey C major\npattern m = p rekey\nkey D major\npattern d = p rekey\norder m d\n";
+  CHECK(line(ok(h), 0, 0, 8) == "C4 B3 B3 E4 D4 Cs4 Cs4 Fs4");
+  // Outside both scales: the distance from the scale note below, as before.
+  CHECK(line(ok("track a note\nkey C minor\npattern p 1\n| Fs4\nkey C major\npattern m = p rekey\norder m\n"), 0, 0, 1) == "Fs4");
+}
+
+TEST_CASE("trk: bars of several sizes") {
+  const std::string h = "track a note\ntrack b note\npattern p 2x3+5 a\n2:02 | C4\n3:04 | D4\npattern f 1 b\n| E4\n";
+  CHECK(at(ok(h + "order p\n"), 5, 0).retrig);
+  auto s = ok(h + "order p+f@3:01\n");
+  CHECK(s.length() == 11);
+  CHECK(at(s, 7, 1).retrig);
+  CHECK(at(ok(h + "pattern q = p rows 2:00..3:04\n2:00 | E4\norder q\n"), 3, 0).retrig);
+  CHECK(at(ok(h + "pattern q = p stretch 2\n5:00 | E4\norder q\n"), 12, 0).retrig);  // 3 3 3 3 5 5
+  CHECK(at(ok(h + "pattern q = p rev\n2:00 | E4\norder q\n"), 5, 0).retrig);          // 5 3 3
+  fails(h + "pattern q = p rows 1..5\n1:00 | .\n", 9, 1, "has no bars");
+  fails(h + "pattern q 2x3+5 a\n2:03 | C4\n", 9, 1, "bars 1..3, rows 0..2)");
+  for (const char* bad : {"2x3+", "+4", "3x", "x4", "600+600", "1024x1024", "1000x99999999", "4x+2"})
+    fails(h + "pattern q " + bad + " a\n", 8, 11, "3x14+18");
+  fails(h + "pattern q 11 a\n1:00 | C4\n", 9, 1, "has no bars");
+}
+
+TEST_CASE("trk: _ in a lane empties, letters in a row are slices") {
+  const std::string h = "track a note vel cva\npattern p 4\n| C4 .5 3\n1 | D4 .6 4\n";
+  auto s = ok(h + "pattern q = p\nlane a _..5\nlane a.cva ._\norder q\n");
+  CHECK_FALSE(at(s, 0, 0).on);
+  CHECK(at(s, 1, 0).cva == 0.0f);
+  CHECK(at(s, 1, 0).vel == doctest::Approx(.6f));
+  CHECK(at(s, 3, 0).retrig);
+  same(h + "pattern q = p\n| . _ _\norder q\n", h + "pattern q = p\nlane a.vel _\nlane a.cva _\norder q\n");
+  fails(h + "lane a _\n", 5, 8, "already written");
+  fails(h + "lane a.cva _\n", 5, 12, "already written");
+  s = ok("track a note cva\npattern p 4\n| C4 a>\n2 | . c\n3 | . z\norder p\n");
+  CHECK(at(s, 0, 0).cva == 10.0f);
+  CHECK(at(s, 1, 0).cva == 11.0f);
+  CHECK(at(s, 3, 0).cva == 35.0f);
+  fails("track a note vel\npattern p 4\n| C4 a\n", 3, 6, "not a number or note name for vel");
+  fails("track a note cva\npattern p 4\n| a\n", 3, 3, "not a note");
+}
+
+TEST_CASE("trk: an x before any pitch is reported on pitched tracks") {
+  const auto w = [](const std::string& t) {
+    auto r = parse_trk(t);
+    REQUIRE(r.ok());
+    return r.warnings;
+  };
+  const std::string h = "track h note\ntrack b note from h\npattern c 4 h\n| C3 \npattern x 4 b\nlane b x.x.\n";
+  auto got = w(h + "order c+x*2\n");
+  REQUIRE(got.size() == 1);
+  CHECK(got[0].line == 6);
+  CHECK(got[0].msg.find("track 'b' sounds before any pitch") != std::string::npos);
+  CHECK(w(h + "pattern y 4 b\n| t1\norder c+y c+x\n").empty());
+  const std::string d = "track d note\npattern x 2\nlane d xx\n";
+  CHECK(w(d + "order x\n").empty());  // a drum
+  CHECK(w(d + "pattern y 2\n| C3:1\norder x y\n").size() == 1);
+}
+
+TEST_CASE("trk: copies, groups and shifted layers move tuplets and early notes too") {
+  const std::string h = "track a note vel\ntrack b note\npattern p 2\n| A3,B3 .5\n| C4@-.25\n";
+  CHECK(heard(ok(h + "pattern q = p^2 drop vel only a to b\norder q\n"), 1) == "0c 0.5e 0.75f");
+  CHECK(heard(ok(h + "order (p p^1)^2\n")) == "0c 0.5e 0.75f 2d 2.5f 2.75g");
+  CHECK(heard(ok(h + "pattern q = p rot 1\norder q\n")) == heard(ok(h + "order p>1\n")));
+  // A shifted free line comes in on its own row N, of the shifted pattern.
+  CHECK(heard(ok("track k note\ntrack a note\npattern bar 2 k\n| x\npattern s 3 a\n| A3\n| B3\n| C4\norder bar bar+s~1>1\n"), 1) == "2a 3c");
 }

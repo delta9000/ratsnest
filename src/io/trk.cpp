@@ -58,10 +58,11 @@ using Tones = std::array<float, 4 * kTones + 1>;
 // `tuplet` holds the notes of `C4,D4,E4`, spread over `len`; v[kNote] is then
 // the last pitch among them, the one held after it.
 // Bit f of `copied`: the field came with a copied pattern, so a cell written
-// here may replace it. Bit f of `ramp`: v[f] glides to the song's next value.
+// here may replace it. Bit f of `ramp`: v[f] glides to the song's next value;
+// of `slope`: it is one row of a ramp that goes on to the next row's value.
 struct Event {
   Kind kind = Kind::None;
-  Bits set = 0, pitch = 0, copied = 0, ramp = 0;
+  Bits set = 0, pitch = 0, copied = 0, ramp = 0, slope = 0;
   float len = 0.0f;
   std::uint8_t tone[kFieldCount] = {};
   float v[kFieldCount] = {};
@@ -103,18 +104,37 @@ void flip(std::vector<Event>& t, bool slurred) {
   }
 }
 
+// Leaves field `f` of `e` as if it had never been written.
+void wipe(Event& e, int f) {
+  for (Bits* const b : {&e.set, &e.pitch, &e.copied, &e.ramp, &e.slope}) *b = static_cast<Bits>(*b & ~(1u << f));
+  e.tone[f] = 0;
+}
+// Fills the `n - 1` rows between `a` and the value `b` of field `f` on a ramp;
+// rows are `w` events apart.
+void slope(Event* a, const Event& b, size_t w, size_t n, int f) {
+  const unsigned bit = 1u << f;
+  for (size_t k = 0; k < n; ++k) {
+    Event& e = a[k * w];
+    e.v[f] = a->v[f] + (b.v[f] - a->v[f]) * static_cast<float>(k) / static_cast<float>(n);
+    e.set = static_cast<Bits>(e.set | bit);
+    e.slope = static_cast<Bits>(e.slope | bit);
+    if (k) e.pitch = static_cast<Bits>(e.pitch | (a->pitch & b.pitch & bit));
+  }
+}
+
 struct Pattern {
   std::string name;
   int rows = 0;
   std::vector<int> tracks;
   std::vector<Event> ev;  // row * tracks.size() + column
-  int bar = 0;            // rows per bar (`4x16`); 0: no bars
+  std::vector<int> bars = {};  // the rows of each bar (`4x16`, `3x14+18`); none: no bars
   int key = -1;           // the `key` in force where it was written; -1: none
   int line = 0;
   bool used = false;      // an order list, a section or a copy names it
   bool rang = false;      // its last note left ringing has been reported
   bool moved = false;     // some layer transposes it
   bool cut = false, led = false;  // a pickup that fell before the song, or sounded whole
+  int of = -1;            // the pattern this is a `name>N` of; -1: written in the file
 };
 // `key E minor`: the root in semitones from A, and the scale's semitones
 // above it, rising from 0.
@@ -162,7 +182,8 @@ float scale_move(float v, int n, const Key& k) {
 // `at` is the `@R` text (col 0: none). `outer` is a section's `^N`, which
 // moves written pitches but not chord tones: those follow their source.
 // `free` is the column of a `~` (0: none), `enter` its `N`, `solo` the column
-// of a `!`. `every` and `alt` are `%N:alt`.
+// of a `!`. A group's `)^N` counts as a section's. `every` and `alt` are
+// `%N:alt`.
 struct Spec {
   Tok name;
   int shift = 0;
@@ -172,6 +193,7 @@ struct Spec {
   bool in_section = false;
   int steps = 0, outer_steps = 0, solo = 0;
   Tok enter{{}, 0};
+  int later = 0;  // `>N`
 };
 // `at`: the step row a one-shot overlay starts on; -1 loops within the
 // step; kFree loops on the song row, so its phase carries across steps.
@@ -231,6 +253,8 @@ struct Voice {
   int until[kFieldCount] = {};
   float low = 0.0f;
   size_t at = 0;
+  bool tuned = false;  // a pitch has been heard
+  int blind = 0;       // the line of an `x` heard before that (0: none)
 };
 float& field_of(TrkRow& s, int f) {
   float* const v[kFieldCount] = {&s.voct, &s.vel, &s.cva, &s.cvb, &s.cvd, &s.cve, &s.cvf, &s.cvg, &s.cvh};
@@ -378,7 +402,8 @@ class Parser {
       auto& fields = out_.track_fields.emplace_back();
       for (int f : t.fields) fields.emplace_back(kFields[f]);
     }
-    for (const auto& p : pats_) out_.pattern_names.push_back(p.name);
+    for (const auto& p : pats_)
+      if (p.of < 0) out_.pattern_names.push_back(p.name);
     return std::move(out_);
   }
 
@@ -497,7 +522,7 @@ class Parser {
     keys_.push_back(std::move(k));
   }
 
-  // pattern <name> <rows|BARSxROWS> [<track>...]
+  // pattern <name> <rows|BARSxROWS[+...]> [<track>...]
   void pattern(const std::vector<Tok>& t) {
     if (tracks_.empty()) return err(t[0], "declare tracks before patterns ('track <name> <fields>')");
     if (t.size() < 3) return err(t[0], "pattern needs a name and a row count");
@@ -522,14 +547,15 @@ class Parser {
     next_row_ = 0;
   }
 
-  // pattern <name> = <source> [<operation> [<value>]]...
+  // pattern <name> = <source>[^N] [<operation> [<value>] | ^N]...
   // The operations apply left to right to a copy of the source.
   void derive(const std::vector<Tok>& t) {
     if (t.size() < 4) return err(t[2], "'=' needs a source pattern ('pattern back = riff rev')");
-    const int id = find_named(pats_, t[3].s);
+    const Spec from = spec(t[3]);
+    const int id = find_named(pats_, from.name.s);
     if (id < 0)
-      return err(t[3], "unknown pattern '" + std::string(t[3].s) + "' (a source pattern is declared earlier)" +
-                           hint(pats_, t[3].s));
+      return err(t[3], "unknown pattern '" + std::string(from.name.s) + "' (a source pattern is declared earlier)" +
+                           hint(pats_, from.name.s));
     const int line = line_;
     for (const Ramp& rp : ramps_) ramp(rp);  // every pattern so far is complete
     ramps_.clear();
@@ -540,8 +566,10 @@ class Parser {
     p.line = line_;
     p.used = false;
     settle(p);
+    move(t[3], from, p);
     for (size_t i = 4; i < t.size() && out_.errors.empty(); ++i) {
       if (t[i].s == "rev") reverse(t[i], p);
+      else if (t[i].s[0] == '^') move(t[i], spec(t[i]), p);
       else if (t[i].s == "rekey") rekey(t[i], p);
       else operation(t, i++, p);
     }
@@ -556,14 +584,32 @@ class Parser {
     static constexpr std::pair<std::string_view, Op> kOps[] = {
         {"rot", &Parser::rotate}, {"late", &Parser::delay}, {"to", &Parser::retrack},  {"vel", &Parser::soften},
         {"len", &Parser::relength}, {"rows", &Parser::excerpt}, {"only", &Parser::only},
-        {"inv", &Parser::invert}, {"stretch", &Parser::stretch}};
+        {"inv", &Parser::invert}, {"stretch", &Parser::stretch}, {"rep", &Parser::replay}, {"pad", &Parser::pad}, {"drop", &Parser::drop}};
     for (const auto& [name, fn] : kOps) {
       if (t[i].s != name) continue;
-      if (i + 1 == t.size()) return err(t[i], "'" + std::string(name) + "' needs a value ('rot 3' rows, 'late .1' of a row, 'to <track>', 'vel .5', 'len 2' rows, 'rows 4..7', 'only <track>', 'inv E4', 'stretch 2')");
+      if (i + 1 == t.size()) return err(t[i], "'" + std::string(name) + "' needs a value ('rot 3' rows, 'late .1' of a row, 'to <track>', 'vel .5', 'len 2' rows, 'rows 4..7', 'only <track>', 'inv E4', 'stretch 2', 'rep 4', 'pad 32' rows, 'drop vel')");
       return (this->*fn)(t[i + 1], p);
     }
-    err(t[i], "unknown pattern operation '" + std::string(t[i].s) + "' (operations: rev, rekey, rot, late, to, vel, len, rows, only, inv, stretch)" +
-                  dsl::did_you_mean(t[i].s, {"rev", "rekey", "rot", "late", "to", "vel", "len", "rows", "only", "inv", "stretch"}));
+    err(t[i], "unknown pattern operation '" + std::string(t[i].s) + "' (operations: rev, rekey, rot, late, to, vel, len, rows, only, inv, stretch, rep, pad, drop, ^N, ^Nd)" +
+                  dsl::did_you_mean(t[i].s, {"rev", "rekey", "rot", "late", "to", "vel", "len", "rows", "only", "inv", "stretch", "rep", "pad", "drop"}));
+  }
+
+  // `^N`, `^Nd`: written pitches move as under the same mark in the order list.
+  void move(const Tok& t, const Spec& by, Pattern& p) {
+    if (t.s.find_first_of("@~!%>") != std::string_view::npos)
+      return err(t, "a copy takes '^N' and '^Nd' only (theme^-12 rev); '@', '~', '!' and '%' go in the order list, and '>N' is 'rot N' here");
+    for (Event& e : p.ev)
+      if (!move(e, by, p.key))
+        return err(t, "'^Nd' on a copy moves written notes; this pattern uses chord tones (put it on the layer in the order list: 'name^2d', or offset them in semitones: '^3')");
+  }
+  // False if `e` would step a chord tone.
+  bool move(Event& e, const Spec& by, int key) const {
+    for (int f = kNote; f < kFieldCount; ++f) {
+      if (!((e.pitch >> f) & 1u)) continue;
+      if (by.steps && e.tone[f]) return false;
+      e.v[f] += static_cast<float>(by.shift) / 12.0f + (by.steps ? scale_move(e.v[f], by.steps, keys_[static_cast<size_t>(key)]) : 0.0f);
+    }
+    return std::all_of(e.tuplet.begin(), e.tuplet.end(), [&](Event& n) { return move(n, by, key); });
   }
 
   // The values in force on each row of column `c`, as if the pattern looped.
@@ -613,6 +659,7 @@ class Parser {
     std::vector<Event> out(p.ev.size());
     for (size_t c = 0; c < p.tracks.size(); ++c) reverse(p, c, out);
     p.ev = std::move(out);
+    std::reverse(p.bars.begin(), p.bars.end());
   }
 
   static void reverse(const Pattern& p, size_t c, std::vector<Event>& out) {
@@ -629,6 +676,7 @@ class Parser {
       if (sounds(e)) {
         const size_t gap = next - r, len = e.len > 0 ? std::min(static_cast<size_t>(std::ceil(e.len)), gap) : gap;
         Event o = e;
+        o.slope = 0;
         carry(o, h[r + len - 1], kAllFields);
         o.len = e.len > 0 ? std::min(e.len, static_cast<float>(gap)) : static_cast<float>(gap);
         o.kind = attack(o);
@@ -646,6 +694,13 @@ class Parser {
       next = r;
     }
     if (!any) carry(out[c], h[rows - 1], kAllFields);
+    for (size_t r = 0; r < rows; ++r) {  // a ramp from row r to the next runs back from that one
+      const Bits on = p.ev[r * w + c].slope;
+      Event& o = out[(2 * rows - 2 - r) % rows * w + c];
+      carry(o, h[(r + 1) % rows], on);
+      carry(out[(rows - 1 - r) * w + c], h[r], on);
+      o.slope = static_cast<Bits>(o.slope | on);
+    }
   }
 
   // `rot N`: everything N rows later (earlier if negative), wrapping round.
@@ -653,6 +708,9 @@ class Parser {
     int n = 0;
     if (!to_int(t.s, -kTrkMaxPatternRows, kTrkMaxPatternRows, n))
       return err(t, "rot must be a row count in -1024..1024 (positive is later)");
+    later(p, n);
+  }
+  static void later(Pattern& p, int n) {
     const int first = ((-n % p.rows) + p.rows) % p.rows;  // the row that becomes row 0
     std::rotate(p.ev.begin(), p.ev.begin() + first * static_cast<std::ptrdiff_t>(p.tracks.size()), p.ev.end());
   }
@@ -677,6 +735,7 @@ class Parser {
     if (ids.size() != p.tracks.size())
       return err(t, "'to' names a track for each of the pattern's; '" + p.name + "' has " + std::to_string(p.tracks.size()) +
                         " ('to a,b', or pick some first with 'only')");
+    if (!holds(t, p, ids)) return;
     for (size_t i = 0; i < p.ev.size(); ++i) {
       const size_t c = i % ids.size();
       if (!accepts(t, p.ev[i], tracks_[static_cast<size_t>(p.tracks[c])], tracks_[static_cast<size_t>(ids[c])])) return;
@@ -684,18 +743,48 @@ class Parser {
     p.tracks = ids;
   }
 
+  // Whether tracks `ids` have every field that `p` writes for them; the error
+  // says what to drop.
+  bool holds(const Tok& t, const Pattern& p, const std::vector<int>& ids) {
+    unsigned lacks = 0;  // bit f: field f
+    for (size_t i = 0; i < p.ev.size(); ++i)
+      for (int f = kNote; f < kFieldCount; ++f)
+        if (written(p.ev[i], f) && !has(tracks_[static_cast<size_t>(ids[i % ids.size()])], f)) lacks |= 1u << f;
+    if (!lacks) return true;
+    const std::string to(t.s), names = fields_in(lacks);
+    return err(t, "track '" + to + "' has no " + names + " field, which this pattern writes" +
+                      (lacks & 1u ? "" : " (leave it out: 'drop " + names + " to " + to + "')")), false;
+  }
+  static std::string fields_in(unsigned mask) {
+    std::string out;
+    for (int f = kNote; f < kFieldCount; ++f)
+      if ((mask >> f) & 1u) out += (out.empty() ? "" : ",") + std::string(kFields[f]);
+    return out;
+  }
+
+  // `drop <field>[,<field>...]`: every track of the pattern without those values.
+  void drop(const Tok& t, Pattern& p) {
+    for (size_t at = 0; at <= t.s.size();) {
+      const size_t comma = std::min(t.s.find(',', at), t.s.size());
+      const Tok n{t.s.substr(at, comma - at), t.col + static_cast<int>(at)};
+      const int f = static_cast<int>(std::find(std::begin(kFields) + 1, std::end(kFields), n.s) - std::begin(kFields));
+      if (f == kFieldCount) return err(n, "'drop' takes value fields: vel, cva, cvb, cvd, cve, cvf, cvg, cvh (drop cva,cvb)");
+      if (std::none_of(p.tracks.begin(), p.tracks.end(), [&](int id) { return has(tracks_[static_cast<size_t>(id)], f); }))
+        return err(n, "no track of this pattern has a " + std::string(n.s) + " field");
+      for (Event& e : p.ev) wipe(e, f);
+      at = comma + 1;
+    }
+  }
+
   // Whether event `e` of track `from` can play on track `to`.
   bool accepts(const Tok& t, const Event& e, const Track& from, const Track& to) {
     if (!blank(e) && !near(t, to, e.delay)) return false;
     for (const Event& n : e.tuplet)
       if (!accepts(t, n, from, to)) return false;
-    for (int f = kNote; f < kFieldCount; ++f) {
-      if (!written(e, f)) continue;
-      if (!has(to, f)) return err(t, "track '" + to.name + "' has no " + kFields[f] + " field, which this pattern writes"), false;
+    for (int f = kNote; f < kFieldCount; ++f)
       if (e.tone[f] && to.src != from.src)
         return err(t, "this pattern uses chord tones, so track '" + to.name + "' needs the same source as '" + from.name +
                           "' (from " + tracks_[static_cast<size_t>(from.src[0])].name + ")"), false;
-    }
     return true;
   }
 
@@ -711,14 +800,57 @@ class Parser {
     const size_t dots = std::min(t.s.find(".."), t.s.size());
     int a = 0, b = 0;
     if (dots == t.s.size()) return err(t, "rows needs a first and a last row (rows 4..7, rows 2:00..2:15)");
-    if (!to_row({t.s.substr(0, dots), t.col}, p, a)) return;
-    if (!to_row({t.s.substr(dots + 2), t.col + static_cast<int>(dots) + 2}, p, b)) return;
+    const char* const more = "; 'pad N' first adds empty rows, 'rep N' repeats the pattern";
+    if (!to_row({t.s.substr(0, dots), t.col}, p, a, more)) return;
+    if (!to_row({t.s.substr(dots + 2), t.col + static_cast<int>(dots) + 2}, p, b, more)) return;
     if (a > b || b >= p.rows)
-      return err(t, "rows must rise within pattern '" + p.name + "' (0.." + std::to_string(p.rows - 1) + ")");
+      return err(t, "rows must rise within pattern '" + p.name + "' (0.." + std::to_string(p.rows - 1) + ")" + (a > b ? "" : more));
     const auto w = static_cast<std::ptrdiff_t>(p.tracks.size());
     p.ev = std::vector<Event>(p.ev.begin() + a * w, p.ev.begin() + (b + 1) * w);
+    for (auto e = p.ev.end() - w; e != p.ev.end(); ++e) e->slope = 0;  // where it led is cut
     p.rows = b - a + 1;
-    if (p.bar && p.rows % p.bar) p.bar = 0;
+    p.bars = whole_bars(p.bars, a, p.rows);
+  }
+
+  // The bars from the one that holds row `a` on, if they fill `rows` exactly.
+  static std::vector<int> whole_bars(const std::vector<int>& bars, int a, int rows) {
+    std::vector<int> out;
+    int end = 0;
+    for (const int n : bars) {
+      end += n;
+      if (end <= a || rows <= 0) continue;
+      out.push_back(n);
+      rows -= n;
+    }
+    return rows ? std::vector<int>{} : out;
+  }
+
+  // `rep N`: N times end to end.
+  void replay(const Tok& t, Pattern& p) {
+    int n = 0;
+    if (!to_int(t.s, 1, kTrkMaxPatternRows, n) || p.rows * n > kTrkMaxPatternRows)
+      return err(t, "rep must be how many times the pattern plays, for at most 1024 rows in all (it has " + std::to_string(p.rows) + ")");
+    const std::vector<Event> ev = p.ev;
+    const std::vector<int> bars = p.bars;
+    for (int i = 1; i < n; ++i) {
+      p.ev.insert(p.ev.end(), ev.begin(), ev.end());
+      p.bars.insert(p.bars.end(), bars.begin(), bars.end());
+    }
+    p.rows *= n;
+  }
+
+  // `pad N` or `pad 4x16`: empty rows at the end, up to that length. A plain
+  // N goes on in bars like the last one.
+  void pad(const Tok& t, Pattern& p) {
+    Pattern to{};
+    if (!size(t, to)) return;
+    if (to.rows < p.rows)
+      return err(t, "pad is the length to reach, and the pattern already has " + std::to_string(p.rows) + " rows ('rows A..B' shortens)");
+    p.ev.resize(static_cast<size_t>(to.rows) * p.tracks.size());
+    if (!to.bars.empty()) p.bars = to.bars;
+    else if (const int bar = p.bars.empty() ? 0 : p.bars.back())
+      for (int left = to.rows - p.rows; left > 0; left -= bar) p.bars.push_back(std::min(left, bar));
+    p.rows = to.rows;
   }
 
   // `only <track>[,<track>...]`: drops the other tracks.
@@ -750,14 +882,21 @@ class Parser {
   }
 
   // `rekey`: each scale note becomes the same step of the key now in force,
-  // whose root is taken at its nearest to the old one.
+  // whose root is taken at its nearest to the old one. A note outside the old
+  // scale that the new one has (a minor tune's raised seventh, going to major)
+  // stays as far from the root.
   void rekey(const Tok& t, Pattern& p) {
     const int now = static_cast<int>(keys_.size()) - 1;
     if (p.key < 0) return err(t, "'rekey' needs a key where the source was written and another here");
     const Key &a = keys_[static_cast<size_t>(p.key)], &b = keys_.back();
     if (a.scale.size() != b.scale.size()) return err(t, "'rekey' needs two scales with as many notes");
     const int rise = b.root - a.root, near = rise - 12 * floor_div(rise + 5, 12);
+    const Key there{a.root, b.scale};
+    const auto in = [](float v, const Key& k) {
+      return std::abs(v * 12.0f - static_cast<float>(k.root + semis_of(degree_of(v, k), k))) < 0.02f;
+    };
     repitch(t, p, [&](float v) {
+      if (!in(v, a) && in(v, there)) return v + static_cast<float>(near) / 12.0f;
       const int d = degree_of(v, a);
       return v + static_cast<float>(near + semis_of(d, b) - semis_of(d, a)) / 12.0f;
     });
@@ -779,7 +918,8 @@ class Parser {
     }
   }
 
-  // `stretch N`: N times as long, lengths included.
+  // `stretch N`: N times as long, lengths included; bars keep their size, so
+  // there are N for each, and ramps still take a step a row.
   void stretch(const Tok& t, Pattern& p) {
     int n = 0;
     if (!to_int(t.s, 2, 16, n) || p.rows * n > kTrkMaxPatternRows)
@@ -789,9 +929,15 @@ class Parser {
     for (size_t i = 0; i < p.ev.size(); ++i) {
       Event& e = ev[i / w * by * w + i % w] = p.ev[i];
       e.len = std::min(e.len * static_cast<float>(n), static_cast<float>(kMaxLen));
+      const Event& to = p.ev[(i + w) % p.ev.size()];
+      for (int f = kVel; f < kFieldCount; ++f)
+        if (((e.slope & to.set) >> f) & 1u && !to.tone[f]) slope(&e, to, w, by, f);
     }
     p.ev = std::move(ev);
     p.rows *= n;
+    std::vector<int> bars;
+    for (const int bar : p.bars) bars.insert(bars.end(), by, bar);
+    p.bars = std::move(bars);
   }
 
   // `vel G`: every velocity times G; a note with none written counts as 1.
@@ -876,13 +1022,8 @@ class Parser {
   // already. What came with a copy gives way.
   static bool claim(Event& e, int f) {
     if (!written(e, f)) return true;
-    const auto rest = static_cast<Bits>(~(1u << f));
-    if ((e.copied & ~rest) == 0) return false;
-    e.copied &= rest;
-    e.set &= rest;
-    e.pitch &= rest;
-    e.ramp &= rest;
-    e.tone[f] = 0;
+    if (!((e.copied >> f) & 1u)) return false;
+    wipe(e, f);
     if (f != kNote) return true;
     e.kind = Kind::None;
     e.delay = 0.0f;
@@ -929,28 +1070,38 @@ class Parser {
       }
   }
 
-  // One character of a value lane: `.` holds, `0`-`9` then `a`-`z` are 0..35;
+  // A slice number in one character: `0`-`9`, then `a`-`z` for 10..35.
+  static bool to_slice(std::string_view s, float& v) {
+    const size_t n = std::string_view("0123456789abcdefghijklmnopqrstuvwxyz").find(s);
+    v = static_cast<float>(n);
+    return s.size() == 1 && n != std::string_view::npos;
+  }
+
+  // One character of a value lane: `.` holds, `_` empties a copied field, `0`-`9` then `a`-`z` are 0..35;
   // in a vel lane `0`-`9` are ninths, as in a hit lane.
   void digit(const Tok& c, int r, int f, Event& e) {
     if (c.s[0] == '.') return;
-    const size_t n = std::string_view("0123456789abcdefghijklmnopqrstuvwxyz").find(c.s[0]);
-    if (n == std::string_view::npos || (f == kVel && n > 9))
-      return err(c, "'" + std::string(c.s) + "' is not a value-lane step (. holds, 0-9 then a-z for 0..35; vel takes 0-9, ninths)");
+    float n = 0.0f;
+    if (c.s[0] != '_' && (!to_slice(c.s, n) || (f == kVel && n > 9.0f)))
+      return err(c, "'" + std::string(c.s) + "' is not a value-lane step (. holds, _ empties, 0-9 then a-z for 0..35; vel takes 0-9, ninths)");
     if (!claim(e, f)) return err(c, "row " + std::to_string(r) + " of this field is already written");
-    e.v[f] = static_cast<float>(n) / (f == kVel ? 9.0f : 1.0f);
+    if (c.s[0] == '_') return;
+    e.v[f] = n / (f == kVel ? 9.0f : 1.0f);
     e.set = static_cast<Bits>(e.set | (1u << f));
   }
 
-  // One lane character: `.` rest, `x` hit, `1`-`9` hit at vel n/9, `0` off.
-  // `hit` has the lane's suffixes.
+  // One lane character: `.` rest, `x` hit, `1`-`9` hit at vel n/9, `0` off,
+  // `_` empties a copied cell. `hit` has the lane's suffixes.
   void step(const Tok& c, int r, const Track& tr, const Event& hit, Event& e) {
-    const size_t kind = std::string_view(".0x123456789").find(c.s[0]);
+    const size_t kind = std::string_view(".0x123456789_").find(c.s[0]);
     if (kind == std::string_view::npos)
-      return err(c, "'" + std::string(c.s) + "' is not a lane step (. rest, x hit, 1-9 hit at vel n/9, 0 off)");
-    const bool vel = kind > 2 && has(tr, kVel);
+      return err(c, "'" + std::string(c.s) + "' is not a lane step (. rest, x hit, 1-9 hit at vel n/9, 0 off, _ empties)");
+    const bool empties = c.s[0] == '_', vel = kind > 2 && !empties && has(tr, kVel);
     if (kind == 0) return;
     if (!claim(e, kNote) || (vel && !claim(e, kVel)))
       return err(c, "row " + std::to_string(r) + " of track '" + tr.name + "' is already written");
+    if (empties) { e = {}; return; }
+    e.line = line_;
     e.kind = kind == 1 ? Kind::Off : Kind::Hit;
     e.len = hit.len;
     e.delay = hit.delay;
@@ -965,6 +1116,7 @@ class Parser {
 
   void note(const Tok& t, const Track& tr, Event& e) {
     if (t.s == "_") { e = {}; return; }  // empties a cell that came with a copy
+    e.line = line_;
     std::string_view s = t.s.substr(0, std::min(t.s.find_first_of(":@*?"), t.s.size()));
     const bool many = s.find(',') != std::string_view::npos;
     e.len = many ? 1.0f : tr.len;
@@ -1129,10 +1281,12 @@ class Parser {
   }
 
   void value(const Tok& t, const Track& tr, int f, Event& e) {
+    if (t.s == "_") return;  // empties a field that came with a copy
     if (f != kVel && is_tone(t.s)) return tone(t, t.s, tr, f, e);
     float v = 0.0f;
     const bool ramp = t.s.size() > 1 && t.s.back() == '>';
-    if (!to_value(t.s.substr(0, t.s.size() - ramp), v))
+    const std::string_view s = t.s.substr(0, t.s.size() - ramp);
+    if (!(f != kVel && to_slice(s, v)) && !to_value(s, v))
       return err(t, "'" + std::string(t.s) + "' is not a number or note name for " + kFields[f] +
                         (chord_part(t.s, v).empty() ? "" : " (a chord name goes in the note field)"));
     const Pattern& p = pats_.back();
@@ -1146,7 +1300,7 @@ class Parser {
   }
 
   // order <entry>...  with entry = layer[+layer...][*N], layer =
-  // name[^N][@R[!]][~[N]][%N[:alt]], a group `(entry...)[*N]`, or the loop mark
+  // name[^N][>N][@R[!]][~[N]][%N[:alt]], a group `(entry...)[^N][*N]`, or the loop mark
   // '|:'.
   void order(const std::vector<Tok>& t) {
     for (size_t i = 1; i < t.size() && out_.errors.empty(); ++i) {
@@ -1161,7 +1315,7 @@ class Parser {
   }
 
   // An order token: an entry, with the `(` that open a group before it and
-  // the `)` or `)*N` that close one after it.
+  // the `)`, `)^N` or `)*N` that close one after it.
   void grouped(Tok t) {
     while (!t.s.empty() && t.s[0] == '(') {
       open_.push_back({entries_.size(), line_, t.col});
@@ -1185,14 +1339,33 @@ class Parser {
     open_.pop_back();
     int count = 1;
     if (n == 0) return err(times, "an empty group '()'");
-    if (!times.s.empty() && (times.s[0] != '*' || !to_int(times.s.substr(1), 1, 4096, count)))
-      return err(times, "a group repeats as ')*N' with N in 1..4096 ('(a b)*2')");
+    if (!group_marks(times, first, count)) return;
     if (loop_entry_ > static_cast<int>(first)) return err(times, "the loop point '|:' cannot be inside a group");
     if (n * static_cast<size_t>(count) > static_cast<size_t>(kTrkMaxRows)) return err(times, "song is longer than 65536 rows");
     for (size_t i = 0; i < n * static_cast<size_t>(count - 1); ++i) {
       entries_.push_back(Entry(entries_[first + i]));
       entry_lines_.push_back(int(entry_lines_[first + i]));
     }
+  }
+
+  // What follows a group's `)`: `*N` and `^N`, in any order. The transposition
+  // adds to that of every entry from `first`, as a section's does.
+  bool group_marks(const Tok& t, size_t first, int& count) {
+    Spec by{t};
+    for (size_t at = 0; at < t.s.size();) {
+      const size_t next = std::min(t.s.find_first_of("*^", at + 1), t.s.size());
+      const Tok arg{t.s.substr(at + 1, next - at - 1), t.col + static_cast<int>(at) + 2};
+      if (t.s[at] == '^') transpose(arg, by);
+      else if (t.s[at] != '*' || !to_int(arg.s, 1, 4096, count))
+        return err(t, "a group repeats as ')*N' with N in 1..4096 and transposes as ')^N' or ')^Nd' ('(a b)^3*2')"), false;
+      at = next;
+    }
+    for (size_t i = first; i < entries_.size(); ++i)
+      for (Spec& sp : entries_[i].specs) {
+        sp.outer += by.shift;
+        sp.outer_steps += by.steps;
+      }
+    return out_.errors.empty();
   }
 
   void entry(const Tok& t) {
@@ -1241,22 +1414,29 @@ class Parser {
 
   // One layer: `name` with an optional `^N` transposition in semitones or
   // `^Nd` in scale steps,
-  // `@R` start row (`@-R` before the step), `!` solo mark, `~` or `~N`
-  // free-running mark and `%N` or `%N:alt`, in any order.
+  // `>N` rows later, `@R` start row (`@-R` before the step), `!` solo mark,
+  // `~` or `~N` free-running mark and `%N` or `%N:alt`, in any order.
   Spec spec(const Tok& t) {
-    size_t cut = std::min(t.s.find_first_of("^@~%!"), t.s.size());
+    size_t cut = std::min(t.s.find_first_of("^@~%!>"), t.s.size());
     Spec sp{{t.s.substr(0, cut), t.col}};
     while (cut < t.s.size() && out_.errors.empty()) {
-      const size_t next = std::min(t.s.find_first_of("^@~%!", cut + 1), t.s.size());
+      const size_t next = std::min(t.s.find_first_of("^@~%!>", cut + 1), t.s.size());
       const Tok arg{t.s.substr(cut + 1, next - cut - 1), t.col + static_cast<int>(cut) + 1};
       if (t.s[cut] == '@') sp.at = arg;
       else if (t.s[cut] == '~') sp.free = arg.col - 1, sp.enter = arg;
       else if (t.s[cut] == '!') sp.solo = mark(arg, "'!' takes no value (a fill that silences what it covers is 'name@R!')");
       else if (t.s[cut] == '%') every(arg, sp);
+      else if (t.s[cut] == '>') shifted(arg, sp);
       else transpose(arg, sp);
       cut = next;
     }
+    if (sp.later && sp.at.col) err(sp.at.col - 1, "an '@' overlay starts where '@R' says; '>N' turns a looping layer (use another start row, or a 'rot N' copy)");
     return sp;
+  }
+
+  void shifted(const Tok& t, Spec& sp) {
+    if (!to_int(t.s, -kTrkMaxPatternRows, kTrkMaxPatternRows, sp.later))
+      err(t.col - 1, "'>N' plays a layer N rows later, wrapping round, N in -1024..1024 (riff>3, riff>-1)");
   }
 
   // The column of a mark that takes no value.
@@ -1344,26 +1524,19 @@ class Parser {
   // with none there, leaves it for flatten to find in the song.
   void ramp(const Ramp& rp) {
     Pattern& p = pats_[rp.pat];
-    const size_t w = p.tracks.size(), bit = 1u << rp.f;
+    const size_t w = p.tracks.size();
     size_t end = rp.cell + w;
     while (end < p.ev.size() && !written(p.ev[end], rp.f)) end += w;
     line_ = rp.line;
     if (end >= p.ev.size()) {
       Event& e = p.ev[rp.cell];
-      e.ramp = static_cast<Bits>(e.ramp | bit);
+      e.ramp = static_cast<Bits>(e.ramp | (1u << rp.f));
       e.line = rp.line;
       e.col = rp.col;
       return;
     }
     if (p.ev[end].tone[rp.f]) return err(rp.col, "a ramp '>' glides to a number or note, not to a chord tone");
-    const Event &a = p.ev[rp.cell], &b = p.ev[end];
-    const float n = static_cast<float>((end - rp.cell) / w);
-    for (size_t at = rp.cell + w; at < end; at += w) {
-      Event& e = p.ev[at];
-      e.v[rp.f] = a.v[rp.f] + (b.v[rp.f] - a.v[rp.f]) * static_cast<float>((at - rp.cell) / w) / n;
-      e.set = static_cast<Bits>(e.set | bit);
-      e.pitch = static_cast<Bits>(e.pitch | (a.pitch & b.pitch & bit));
-    }
+    slope(&p.ev[rp.cell], p.ev[end], w, (end - rp.cell) / w, rp.f);
   }
 
   // Splices each section into its layers; `verse^2` adds 2 to every one.
@@ -1379,9 +1552,10 @@ class Parser {
       if (sp.at.col) return err(sp.at.col - 1, "a section cannot be an '@' overlay (overlay a pattern)");
       if (sp.free) return err(sp.free, "a section cannot be free-running '~' (mark its patterns 'name~' inside the section)");
       if (sp.every > 1) return err(sp.name, "a section cannot take '%' (put it on a pattern inside the section)");
+      if (sp.later) return err(sp.name, "a section cannot take '>' (put it on a pattern inside the section)");
       for (Spec in : sections_[static_cast<size_t>(id)].specs) {
-        in.outer += sp.shift;
-        in.outer_steps += sp.steps;
+        in.outer += sp.shift + sp.outer;
+        in.outer_steps += sp.steps + sp.outer_steps;
         in.name.col = sp.name.col;  // errors point at the section's use
         if (in.at.col) in.at.col = sp.name.col + 1;
         out.push_back(in);
@@ -1405,6 +1579,7 @@ class Parser {
       e.layers.push_back(l);
       if (sp.every > 1 && !turns(e, sp, e.layers.back())) return;
       mark_moved(e.layers.back());
+      for (int* const pat : {&e.layers.back().pat, &e.layers.back().hit}) *pat = later_copy(*pat, sp.later);
     }
   }
 
@@ -1412,6 +1587,20 @@ class Parser {
     if (!l.shift && !l.outer && !l.steps && !l.outer_steps) return;
     for (const int i : {l.pat, l.hit})
       if (i >= 0) pats_[static_cast<size_t>(i)].moved = true;
+  }
+
+  // The pattern `riff>3` plays: a `rot 3` copy of `id`, made once.
+  int later_copy(int id, int n) {
+    if (id < 0 || n == 0) return id;
+    const std::string name = pats_[static_cast<size_t>(id)].name + ">" + std::to_string(n);
+    if (const int had = find_named(pats_, name); had >= 0) return had;
+    Pattern p = pats_[static_cast<size_t>(id)];
+    settle(p);
+    later(p, n);
+    p.name = name;
+    p.of = id;
+    pats_.push_back(std::move(p));
+    return static_cast<int>(pats_.size()) - 1;
   }
 
   // `%N`: silent between its turns, or with `:alt`, swapped for `alt` on them.
@@ -1487,7 +1676,7 @@ class Parser {
     for (const Spec& sp : e.specs) {
       const int id = sp.at.col || sp.free ? -1 : find_named(pats_, sp.name.s);
       if (id < 0) continue;
-      if (const Pattern& p = pats_[static_cast<size_t>(id)]; p.bar && p.rows == first.rows) return p;
+      if (const Pattern& p = pats_[static_cast<size_t>(id)]; !p.bars.empty() && p.rows == first.rows) return p;
     }
     return first;
   }
@@ -1524,34 +1713,43 @@ class Parser {
     return true;
   }
 
-  // A row position written in pattern `p`'s terms.
-  bool to_row(const Tok& t, const Pattern& p, int& out) {
+  // A row position written in pattern `p`'s terms; `more` ends the error for
+  // one that is not there.
+  bool to_row(const Tok& t, const Pattern& p, int& out, const std::string& more = "") {
     const size_t colon = t.s.find(':');
     if (colon == std::string_view::npos)
       return to_int(t.s, 0, 1 << 30, out) || (err(t, "row number must be a decimal integer or bar:row"), false);
-    if (!p.bar)
+    if (p.bars.empty())
       return err(t, "'" + std::string(t.s) + "' is bar:row, but pattern '" + p.name +
                         "' has no bars (declare 'pattern " + p.name + " BARSxROWS', e.g. 4x16)"),
              false;
     int b = 0, r = 0;
-    if (to_int(t.s.substr(0, colon), 1, p.rows / p.bar, b) && to_int(t.s.substr(colon + 1), 0, p.bar - 1, r))
-      return out = (b - 1) * p.bar + r, true;
-    return err(t, "'" + std::string(t.s) + "' is not a bar:row of pattern '" + p.name + "' (bars 1.." +
-                      std::to_string(p.rows / p.bar) + ", rows 0.." + std::to_string(p.bar - 1) + ")"),
+    const int bars = static_cast<int>(p.bars.size());
+    const bool bar = to_int(t.s.substr(0, colon), 1, bars, b);
+    const int rows = p.bars[bar ? static_cast<size_t>(b) - 1 : 0];
+    if (bar && to_int(t.s.substr(colon + 1), 0, rows - 1, r))
+      return out = std::accumulate(p.bars.begin(), p.bars.begin() + b - 1, r), true;
+    return err(t, "'" + std::string(t.s) + "' is not a bar:row of pattern '" + p.name + "' (bars 1.." + std::to_string(bars) +
+                      ", rows 0.." + std::to_string(rows - 1) + ")" + more),
            false;
   }
 
-  // A pattern's length: `64` rows, or `4x16` bars of rows.
+  // A pattern's length: `64` rows, `4x16` bars of rows, or bars of several
+  // sizes joined by '+' (`3x14+18`).
   bool size(const Tok& t, Pattern& p) {
-    const size_t x = t.s.find('x');
-    int bars = 1;
-    const bool ok = x == std::string_view::npos
-                        ? to_int(t.s, 1, kTrkMaxPatternRows, p.rows)
-                        : to_int(t.s.substr(0, x), 1, kTrkMaxPatternRows, bars) &&
-                              to_int(t.s.substr(x + 1), 1, kTrkMaxPatternRows, p.bar);
-    if (p.bar) p.rows = bars * p.bar;
-    if (ok && p.rows <= kTrkMaxPatternRows) return true;
-    return err(t, "row count must be an integer in 1..1024, or BARSxROWS (4x16) of at most 1024 rows"), false;
+    const bool barred = t.s.find_first_of("x+") != std::string_view::npos;
+    for (size_t at = 0; at <= t.s.size();) {
+      const std::string_view term = t.s.substr(at, std::min(t.s.find('+', at), t.s.size()) - at);
+      const size_t x = term.find('x');
+      int bars = 1, rows = 0;
+      const bool ok = (x == std::string_view::npos || to_int(term.substr(0, x), 1, kTrkMaxPatternRows, bars)) &&
+                      to_int(term.substr(x + 1), 1, kTrkMaxPatternRows, rows);  // npos + 1: the whole term
+      if (!ok || (p.rows += bars * rows) > kTrkMaxPatternRows)
+        return err(t, "row count must be an integer in 1..1024, or bars BARSxROWS (4x16, 3x14+18) of at most 1024 rows"), false;
+      if (barred) p.bars.insert(p.bars.end(), static_cast<size_t>(bars), rows);
+      at += term.size() + 1;
+    }
+    return true;
   }
 
   void flatten() {
@@ -1564,8 +1762,8 @@ class Parser {
       const Entry& e = entries_[i];
       for (int k = 0; k < e.repeat; ++k) {
         song.step_start.push_back(static_cast<int>(total));
-        const int id = playing(e.layers[0], k);
-        song.step_pattern.push_back(id < 0 ? e.layers[0].id : id);
+        const int id = playing(e.layers[0], k), of = id < 0 ? e.layers[0].id : pats_[static_cast<size_t>(id)].of;
+        song.step_pattern.push_back(of < 0 ? id : of);
         total += pats_[static_cast<size_t>(e.layers[0].id)].rows;
         if (total > kTrkMaxRows) {
           line_ = entry_lines_[i];
@@ -1607,6 +1805,7 @@ class Parser {
                        [](const TrkHit& a, const TrkHit& b) { return a.time() < b.time(); });
     }
     leave(tr, v, true);
+    untuned(tracks_[tr], v);
   }
   size_t cell_at(int row, size_t tr) const { return static_cast<size_t>(row) * tracks_.size() + tr; }
 
@@ -1862,7 +2061,7 @@ class Parser {
       // A pitch moves with its note, maybe later than this row.
       if ((v.held & bit) || (f == kNote && (st.drop || !c.e || c.e->kind == Kind::None))) continue;
       const float to = field_of(out_.song.rows[cell_at(row, tr)], f);
-      if (v.glide[f].e) slope(tr, f, v.glide[f].row, row, to);
+      if (v.glide[f].e) climb(tr, f, v.glide[f].row, row, to);
       v.glide[f] = {};
       field_of(v.s, f) = to;
     }
@@ -1872,6 +2071,7 @@ class Parser {
   void sound(size_t tr, const Cue& c, int row, Voice& v) {
     const TrkRow was = v.s;
     v.pat = c.pat;
+    blind(*c.e, v);
     apply(c, tones(tr, row), v.s);
     kept(tr, *c.e, was, v);
     if (c.e->kind != Kind::None) v.pitched = c.e->kind != Kind::Hit;
@@ -2025,10 +2225,10 @@ class Parser {
       if (o != over_[tr].end()) {
         TrkRow s;
         apply(o->c, tones(tr, o->row), s);
-        slope(tr, f, g.row, o->row, field_of(s, f));
+        climb(tr, f, g.row, o->row, field_of(s, f));
         for (int r = o->row; r < end; ++r) field_of(out_.song.rows[cell_at(r, tr)], f) = field_of(s, f);
       } else if (g.row > back) {
-        slope(tr, f, g.row, end, field_of(out_.song.rows[cell_at(back, tr)], f));
+        climb(tr, f, g.row, end, field_of(out_.song.rows[cell_at(back, tr)], f));
       } else {
         line_ = g.e->line;
         err(g.e->col, std::string("a ramp '>' glides to the next number or note written in its ") + kFields[f] + " field; none follows");
@@ -2038,7 +2238,7 @@ class Parser {
 
   // Field `f` of track `tr` in a line from its value on row `from` to `to` on
   // row `end`, on the rows between.
-  void slope(size_t tr, int f, int from, int end, float to) {
+  void climb(size_t tr, int f, int from, int end, float to) {
     const float a = field_of(out_.song.rows[cell_at(from, tr)], f);
     for (int r = from + 1; r < end; ++r)
       field_of(out_.song.rows[cell_at(r, tr)], f) = a + (to - a) * static_cast<float>(r - from) / static_cast<float>(end - from);
@@ -2059,6 +2259,17 @@ class Parser {
                      " from an earlier chord (write its note too, or use a chord name, which fills every column: E3m)");
   }
 
+  // Notes an `x` that comes before any pitch of track `tr`.
+  static void blind(const Event& e, Voice& v) {
+    if (e.set & (1u << kNote)) v.tuned = true;
+    else if (e.kind == Kind::Hit && !v.tuned && !v.blind) v.blind = e.line;
+  }
+  // Reports it at the song's end if the track has pitches; drums never do.
+  void untuned(const Track& t, const Voice& v) {
+    if (v.blind && (v.tuned || !t.src.empty()))
+      warn(v.blind, "'x' on track '" + t.name + "' sounds before any pitch is written there, so it plays A3 (write the first note as a pitch: C3, or t1 with 'from')");
+  }
+
   // Closes track `tr`'s open ramps on the values event `e` writes on `row`,
   // and opens those it starts. A ramp that comes round to its own start (its
   // pattern loops) carries on, one climb over all the repeats.
@@ -2068,7 +2279,7 @@ class Parser {
       Glide& g = v.glide[f];
       const float to = field_of(v.s, f);
       if (g.e == &e && field_of(out_.song.rows[cell_at(g.row, tr)], f) == to) continue;
-      if (g.e) slope(tr, f, g.row, row, to);
+      if (g.e) climb(tr, f, g.row, row, to);
       g = {(e.ramp >> f) & 1u ? &e : nullptr, row};
     }
   }
