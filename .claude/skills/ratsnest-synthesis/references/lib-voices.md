@@ -184,7 +184,7 @@ Each sub instantiated alone, `main -> out.in` at unity, 120 BPM triggers,
 | `poly-pad.sub` | −3.3 | −17.3 | defaults, four voices, the demo's Am7/Fmaj7; a straight sum, so level follows `n` |
 | `strip.sub` | — | — | unity: mono at centre −3.0 dB per side, stereo pair at centre 0 dB |
 | `duck.sub` | — | — | `gain` 1.0 at rest, 0.501 at the −6 dB dip, back to 0.99 at `release` |
-| `sym-drone.sub` | −2.4 | −22.5 | defaults, re-struck every half second |
+| `sym-drone.sub` | −3.4 | −21.7 | defaults, re-struck every half second |
 | `frozen-cloud.sub` | −11.2 | −26.9 | measured through its own demo; feed it **hot** (×2) — its staging assumes a string-level input |
 
 Two consequences worth internalising:

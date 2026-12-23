@@ -810,8 +810,8 @@ void warn_clamped_cables(const dsl::PatchAst& ast, Diags& warnings) {
   for (const auto& [input, c] : clamped) {
     if (!c) continue;
     const SplitEndpoint d = split(input);
-    warnings.push_back({c->line, c->col, "cable into '" + input + "' adds to its default of 1 and is clamped; write " +
-                        d.port + ": 0 in " + d.module + " to let it play", c->file});
+    add_once(warnings, {c->line, c->col, "cable into '" + written_name(input) + "' adds to its default of 1 and is clamped; write " +
+                        d.port + ": 0 in " + written_name(d.module) + " to let it play", c->file});
   }
 }
 

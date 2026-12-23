@@ -666,6 +666,10 @@ TEST_CASE("build_patch warns when a cable only adds to an input resting at its m
   CHECK(warnings("s.vel -> f.vel\ns -> f.vel : -1\n").empty());
   CHECK(warnings("l -> f.vel : 0.3\n").empty());              // swings below 0
   CHECK(warnings("s -> f.v_oct\n").empty());
+  // Once for a voice group, under the name as written.
+  const Diags v = warnings("bed = voice { n: 3 }\nbed.g = fm {}\ns.vel -> bed.g.vel\nbed.g -> out.in\n");
+  REQUIRE(v.size() == 1);
+  CHECK(v[0].msg.find("'bed.g.vel'") != std::string::npos);
 }
 
 TEST_CASE("no shipped patch cables into an input that clamps it away") {
