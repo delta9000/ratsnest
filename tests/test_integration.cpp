@@ -183,6 +183,29 @@ double rms_db(const std::vector<float>& x, size_t from_s, size_t to_s) {
 }
 }  // namespace
 
+TEST_CASE("patches/lib/kit cymbals: a choke silences the tail until the next hit") {
+  // One hit at 0 s, a choke at 0.3 s, the next hit at 2 s. `same` chokes on the hit.
+  for (const std::string kit : {"hat", "hat_model", "crash", "ride"}) {
+    INFO(kit);
+    auto play = [&](const std::string& choke) {
+      return render_beside_patches("v = sub { file: \"lib/kit/" + kit + ".sub\", decay: 0.6 }\n"
+          "t = clock { bpm: 30 }\nt -> v.trig\nv -> out.in\n" + choke, 3);
+    };
+    const auto open = play(""), cut = play("dl = delay { time: 0.3, feedback: 0, mix: 1 }\n"
+                                           "t -> dl.in\ndl -> v.choke\n");
+    auto level = [](const std::vector<float>& x, double from, double to) {
+      double sq = 0.0;
+      for (auto i = size_t(from * 48000); i < size_t(to * 48000); ++i) sq += double(x[i]) * x[i];
+      return 10.0 * std::log10(sq / ((to - from) * 48000.0) + 1e-20);
+    };
+    CHECK(level(open, 0.4, 0.6) > -60.0);
+    CHECK(level(cut, 0.4, 0.6) < level(open, 0.4, 0.6) - 40.0);
+    CHECK(std::abs(level(cut, 2.0, 2.2) - level(open, 2.0, 2.2)) < 1.0);
+    if (kit != "ride")
+      CHECK(std::abs(level(play("t -> v.choke\n"), 0.2, 0.4) - level(open, 0.2, 0.4)) < 3.0);
+  }
+}
+
 TEST_CASE("patches/lib/sym-drone.sub: root transposes both strings alike") {
   // An octave on `root` must equal an octave on `tune`, second string included.
   auto drone = [](const std::string& tune, const std::string& root) {

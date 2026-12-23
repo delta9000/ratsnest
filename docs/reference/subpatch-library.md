@@ -18,7 +18,8 @@ declares a param, input or output this page does not name.
 
 The kit voices in `lib/kit/` share one contract: `trig` fires a hit,
 `accent` (0..1, latched per hit) sets its strength, and cymbals and hats take
-`choke`. `dyn` sets how far a soft accent drops: level is 1 − dyn × (1 − accent),
+`choke`, which silences the ring until the next hit (on the hats and the
+crash, a hit on the same sample as a choke keeps its tail). `dyn` sets how far a soft accent drops: level is 1 − dyn × (1 − accent),
 so the default 0.5 spans 6 dB and `dyn: 1` lets ghost notes go to silence.
 
 ## `lib/bass.sub`
