@@ -113,7 +113,7 @@ class Overdrive final : public Module {
 
     // Bounded far above any audio level so the ADAA antiderivative's x*x
     // cannot overflow to inf and poison the oversampler and filter states.
-    const float in0 = sanitize_clamp(ins[0], -1e6f, 1e6f);
+    const float in0 = sanitize(ins[0]);
     // Drive is read every kBlock samples but ramps per sample: a stepped
     // pre-gain into the shaper zippers audibly under modulation.
     drive_gain_ += drive_step_;

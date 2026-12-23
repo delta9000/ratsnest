@@ -23,9 +23,10 @@ class Crush final : public Module {
       held_ = sanitize(in[0], 0.f);
     }
     // 2^bits levels across -1..1 (a midtread quantizer); bits may be
-    // fractional, so modulating depth sweeps smoothly.
+    // fractional, so modulating depth sweeps smoothly. Clamped after the
+    // rounding: a fractional top level can sit past 1.
     const float steps = std::exp2(sanitize_clamp(in[1], 1.f, 24.f, 8.f) - 1.f);
-    out[0] = std::round(held_ * steps) / steps;
+    out[0] = std::clamp(std::round(held_ * steps) / steps, -1.f, 1.f);
   }
 
   void copy_state_from(const Module& other) override {

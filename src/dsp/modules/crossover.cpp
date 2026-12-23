@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include "dsp/biquad.h"
 #include "dsp/input_key.h"
 #include "dsp/mastering.h"
@@ -35,11 +36,15 @@ class Crossover final : public Module {
     for (int c = 0; c < 2; ++c) {
       Chan& s = ch_[c];
       const float x = sanitize(ins[c], 0.0f);
-      const float low = run(run(x, lp1_, s.st[0]), lp1_, s.st[1]);
-      const float rest = run(run(x, hp1_, s.st[2]), hp1_, s.st[3]);
+      const auto twice = [&s](float v, const BiquadCoeffs& k, int i) {
+        return Biquad::process(Biquad::process(v, k, s.st[i]), k, s.st[i + 1]);
+      };
+      const float low = twice(x, lp1_, 0), rest = twice(x, hp1_, 2);
       outs[0 + c] = Biquad::process(low, ap2_, s.st[4]);
-      outs[2 + c] = run(run(rest, lp2_, s.st[5]), lp2_, s.st[6]);
-      outs[4 + c] = run(run(rest, hp2_, s.st[7]), hp2_, s.st[8]);
+      outs[2 + c] = twice(rest, lp2_, 5);
+      outs[4 + c] = twice(rest, hp2_, 7);
+      // Splits that jump every sample can pump the filters to inf: restart them.
+      if (!std::isfinite(outs[c] + outs[2 + c] + outs[4 + c])) s = {};
     }
   }
 
@@ -51,9 +56,6 @@ class Crossover final : public Module {
 
  private:
   struct Chan { BiquadState st[9]; };
-  static float run(float x, const BiquadCoeffs& c, BiquadState& s) {
-    return Biquad::process(x, c, s);
-  }
   float rate_ = 48000.0f;
   Chan ch_[2];
   InputKey<2> freq_key_;
