@@ -61,7 +61,7 @@ The `--stats` lines tell you how loud it is:
 
 ```text
 peak  -12.6 dBFS   true peak  -12.2 dBTP   rms  -18.8 dBFS   dc +0.00000
-loudness  -16.7 LUFS integrated   range  0.0 LU
+loudness  -16.7 LUFS integrated   range  0.0 LU   brightness  1086 Hz
 ```
 
 ## Two oscillators, slightly apart

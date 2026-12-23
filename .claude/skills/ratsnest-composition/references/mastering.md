@@ -162,7 +162,7 @@ Check, in order:
 5. **No dead air** after the fade, and no return of the intro (grid wrap).
 
 `render --stats` prints the integrated LUFS, loudness range and true peak
-(dBTP) on its first two lines, and LUFS per window in the timeline; it matches
+(dBTP) on its first two lines, and LUFS per window in the timeline; its loudness matches
 `ffmpeg -af ebur128=peak=true` to 0.1 LU. Calibrate `makeup` against those
 numbers instead of rendering twice. For a 16-bit delivery, render with
 `--bits 16` (TPDF-dithered) rather than letting an encoder truncate the float.

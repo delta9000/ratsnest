@@ -29,8 +29,8 @@ mise run render -- song.patch -d 2m -o take.wav --stats 8s
 ```
 
 The summary gives sample peak (dBFS), true peak (dBTP), integrated loudness
-(LUFS), loudness range (LU), RMS and DC. Then one line per window with RMS,
-peak and LUFS. Set the window to a section length (or a multiple of the bar)
+(LUFS), loudness range (LU), RMS, DC and brightness (Hz). Then one line per
+window with RMS, peak, LUFS and brightness. Set the window to a section length (or a multiple of the bar)
 so each line is a section.
 
 What to look for:
@@ -43,6 +43,10 @@ What to look for:
   shaper; add `dcblock`.
 - **A window of −240 dBFS** where you expect sound: something is not
   reaching `out`. See [Debug a patch](debug-a-patch.md).
+- **Brightness that never moves** in a piece about timbre: the filter or
+  noise colour is not doing what you think. A closing filter lowers it.
+- **`warning: the mix runs away`:** a feedback loop with gain above 1; the
+  warning names it and the time it passed +40 dBFS.
 - **The last window hotter than the first** on a feedback patch: the loop
   gain is above 1. Render a few minutes before trusting it.
 
@@ -59,9 +63,15 @@ mise run render -- song.patch -d 60s -o take.wav --stats 8s \
 This writes `take.kick.wav`, `take.bass.wav` and `take.f.wav`. `NAME` alone
 taps the node of that name; `NAME=node.port` names a port. A tap reads the
 endpoint before any cable gain; `--tap 'bass=bass_strip->bus'` reads the cables
-between two nodes after their gains, which is the part as the mix hears it. With
+between two nodes after their gains, which is the part as the mix hears it. Both
+reach inside subs: `--tap 'kick=band.kick_s->band.bus'`. With
 several taps the render ends with one table of every part's loudness per window,
 which turns mixing into arithmetic.
+
+To proofread a knob lane or an envelope, tap it the same way
+(`--tap cut=song.cva3`): a control prints its start, end, min, max and mean
+per window. Use `--values` in place of `--tap` for a control that has been
+through a `vca` or `math`.
 
 ## Render from later in a piece
 
