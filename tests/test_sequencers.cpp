@@ -1,5 +1,7 @@
 #include <array>
 #include <cmath>
+#include <string>
+#include <vector>
 #include <doctest/doctest.h>
 #include "dsp/modules.h"
 
@@ -400,5 +402,89 @@ TEST_CASE("turing spans its range and keeps its period at any length") {
       top = std::max(top, *std::max_element(y.begin() + 16, y.end()));
     }
     CHECK(top > 0.9f);
+  }
+}
+
+namespace {
+// A module with a clock and a reset, and what it needs to show its steps.
+struct Resettable {
+  const char* type;
+  const char* clock;
+  Config cfg;
+  std::vector<std::pair<const char*, float>> set;
+  const char* gate;  // an output that is up on the first step while the clock is
+};
+std::vector<Resettable> resettables() {
+  return {{"stepseq", "clock", {{"steps", array({1, 2, 3, 4, 5})}}, {}, "gate"},
+          {"scene", "clock", {{"bars", array({1, 1, 1, 1, 1})}, {"end", text("hold")}}, {}, "trig"},
+          {"switch", "clock", {{"mode", text("seq")}, {"fade", number(0)}},
+           {{"in1", 1.f}, {"in2", 2.f}, {"in3", 3.f}, {"in4", 4.f}, {"in5", 5.f}}, "out"},
+          {"euclid", "clock", {}, {{"steps", 7.f}, {"hits", 3.f}}, "gate"},
+          {"div", "in", {}, {{"by", 3.f}}, "out"},
+          {"bern", "gate", {{"seed", number(3)}}, {{"length", 5.f}, {"prob", 1.f}}, "a"},
+          {"phrase", "clock", {}, {{"length", 8.f}}, "trig"},
+          {"tracker", "clock",
+           {{"text", text("track a cva\npattern p 5\n| 1\n| 2\n| 3\n| 4\n| 5\norder |: p\n")}},
+           {}, "row_trig"}};
+}
+constexpr int kPeriod = 100;
+// Every output over 20 clock periods, `high` samples of each up, with a
+// one-sample reset `lag` samples after the edge of period 4. `phrase` records
+// the period number, then loops from period 12 on.
+std::vector<std::vector<float>> resettable_run(const Resettable& r, int lag, int high) {
+  const ModuleInfo& info = *find_module(r.type);
+  auto m = make(r.type, r.cfg);
+  std::vector<float> in;
+  for (const auto& i : info.inputs) in.push_back(i.def);
+  const auto put = [&](const char* name, float v) {
+    if (const int i = info.input_index(name); i >= 0) in[static_cast<size_t>(i)] = v;
+  };
+  for (const auto& [name, v] : r.set) put(name, v);
+  std::vector<std::vector<float>> all;
+  for (int s = 0; s < 20 * kPeriod; ++s) {
+    put(r.clock, s % kPeriod < high ? 1.f : 0.f);
+    put("reset", s == 4 * kPeriod + lag ? 1.f : 0.f);
+    if (r.type == std::string("phrase")) {
+      put("in", static_cast<float>(s / kPeriod + 1));
+      put("freeze", s >= 12 * kPeriod ? 1.f : 0.f);
+    }
+    all.emplace_back(info.outputs.size());
+    m->process(in.data(), all.back().data());
+  }
+  return all;
+}
+}  // namespace
+
+TEST_CASE("a reset one or two samples after a clock edge belongs to that edge") {
+  for (const auto& r : resettables())
+    for (int high : {1, 50})
+      for (int lag : {1, 2}) {
+        CAPTURE(r.type);
+        CAPTURE(high);
+        CAPTURE(lag);
+        const auto together = resettable_run(r, 0, high), late = resettable_run(r, lag, high);
+        int differ = 0;
+        for (size_t s = 0; s < late.size(); ++s)
+          differ += (s < 400 || s > 400 + static_cast<size_t>(lag)) && late[s] != together[s];
+        CHECK(differ == 0);
+        // The first step's gate opens even when the clock has already fallen.
+        const auto gate = static_cast<size_t>(find_module(r.type)->output_index(r.gate));
+        CHECK(late[static_cast<size_t>(400 + lag)][gate] == 1.f);
+      }
+}
+
+TEST_CASE("a reset after a gap waits for the next clock edge") {
+  // Wherever in the period it lands, the next edge starts the first step.
+  for (const auto& r : resettables()) {
+    CAPTURE(r.type);
+    const auto third = resettable_run(r, 3, 1), middle = resettable_run(r, 60, 1);
+    int differ = 0;
+    for (size_t s = 461; s < third.size(); ++s) differ += third[s] != middle[s];
+    CHECK(differ == 0);
+    // One period behind a reset on the edge, from the first step on.
+    const auto on_edge = resettable_run(r, 0, 1);
+    if (r.type != std::string("phrase"))  // records its input's own time
+      for (int k : {0, 1, 2, 3})
+        CHECK(third[static_cast<size_t>(510 + 100 * k)] == on_edge[static_cast<size_t>(410 + 100 * k)]);
   }
 }

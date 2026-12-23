@@ -17,9 +17,21 @@ machine-readable interface of any module, run `ratsnest describe <type>`
 |---|---|
 | Sources | `vco`, `additive`, `talbot`, `lfo`, `noise`, `dust`, `random`, `sampler`, `modal`, `string`, `piano`, `fm` |
 | Tone/dynamics | `vca`, `adsr`, `func`, `lpg`, `svf`, `ladder`, `fold`, `drive`, `overdrive`, `crush` |
-| Routing | `math`, `xfade`, `mix`, `logic`, `switch`, `sh`, `quant`, `follow` |
+| Routing | `math`, `xfade`, `mix`, `logic`, `switch`, `sh`, `quant`, `retune`, `follow` |
 | Sequencing | `transport`, `scene`, `phrase`, `clock`, `div`, `euclid`, `bern`, `turing`, `stepseq`, `tracker`, `tempo`, `alloc`, `chord`, `midi` |
 | Effects/I/O | `channel`, `clipper`, `saturate`, `compressor`, `gate`, `transient`, `crossover`, `dcblock`, `delay`, `echo`, `eq`, `grains`, `limiter`, `reverb`, `chorus`, `phaser`, `soundboard`, `scope`, `stereo`, `rec`, `extin`, `plugin`, `out` |
+
+## Clocks and resets
+
+`tracker`, `stepseq`, `scene`, `switch`, `euclid`, `phrase`, `div` and `bern`
+share one rule for their clock (`in` on `div`, `gate` on `bern`) and `reset`.
+A reset rewinds, and the next clock edge plays the first step. On the same
+sample as a clock edge, that edge plays it. **One or two samples after an edge,
+the reset still belongs to that edge:** the first step starts at once and
+lasts until the next edge like any other. So a table
+clocked by the transport can be reset by a tracker's `gateN`, which on
+back-to-back notes rises one sample after the edge. The step the edge first
+advanced to shows for that sample or two.
 
 ## `vca`
 
@@ -279,13 +291,21 @@ and input edge counts as step zero.
 
 ## `func`
 
-`func { rise: 0.01, fall: 0.1, curve: lin, cycle: off }` — inputs rising-edge
+`func { rise: 0.01, fall: 0.1, curve: lin, cycle: off, slew: rate }` — inputs rising-edge
 `trig`, slew `in`, rise/fall seconds; outputs unipolar `out` and two
 one-sample pulses: `eor` when the rise reaches 1, `eoc` when the fall reaches 0.
 Curves (as in `adsr`): `lin`, `exp`, `log`, `quad`; cycle: `off`/`on`. A trigger
 mid-cycle rises again from the current level. With nothing
 patched to `trig`, `out` slews toward `in` at the rise/fall rates — this is
 the intended way to smooth stepped CV (section fades, portamento).
+
+Config `slew` says what those times mean without a trigger; triggered rises
+and falls ignore it. `rate` (default) moves in a straight line, `rise`/`fall`
+seconds per 1.0, starting from 0: at 0.1 s an octave of pitch takes 100 ms, a
+semitone 8.3 ms, and a level lane in dB 4 s for 40 dB. `time` is an RC approach
+that covers 99% of any distance in `rise` or `fall` seconds, and it starts on
+the input's first value. Use `time` for a 303-style slide (try 60 ms; every
+interval takes as long) and for lanes in dB, Hz or any unit other than 0..1.
 
 ## `svf`
 
@@ -345,12 +365,15 @@ state-migratable. Use `out` to excite a resonator or filter for crackle; use
 ## `math`
 
 `math { op: add }` — inputs `a` 0, `b` 0; output `out`. Ops: `add`, `sub`,
-`mult`, `min`, `max`, `abs`, `clip`, `wrap`, `exp2`. `abs` and `exp2` ignore b;
+`mult`, `min`, `max`, `abs`, `clip`, `wrap`, `exp2`, `db`. `abs`, `exp2` and `db` ignore b;
 clip/wrap use `abs(b)` as the symmetric range. `mult` is ring modulation;
 set `b` or patch it explicitly. `exp2` computes `2^a` (a clamped to ±126;
 non-finite a gives zero). For absolute pitch-to-Hz conversion, feed note CV
 into `exp2.a`, then cable its output at depth 220 into a destination with Hz
 base zero. Prefer a filter's `v_oct` input for direct key tracking.
+`db` computes `10^(a/20)`, decibels to gain: 0 gives 1, -6 gives 0.5, -40 gives
+0.01 (a clamped to ±240; non-finite a gives zero). See
+[A crescendo in decibels](../how-to/recipes.md#a-crescendo-in-decibels-math--op-db-).
 
 ## `xfade`
 
@@ -462,6 +485,31 @@ pre-quantization v/oct. Root clamps to +/-1200 semitones and the relative input 
 +/-12000 semitones. `changed` detects final pitch changes, including root changes,
 and is silent on the first captured note. Use the clock to articulate repeated
 notes; `changed` deliberately does not retrigger them.
+
+## `retune`
+
+`retune { cents: [0, 231, 474, 717, 955], period: 1200 }` plays a scale of any
+number of steps, at any spacing. Inputs `in` (v/oct, read as a count of scale
+steps, one per semitone, step 0 at A3) and `root` (v/oct, added to the result);
+output `out` (v/oct).
+
+Config `cents` (required, 1..128 finite entries) places each step above the
+root; the list repeats every `period` cents (default an octave), above and
+below. So with the five steps here, `As3v` in gives 231 cents, `D4v` 1200 and
+`Gs3v` -245. Transposing or inverting the input by semitones, such as a tracker's
+`^N`, moves the tune by that many scale steps. Between two steps the pitch is
+interpolated, so bends and glides survive. Entries in ratios need converting:
+cents = 1200 x log2(ratio).
+
+```text
+# Bohlen-Pierce: 13 equal steps to the twelfth (3:1)
+bp = retune { cents: [0, 146.304, 292.608, 438.913, 585.217, 731.521, 877.825,
+                      1024.130, 1170.434, 1316.738, 1463.042, 1609.347, 1755.651],
+              period: 1901.955 }
+```
+
+Use `quant` to snap a free voltage to a twelve-tone scale. Demo:
+`patches/slendro.patch`.
 
 ## `mix`
 

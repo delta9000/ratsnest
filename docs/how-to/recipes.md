@@ -193,3 +193,30 @@ low end holds steady in mono.
 
 Channel strips, kick ducking, sends and the mastering chain are a whole job
 of their own: [Arrange and mix a song](arrange-and-mix-a-song.md).
+
+## A crescendo in decibels (`math { op: db }`)
+
+A gain ramped evenly from 0 to 1 does most of its audible rise at the start:
+it is at -12 dB a quarter of the way in. Ramp decibels instead, and convert:
+
+```text
+# song.trk
+track swell cva
+pattern build 64
+ 0 | -40>
+63 | 0
+```
+
+```text
+smooth = func { rise: 30ms, fall: 30ms, slew: time }  # rounds the row steps
+gain = math { op: db }
+amp = vca { gain: 0 }
+song.cva1 -> smooth.in
+smooth -> gain.a
+gain -> amp.cv
+pad -> amp.in
+```
+
+`slew: time` starts on the lane's first value; the default `rate` would start
+at 0 dB, full level, and creep down at 1 dB per `fall`. -40 dB is quiet, not
+silent: start from -80 for a fade out of nothing.

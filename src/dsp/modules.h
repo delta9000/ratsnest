@@ -28,6 +28,7 @@ extern const ModuleInfo ladder_info;
 extern const ModuleInfo lpg_info;
 extern const ModuleInfo random_info;
 extern const ModuleInfo quant_info;
+extern const ModuleInfo retune_info;
 extern const ModuleInfo mix_info;
 extern const ModuleInfo scope_info;
 extern const ModuleInfo delay_info;
