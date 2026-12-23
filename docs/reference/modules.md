@@ -384,7 +384,8 @@ output `out`. Bit depth and sample-rate reduction: the lo-fi sampler sound.
 output steps at that rate and folds everything above half of it back down
 as aliasing; the hold length is in Hz, so it sounds the same at any engine
 rate. `bits` (clamped `1..24`) rounds the held value to `2^bits` levels
-across `-1..1`, with zero a level (1 bit is a three-level `-1, 0, 1`); it may
+across `-1..1`, with zero a level (1 bit is a three-level `-1, 0, 1`). Input
+past ±1 clips to the top level, so `out` never leaves `-1..1`. `bits` may
 be fractional, so modulating it sweeps the grit smoothly. Both are
 deliberate distortion: no dither and no anti-alias filter. Put an `svf`
 after it to tame the fold-back, or before it for an older sampler's dull
