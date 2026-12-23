@@ -1334,6 +1334,8 @@ sample:
 - `keys1`..`keys6`: per-op keyboard level curves as flat `(v_oct, dB)` pairs,
   piecewise linear, held flat past the ends, x non-decreasing — any number
   of pairs. `keys1: [-1, 0, 1, -12]` fades op 1 by 12 dB over two octaves.
+- `vel` rests at 1, its maximum, so a cable needs `vel: 0` to be heard
+  (`ratsnest check` warns); so do `alloc`'s and `chord`'s.
 - `vel_curve` (shared `(vel, dB)` pairs) × `vel_depth` (per op, 0..1): a dB
   offset latched at the gate — velocity response as a curve, not a blend.
   `vel_sens` still applies live on top.

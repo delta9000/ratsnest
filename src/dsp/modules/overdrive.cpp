@@ -16,7 +16,7 @@ constexpr InputInfo kIns[] = {{"in", 0.f},
                               {"drive", 0.5f},
                               {"tone", 0.5f},
                               {"level", 0.5f},
-                              {"mix", 1.0f}};
+                              in_full("mix")};
 constexpr const char* kModels[] = {"tubescreamer", "klon", "rat",  "ds1",
                                    "mxr",          "muff", "clean", nullptr};
 constexpr ConfigInfo kCfg[] = {{"model", kModels}};

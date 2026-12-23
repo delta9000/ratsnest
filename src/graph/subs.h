@@ -36,7 +36,8 @@ void embed_tracker_files(dsl::PatchAst& ast, const std::string& patch_dir,
 // Patch text to graph: parse, expand subpatches against the patch file's
 // directory, compile. `ast` keeps the expanded patch for a second compile;
 // `files` lists the subpatch and tracker files it names, whether or not they
-// could be read. Errors are in compiled.errors; `warnings` are the trackers'.
+// could be read. Errors are in compiled.errors; `warnings` are the trackers'
+// and cables an input at its maximum would clamp away.
 struct PatchBuild {
   dsl::PatchAst ast;
   std::vector<std::string> files;

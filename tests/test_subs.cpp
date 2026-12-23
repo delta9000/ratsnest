@@ -1,3 +1,4 @@
+#include <filesystem>
 #include <map>
 #include <string>
 #include <vector>
@@ -523,5 +524,38 @@ TEST_CASE("a voice error inside a sub names the sub's file") {
     const auto c = graph::compile(e.ast, 48000.0);
     REQUIRE(!c.ok());
     CHECK(c.errors[0].file == "patches/a.sub");
+  }
+}
+
+TEST_CASE("build_patch warns when a cable only adds to an input resting at its maximum") {
+  const auto warnings = [](const std::string& cables, const std::string& vel = "") {
+    const auto b = graph::build_patch(
+        "s = stepseq { steps: [1] }\nl = lfo {}\nf = fm { " + vel + " }\n" + cables +
+            "f -> out.in\n", "", 48000.0, false);
+    REQUIRE(b.compiled.ok());
+    return b.warnings;
+  };
+  const Diags w = warnings("s.vel -> f.vel\n");
+  REQUIRE(w.size() == 1);
+  CHECK(w[0].line == 4);
+  CHECK(w[0].msg == "cable into 'f.vel' adds to its default of 1 and is clamped; "
+                    "write vel: 0 in f to let it play");
+  CHECK(warnings("s.vel -> f.vel\n", "vel: 0").empty());
+  CHECK(warnings("-1 -> f.vel\ns.vel -> f.vel\n").empty());   // a literal moves the base
+  CHECK(warnings("s.vel -> f.vel : -0.5\n").empty());         // an attenuator
+  CHECK(warnings("s.vel -> f.vel\ns -> f.vel : -1\n").empty());
+  CHECK(warnings("l -> f.vel : 0.3\n").empty());              // swings below 0
+  CHECK(warnings("s -> f.v_oct\n").empty());
+}
+
+TEST_CASE("no shipped patch cables into an input that clamps it away") {
+  const auto root = std::filesystem::path(__FILE__).parent_path().parent_path() / "patches";
+  for (const auto& e : std::filesystem::recursive_directory_iterator(root)) {
+    if (e.path().extension() != ".patch" && e.path().extension() != ".sub") continue;
+    std::string src;
+    REQUIRE(graph::read_text_file(e.path().string(), src));
+    for (const auto& w : graph::build_patch(src, e.path().string(), 48000.0, false).warnings)
+      CHECK_MESSAGE(w.msg.find("is clamped") == std::string::npos,
+                    (e.path().string() + ": " + w.msg));
   }
 }
