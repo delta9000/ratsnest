@@ -45,7 +45,9 @@ reverb tails and level meters fall from there at their own rate.
 `vco { freq: 220hz, wave: sine, pw: 0.5, phase: 0 }` — inputs `freq`, `v_oct`, relative
 linear `fm`, `pw`, `pwm`, rising-edge `sync`, phase offset in cycles; output `out`. Waves: `sine`,
 `tri`, `saw`, `pulse`. Effective Hz = `freq * 2^v_oct + fm * freq`, clamped
-to `0..0.45*rate` (negative frequencies stop the phase). `+1` v/oct doubles pitch.
+to `+/-0.45*rate`. `+1` v/oct doubles pitch. FM is through-zero: where `fm` (or
+`freq`) takes the frequency below zero the phase runs backwards, so `fm` swinging
+past `+/-1` adds sidebands while the mean pitch stays put.
 Linear FM depth scales with the `freq` base, not the tracked pitch, so a fixed
 `fm` cable gives a brighter index on low notes than high ones. Pulse width is
 `pw + pwm` clamped to `0.05..0.95` (non-finite reads 0.5).
@@ -157,6 +159,11 @@ keeps minute-long periods accurate. Waves: `sine`, `tri`, `saw`, `square`.
 Negative `freq` clamps to 0 (stopped; it never runs backward). The waves are
 naive (not band-limited): at audio rates `saw` and `square` alias — use `vco`.
 Example: `slow -> filter.cutoff : 300`.
+
+In a [voice group](patch-syntax.md#voice-groups) every copy starts in phase, so
+eight of them summed peak at eight times one. `bed.spread -> bed.slow.phase : 0.4375`
+spaces eight copies evenly around the cycle; for `n` copies the depth is
+`(n - 1) / (2 * n)`.
 
 **Starting value at `phase: 0`** (measured) — this matters whenever an LFO is
 the structure of a piece rather than a wobble:
@@ -949,9 +956,10 @@ f.env -> m.lvl2 : -0.4
 
 ## `sampler`
 
-`sampler { file: "kick.wav", loop: off, slices: 1 }` — WAV file playback. Inputs `trig` 0,
-`pitch` 0 (v/oct, clamped ±24), linear `level` 1, `start` 0; outputs `out`, `eos`. Loads the file at graph
-build (mixing any channel count to mono) and plays it back with 4-point
+`sampler { file: "kick.wav", loop: off, slices: 1, play: trig }` — WAV file playback. Inputs `trig` 0,
+`pitch` 0 (v/oct, clamped ±24), linear `level` 1, `start` 0, `reverse` 0; outputs `out`, `eos`, `out_l`, `out_r`.
+Loads the file at graph build; `out` is any channel count mixed to mono, `out_l`/`out_r` are the sides
+of a stereo file (any other file gives `out` on both). It plays back with 4-point
 Hermite interpolation. Playback rate is `(file_rate / engine_rate) * 2^pitch`, so a file
 recorded at any rate plays at correct pitch and `+1 v/oct` doubles it. Faster
 than unity (pitched up, or a file recorded above the engine rate) it reads
@@ -967,7 +975,10 @@ Config `loop`: `off` stops at the end and emits a one-sample `eos` pulse; `on`
 wraps. Both seams — the loop wrap and the end of a one-shot — slew out their
 step over 5 ms instead of cutting (the output stays continuous; timing and
 `eos` are unchanged), so a file not cut on a loop point bumps rather than
-clicks. Quote the WAV path. Relative paths start in the directory of the
+clicks. Config `play`: `trig` plays on whatever `trig` does after its rise;
+`gate` sounds only while `trig` is high and fades out over the same 5 ms when it
+falls (no `eos`), waits for its first gate instead of playing at load, and with
+`loop: on` gives a held loop that stops. Quote the WAV path. Relative paths start in the directory of the
 declaring patch or subpatch. If the file is absent there, existing paths from
 the working directory still work. Absolute paths work directly. A missing,
 empty or unreadable WAV reports its path and produces silence. Reads PCM 16/24/32-bit and 32-bit float WAVs.
@@ -979,10 +990,17 @@ for its first `trig`, and a number past the last piece is silent. With one
 slice `start` is a fraction of the file and playback runs to its end. Slices
 played in order at pitch 0 give back the original without gaps or clicks.
 
+**Reverse.** `reverse` above 0.5 plays the file, or the chosen slice, from its
+end to its start. It is read when the note starts, like `start`, so a tracker
+column can turn single hits round. `start` still counts from where playback
+begins: `0.25` skips the last quarter of a reversed file. Loops, `eos` and
+pitch work the same both ways.
+
 ```text
 brk = sampler { file: "samples/break.wav", slices: 32 }
 song.gate1 -> brk.trig      # lane brk.cva 0123 4a6. ...
 song.cva1 -> brk.start
+song.cvb1 -> brk.reverse    # 1 = this hit backwards
 ```
 
 ```text
