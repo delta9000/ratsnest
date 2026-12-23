@@ -47,11 +47,13 @@ bool note_num(std::string_view s, double& out) {
 }
 
 // The nearest note to `voct`, as note_num reads it with a 'v': 0.25 -> "C4".
-std::string note_name(double voct) {
+// Black keys are sharps, or with `flat` flats.
+std::string note_name(double voct, bool flat) {
   constexpr const char* kNames[] = {"C", "Cs", "D", "Ds", "E", "F", "Fs", "G", "Gs", "A", "As", "B"};
+  constexpr const char* kFlats[] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
   const int midi = static_cast<int>(std::lround(std::clamp(voct, -20.0, 20.0) * 12.0)) + 57;
   const int octave = static_cast<int>(std::floor(midi / 12.0));
-  return kNames[midi - 12 * octave] + std::to_string(octave - 1);
+  return (flat ? kFlats : kNames)[midi - 12 * octave] + std::to_string(octave - 1);
 }
 
 namespace {

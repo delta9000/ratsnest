@@ -239,4 +239,5 @@ polyphony per track: patch modules to the CVs (`func` slew for portamento,
 
 `ratsnest check song.trk` prints a song's length and each track's range and
 longest note without a patch, and `--notes` lists every note
+with its values, chance, delay and ratchets, and every value change and ramp
 ([`check`](cli.md#check)).

@@ -2,6 +2,7 @@
 // The `.trk` song format read by the `tracker` module; see
 // docs/superpowers/specs/2026-10-21-tracker-design.md. Parsing and flattening
 // run off the audio thread; the result is plain arrays the module indexes.
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -36,8 +37,15 @@ struct TrkSong {
   int length() const { return step_start.empty() ? 0 : step_start.back(); }
 };
 
+// How one track's values on one row were written, for printing (trk_list.h).
+// Bit f is note, vel, cva, cvb or cvd: `set` so far in the song, as a
+// `pitch` rather than a number, and that pitch spelled with a `flat`.
+struct TrkCell { std::uint8_t set = 0, pitch = 0, flat = 0; };
+
 struct TrkParse {
   TrkSong song;
+  std::vector<TrkCell> cells;  // one per song.rows
+  std::vector<std::string> step_sections;  // those each step names, as `verse: `
   Diags errors;    // the first error, with line:col; file left empty
   Diags warnings;  // what is legal but probably not meant, without errors
   std::vector<std::string> track_names, pattern_names;
