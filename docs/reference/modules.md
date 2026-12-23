@@ -1136,15 +1136,22 @@ Inputs `in` 0 (excitation audio, brightness-tracked lowpass + DC blocker),
 `freq` 220 Hz, `v_oct`, rising-edge `strike` (seeded noise-burst pluck shaped
 by position and brightness), `structure` 0.25 (bipolar dispersion: below 0.24
 a curved-bridge nonlinearity — gongs, sitars; 0.24..0.26 pure string; above
-0.26 stiff piano-like stretched partials; above ~0.9 adds rattle noise),
+0.26 dispersion, which draws the partials together instead of stretching them
+like a piano's: at 0.3 the 12th sounds at 11.8 times the fundamental, at 0.4 the
+2nd to 4th at 1.96, 2.82 and 3.63, and higher settings are clangorous; above
+~0.82 adds rattle noise that also shakes the pitch),
 `brightness` 0.5 (loop FIR tone and exciter color), `damping` 0.5 (decay
 0.07 s..~18 s, exponential; ≥ 0.95 crossfades to infinite sustain — a drone),
 `position` 0.25 (pluck point and pickup comb). Outputs `out` (pickup-combed
 voice, Rings' mix) and `aux` (raw pickup tap; `out + aux` is the bare loop).
 Config `seed`: equal seeds repeat plucks exactly. Reaches ~5.9 Hz at 48 kHz
-and clamps at a quarter of the sample rate. Like Rings, controls are read every
-32 samples and the loop delay, pickup position, dispersion and phase
-compensation are ramped per sample; `strike` and `in` are sample-exact.
+and clamps at a quarter of the sample rate. The fundamental lands within a cent
+of the pitch asked for, whatever `brightness`, `damping` and `structure` do to
+the loop, up to where the rattle starts; the curved bridge detunes hard, high
+plucks by a few cents (9 flat at 1760 Hz and `structure` 0).
+Like Rings, controls are read every 32 samples and the loop delay, pickup
+position, dispersion and phase compensation are ramped per sample; `strike` and
+`in` are sample-exact.
 Away from 48 kHz the loop FIR's rolloff, the pluck burst's level and the pluck
 comb's longest period are rescaled so a pluck sounds the same at any rate.
 

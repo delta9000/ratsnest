@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstdint>
 #include <numbers>
 #include "dsp/modules.h"
@@ -45,8 +46,8 @@ class StringModule final : public Module {
     position_step_ = 0.0f;
     dispersion_ = 0.0f;
     dispersion_step_ = 0.0f;
-    comp_ = 1.0f;
-    comp_step_ = 0.0f;
+    lag_ = 3.0f;
+    lag_step_ = 0.0f;
     f_ = 220.0f / rate_;
     exc_fc_ = 0.05f;
     noise_filter_ = 0.0f;
@@ -71,12 +72,13 @@ class StringModule final : public Module {
     delay_ += delay_step_;
     position_ += position_step_;
     dispersion_ += dispersion_step_;
-    comp_ += comp_step_;
+    lag_ += lag_step_;
 
-    // Pickup tap uses the raw (uncompensated) delay, as in Rings.
+    // The pickup tap is a share of the whole period, so of delay_, not of the
+    // line's part of the loop.
     const float comb_delay =
         std::clamp(delay_ * position_, 0.0f, kMaxDelay);
-    float s = read_string(delay_ * comp_ - 1.0f);  // IIR + FIR phase compensation
+    float s = read_string(delay_);
     s += excite(ins[0]);
     s = fir_.process(s);
     s = iir_.process_lp(s);
@@ -108,8 +110,8 @@ class StringModule final : public Module {
     position_step_ = o.position_step_;
     dispersion_ = o.dispersion_;
     dispersion_step_ = o.dispersion_step_;
-    comp_ = o.comp_;
-    comp_step_ = o.comp_step_;
+    lag_ = o.lag_;
+    lag_step_ = o.lag_step_;
     f_ = o.f_;
     exc_fc_ = o.exc_fc_;
     noise_filter_ = o.noise_filter_;
@@ -121,23 +123,28 @@ class StringModule final : public Module {
   }
 
  private:
-  // Reads the loop through the dispersion path. It runs unconditionally; at
-  // dispersion == 0 every term vanishes and it reduces to a plain Hermite read
-  // (the RNG still advances, keeping seeds comparable across structure
-  // values).
+  // Length of the dispersion allpass's tap, as a share of the period.
+  static float stretch_point(float d) {
+    return d <= 0.0f ? 0.0f : d * (2.0f - d) * 0.475f;
+  }
+  static float allpass_gain(float d) {
+    return d <= 0.0f ? 0.0f : -0.618f * d / (0.15f + d);
+  }
+
+  // Reads the loop, `delay` samples round, through the dispersion path. It
+  // runs unconditionally; at dispersion == 0 the allpass is a one-sample delay
+  // and the rest a plain Hermite read (the RNG still advances, keeping seeds
+  // comparable across structure values).
   float read_string(float delay) {
     const float d = dispersion_;
     float noise = noise_rng_.bipolar();
     noise *= 1.0f / (0.2f + noise_filter_);
     dispersion_noise_ += noise_filter_ * (noise - dispersion_noise_);
 
-    const float stretch_point =
-        d <= 0.0f ? 0.0f : d * (2.0f - d) * 0.475f;
     float noise_amount = d > 0.75f ? 4.0f * (d - 0.75f) : 0.0f;
     noise_amount = noise_amount * noise_amount * 0.025f;
     const float ac_amount = d < 0.0f ? -d : 0.0f;
     const float bridge_curving = ac_amount * ac_amount * 0.01f;
-    const float ap_gain = -0.618f * d / (0.15f + std::abs(d));
 
     float delay_fm = 1.0f;
     delay_fm += dispersion_noise_ * noise_amount;
@@ -146,15 +153,11 @@ class StringModule final : public Module {
     if (!(delay >= 4.0f)) delay = 4.0f;
     if (delay > kMaxDelay) delay = kMaxDelay;
 
-    const float ap_delay = delay * stretch_point;
-    const float main_delay = delay - ap_delay;
-    float s;
-    if (ap_delay >= 4.0f && main_delay >= 4.0f) {
-      s = line_.read_hermite(main_delay);
-      s = stretch_.allpass(s, static_cast<std::size_t>(ap_delay), ap_gain);
-    } else {
-      s = line_.read_hermite(delay);
-    }
+    // The allpass tap is whole samples; the main read takes up the rest.
+    const auto ap_delay = static_cast<std::size_t>(delay * stretch_point(d));
+    float s = line_.read_hermite(
+        std::max(delay - static_cast<float>(ap_delay) - lag_, 1.0f));
+    s = stretch_.allpass(s, ap_delay, allpass_gain(d));
     const float s_ac = bridge_dc_.process(s);
     s += ac_amount * (s_ac - s);
     // Curved-bridge nonlinearity: dead-zoned asymmetric rectifier whose
@@ -173,6 +176,32 @@ class StringModule final : public Module {
     exc = exciter_.process_lp(exc * 0.70710678f);
     exc += plucker_.process();
     return exc_dc_.process(exc);
+  }
+
+  // Samples the loop takes round at pitch f beyond its two delay settings (the
+  // Hermite read and the allpass tap): one each for reading the line before
+  // writing it, for the allpass's own line and for the FIR, plus the phase
+  // delay of the loop's filters. Those are evaluated at the ringing partial,
+  // z = e^(decay + iw), since a fast decay bends their phase.
+  float loop_lag(float f, float g_loop, float b, float d) const {
+    constexpr float tau = 2.0f * std::numbers::pi_v<float>;
+    const float tap = std::floor(stretch_point(d) / f) + 1.0f;
+    const float gain = allpass_gain(d);
+    const float w = tau * f;
+    float decay = 0.0f;
+    std::complex<float> h;
+    for (int i = 0; i < 2; ++i) {
+      const auto z = std::polar(std::exp(decay), w);
+      h = resonate::DampingFir::response(g_loop, b, z) * iir_.lp_response(z);
+      if (d < 0.0f) h *= 1.0f + d - d * bridge_dc_.response(z);
+      if (d > 0.0f) {
+        const auto a = std::polar(std::exp(decay * tap), w * tap);
+        h *= (1.0f - gain * a) / (1.0f - gain / a);
+      }
+      // No pitch is left to place past a neper per period.
+      decay = f * std::max(std::log(std::abs(h)), -1.0f);
+    }
+    return 3.0f - std::arg(h) / w;
   }
 
   void update_block(const float* ins) {
@@ -199,7 +228,7 @@ class StringModule final : public Module {
         std::max(-120.0f * delay_target_ / rt60, -127.0f));
     float b = b_knob * b_knob;
     noise_filter_ = resonate::semitones_to_ratio((b_knob - 1.0f) * 48.0f);
-    float damping_cutoff = std::min(
+    const float damping_cutoff = std::min(
         24.0f + damping * damping * 48.0f + b_knob * b_knob * 24.0f, 84.0f);
     float damping_f =
         std::min(f * resonate::semitones_to_ratio(damping_cutoff), 0.499f);
@@ -210,26 +239,21 @@ class StringModule final : public Module {
       g_loop += to_inf * (1.0f - g_loop);
       b += to_inf * (1.0f - b);
       damping_f += to_inf * (0.4999f - damping_f);
-      damping_cutoff += to_inf * (128.0f - damping_cutoff);
     }
 
     // The loop FIR's rolloff, 1 - (1-b)*w^2/4 near DC, is in cycles per
     // sample; widening (1-b) by (rate/48k)^2 puts it at the same Hz at every
     // rate (Rings runs at 48 kHz; unchanged there). b >= -1 keeps |H| <= 1.
-    fir_.configure(g_loop, std::max(-1.0f, b - (1.0f - b) * (fir_scale_ - 1.0f)), kBlock);
+    b = std::max(-1.0f, b - (1.0f - b) * (fir_scale_ - 1.0f));
+    fir_.configure(g_loop, b, kBlock);
     iir_.set_f_q_accurate(damping_f, 0.5f);
     iir_.flush_denormals();
     exciter_.flush_denormals();
     if (std::abs(dispersion_noise_) < 1e-20f) dispersion_noise_ = 0.0f;
     if (std::abs(curved_bridge_) < 1e-20f) curved_bridge_ = 0.0f;
 
-    // IIR phase-delay compensation: delay *= 1 - 2*atan(2^(-n/12))/(2*pi).
-    const float shift =
-        2.0f * std::atan(resonate::semitones_to_ratio(-damping_cutoff)) /
-        (2.0f * std::numbers::pi_v<float>);
-    const float comp_target = 1.0f - shift;
-
     const float disp_target = resonate::dispersion_from_structure(structure);
+    const float lag_target = loop_lag(f, g_loop, b, disp_target);
 
     // Exciter lowpass: same f-tracking brightness mapping as modal.
     const float c = b_knob * (2.0f - b_knob);
@@ -241,13 +265,13 @@ class StringModule final : public Module {
       delay_ = delay_target_;
       position_ = folded;
       dispersion_ = disp_target;
-      comp_ = comp_target;
+      lag_ = lag_target;
     }
     constexpr float inv = 1.0f / kBlock;
     delay_step_ = (delay_target_ - delay_) * inv;
     position_step_ = (folded - position_) * inv;
     dispersion_step_ = (disp_target - dispersion_) * inv;
-    comp_step_ = (comp_target - comp_) * inv;
+    lag_step_ = (lag_target - lag_) * inv;
   }
 
   float rate_ = 48000.0f;
@@ -268,8 +292,8 @@ class StringModule final : public Module {
   float position_step_ = 0.0f;
   float dispersion_ = 0.0f;
   float dispersion_step_ = 0.0f;
-  float comp_ = 1.0f;
-  float comp_step_ = 0.0f;
+  float lag_ = 3.0f;
+  float lag_step_ = 0.0f;
   float f_ = 0.0f;
   float exc_fc_ = 0.05f;
   float noise_filter_ = 0.0f;
