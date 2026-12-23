@@ -464,7 +464,7 @@ TEST_CASE("trk: free-running layer diagnostics") {
   fails(h + "order q~+p\n", 6, 8, "the first layer sets the step length; put a free-running '~' layer after it");
   fails(h + "order p+q~@1\n", 6, 10, "either free-running '~' or a one-shot");
   fails(h + "order p+q@1~\n", 6, 12, "either free-running '~' or a one-shot");
-  fails(h + "order p+q~x\n", 6, 11, "'~' takes no value");
+  fails(h + "order p+q~x\n", 6, 11, "row number must be");
   fails(h + "order p+r~\n", 6, 9, "only an '@' overlay may share tracks");
   fails(h + "section s q~\norder p\n", 6, 12, "the first layer sets the step length");
   // '~' marks patterns; on a section use it would be dropped, so it is an error.
@@ -480,9 +480,9 @@ TEST_CASE("trk: a looped span must be whole cycles of its free layers") {
   ok(h + "order p+t~ |: p*3\n");     // the free layer is not in the loop
   fails(h + "order p+t~ |: p+t~*2\n", 8, 17,
         "free-running layer 't' (3 rows) would jump phase at the loop: the span from '|:' to the end is "
-        "8 rows, not a multiple of 3");
+        "8 rows; make it 3 rows or a multiple");
   // Spliced by a section, the error points at the section's use.
-  fails(h + "section v p+t~\norder |: v\n", 9, 10, "make the looped span a multiple of 3 rows");
+  fails(h + "section v p+t~\norder |: v\n", 9, 10, "is 4 rows; make it 3 rows or a multiple");
 }
 
 TEST_CASE("trk: drum lanes write one row per character") {
@@ -677,7 +677,10 @@ TEST_CASE("trk: mutation fuzz never crashes and always positions its error") {
       "pattern v = c only h inv E4 rekey\norder (c+t%2:-*2 c+u)*2 |: c+u@0! v\n",
       "track a note vel cva\ntrack b note vel cva\nkey Fs 0 2 5 9\npattern p 8 a\n| C4:2 .8 1>\n3 | ~E4\n5 | off\n6 | x . 2\n"
       "pattern q = p rev rot 3\npattern e = q to b vel .5 rot -1\n4 | x\n"
-      "section v p%2:q+e%3\norder v*4 p%2:q^5+e^-3d@0%2*2\n"};
+      "section v p%2:q+e%3\norder v*4 p%2:q^5+e^-3d@0%2*2\n",
+      "track a note vel cva\ntrack b note cva\ntrack m cva\ntrack z note\npattern p 2x4 a m\n| C4 .5 1> | 0>\n5 | x | 1\n"
+      "pattern t 1x3 b\n| E4 2\n| x\npattern f 3 a b\n| . .9 | G4 5>\n| D4\n| . . 3> | . 1\npattern l 8 z\n"
+      "section v l+p+t~1:02+f@-2!\norder p*2 |: v+f@2:01*2 l v p+f@4!+f@4^2*3\n"};
   const char alphabet[] = "|#.-~x*+:0129 \nCsbvAoffpatternrackorder=^@>tlnesci?%vkyd()!_,";
   std::uint32_t rng = 0x2545F491u;
   auto next = [&] {
@@ -1078,4 +1081,161 @@ TEST_CASE("trk: warnings for what is never played and what rings on") {
   REQUIRE(unused.size() == 2);
   CHECK(unused[0].msg.find("'q'") != std::string::npos);
   CHECK(unused[1].msg.find("section 's'") != std::string::npos);
+}
+
+TEST_CASE("trk: an overlay's bare values merge onto the note under them") {
+  const std::string h = "track a note vel cva cvb\npattern p 4\n| C4 .9 1 C4\n| D4 .8 2 D4\npattern o 2\n| .\n| . . 3\npattern n 1\n| . . . E4\n";
+  auto s = ok(h + "order p+o@0+n@1^2\n");
+  CHECK(at(s, 1, 0).retrig);
+  CHECK(at(s, 1, 0).voct == doctest::Approx(5.0f / 12));
+  CHECK(at(s, 1, 0).vel == doctest::Approx(.8f));
+  CHECK(at(s, 1, 0).cva == 3.0f);
+  CHECK(at(s, 1, 0).cvb == doctest::Approx(9.0f / 12));  // E4 with its own ^2
+  // A note in the overlay replaces the whole event: D4's values go unheard.
+  s = ok(h + "pattern x 1\n| G4\norder p+x@1\n");
+  CHECK(at(s, 1, 0).voct == doctest::Approx(10.0f / 12));
+  CHECK(at(s, 1, 0).vel == doctest::Approx(.9f));
+  CHECK(at(s, 1, 0).cva == 1.0f);
+}
+
+TEST_CASE("trk: an overlay's values and pitch do not leak into the tune after it") {
+  const std::string h = "track a note vel cva\npattern p 8\n| C4 .5 1\n6 | x\npattern f 2\n| E4 .9 9\n";
+  auto s = ok(h + "order p+f@2\n");
+  CHECK(at(s, 5, 0).cva == 9.0f);  // holds until the tune plays
+  CHECK(at(s, 6, 0).voct == doctest::Approx(.25f));
+  CHECK(at(s, 6, 0).vel == doctest::Approx(.5f));
+  CHECK(at(s, 6, 0).cva == 1.0f);
+  // What the tune wrote under the fill counts; what it never wrote is the default.
+  s = ok("track a note cva cvb\npattern p 8\n| C4 1\n2 | D4 2\n6 | x\npattern f 2\n| E4 9 9\norder p+f@2\n");
+  CHECK(at(s, 2, 0).cva == 9.0f);
+  CHECK(at(s, 6, 0).voct == doctest::Approx(5.0f / 12));
+  CHECK(at(s, 6, 0).cva == 2.0f);
+  CHECK(at(s, 6, 0).cvb == 0.0f);
+  // For its own length an overlay lends its pitch and values to an `x`.
+  s = ok("track a note cva\npattern r 4\nlane a x.x.\npattern v 4\n| E4 5\norder r+v@0 r\n");
+  CHECK(at(s, 2, 0).voct == doctest::Approx(7.0f / 12));
+  CHECK(at(s, 2, 0).cva == 5.0f);
+  CHECK(at(s, 4, 0).voct == 0.0f);
+  CHECK(at(s, 4, 0).cva == 0.0f);
+  // On a track without notes an overlay's value holds until the next one.
+  s = ok("track a cva\npattern p 8\n| 1\npattern f 1\n| 9\norder p+f@2 p\n");
+  CHECK(at(s, 7, 0).cva == 9.0f);
+  CHECK(at(s, 8, 0).cva == 1.0f);
+  // The tune's ramp runs on under a fill.
+  s = ok("track a note cva\npattern p 8\n| C4 0>\n6 | x\npattern q 1\n| C4 8\npattern f 1\n| E4 9\norder p+f@3 q\n");
+  CHECK(at(s, 2, 0).cva == doctest::Approx(2.0f));
+  CHECK(at(s, 3, 0).cva == 9.0f);
+  CHECK(at(s, 6, 0).cva == doctest::Approx(6.0f));
+}
+
+TEST_CASE("trk: a ramp may end on an overlay, and an overlay's ramp on the tune") {
+  auto s = ok("track a cva\npattern p 8\n| 0>\npattern f 1\n| 4\norder p+f@4\n");
+  CHECK(at(s, 2, 0).cva == doctest::Approx(2.0f));
+  CHECK(at(s, 7, 0).cva == 4.0f);
+  s = ok("track a note cva\npattern p 8\n| C4 1\n6 | x\npattern f 1\n| . 9>\norder p+f@2\n");
+  CHECK(at(s, 4, 0).cva == doctest::Approx(5.0f));
+  CHECK(at(s, 6, 0).cva == 1.0f);
+}
+
+TEST_CASE("trk: a ! overlay silences every track its group plays, and lets lanes run") {
+  const std::string h = "track a note vel\ntrack b note\ntrack m cva\ntrack z note\n"
+                        "pattern p 8 a b m\n| C4 .5 | C4 | 1\n| . | . | 2\n| . | . | 3\n| D4 | D4 | 4\n6 | . | x | 5\n"
+                        "pattern q 8 z\n| C4\npattern f 2 a\n| E4\n";
+  auto s = ok(h + "order q p+f@2!\n");
+  CHECK(at(s, 9, 1).on);
+  CHECK_FALSE(at(s, 10, 1).on);       // b rang; it ends where the fill starts
+  CHECK_FALSE(at(s, 11, 1).on);       // and its D4 goes unheard
+  CHECK_FALSE(at(s, 13, 1).on);       // silent until its next note
+  CHECK(at(s, 14, 1).retrig);
+  CHECK(at(s, 14, 1).voct == doctest::Approx(5.0f / 12));
+  CHECK(at(s, 10, 2).cva == 3.0f);    // the value lane runs on
+  CHECK(at(s, 11, 2).cva == 4.0f);
+  CHECK(at(s, 11, 0).on);             // the fill's own note rings over its empty row
+  CHECK(at(s, 11, 0).voct == doctest::Approx(7.0f / 12));
+  CHECK(at(s, 10, 3).on);             // not in this group
+  s = ok("track a note\ntrack b note len 1\npattern p 4 a\npattern t 1 b\n| x\npattern f 2 a\norder p+t~+f@1!\n");
+  CHECK(at(s, 0, 1).on);
+  CHECK_FALSE(at(s, 1, 1).on);
+  CHECK_FALSE(at(s, 2, 1).on);
+  CHECK(at(s, 3, 1).on);
+}
+
+TEST_CASE("trk: a ramp that meets its own start is one ramp over the repeats") {
+  const std::string h = "track a vel\npattern up 4\n| .2>\npattern top 1\n| 1\n";
+  auto s = ok(h + "order up*4 top\n");
+  for (int r = 0; r <= 16; ++r) CHECK(at(s, r, 0).vel == doctest::Approx(.2f + .05f * static_cast<float>(r)));
+  // Another value starts afresh.
+  s = ok("track a cva\npattern up 4\n| A3>\npattern top 1\n| 3\norder up up^12 top\n");
+  CHECK(at(s, 2, 0).cva == doctest::Approx(.5f));
+  CHECK(at(s, 6, 0).cva == doctest::Approx(2.0f));
+  fails(h + "order |: up*4\n", 3, 3, "none follows");
+}
+
+TEST_CASE("trk: a ramp open at the end of a loop lands on the loop's start") {
+  const std::string h = "track a cva\npattern p 4\n| 8\npattern q 4\n| 0>\n";
+  auto s = ok(h + "order |: p q\n");
+  CHECK(at(s, 4, 0).cva == 0.0f);
+  CHECK(at(s, 6, 0).cva == doctest::Approx(4.0f));
+  CHECK(at(s, 7, 0).cva == doctest::Approx(6.0f));
+  fails(h + "order p q\n", 5, 3, "none follows");
+  fails(h + "pattern e 4\norder q |: e\n", 5, 3, "none follows");  // the loop never writes one
+}
+
+TEST_CASE("trk: a ~N layer comes in on its row N and runs across the steps that keep it") {
+  const std::string h = "track a note\ntrack b cva\npattern p 4 a\npattern t 1x3 b\n| 1\n| 2\n| 3\n";
+  const auto figure = [&](const std::string& order) {
+    std::string got;
+    const auto s = ok(h + order);
+    for (int r = 0; r < s.length(); ++r) got += std::to_string(static_cast<int>(at(s, r, 1).cva));
+    return got;
+  };
+  CHECK(figure("order p p+t~0 p+t~0 p p+t~1:01\n") == "0000123123122222" "2312");
+  CHECK(figure("order p p+t~\n") == "00002312");
+  CHECK(figure("order p |: p+t~0*3\n") == "0000123123123123");
+  CHECK(figure("order |: p+t~0*2 p\n") == "123123122222");  // comes in afresh each time round
+  fails(h + "order p+t~3\n", 8, 11, "'t' has no row 3 to come in on (0..2)");
+  fails(h + "order p |: p+t~0*2\n", 8, 14, "8 rows; make it 3 rows or a multiple");
+  fails(h + "order p+t~0 |: p+t~0 p\n", 8, 18, "due on its row 0, but the step at '|:' plays it from row 1");
+  fails(h + "order |: p+t~0 p p+t~0\n", 8, 12, "due on its row 1, but the step at '|:' plays it from row 0");
+}
+
+TEST_CASE("trk: the loop check names every free layer and a span that fits them all") {
+  const std::string h = "track a note\ntrack b cva\ntrack c cva\npattern p 4 a\npattern t 3 b\npattern u 5 c\n";
+  fails(h + "order |: p+t~ p+u~\n", 7, 12,
+        "free-running layers 't' (3 rows), 'u' (5 rows) would jump phase at the loop: the span from '|:' to the end is 8 rows; make it 15 rows");
+  fails("track a note\ntrack b cva\ntrack c cva\npattern p 4 a\npattern t 1021 b\npattern u 1019 c\norder |: p+t~+u~\n", 7, 12,
+        "no span within 65536 rows is whole loops of them all");
+}
+
+TEST_CASE("trk: a pickup starts before its step") {
+  const std::string h = "track a note\ntrack b note\npattern p 4 a\n| A3\n| x\n| x\n| x\npattern k 3 a\n| C4\n| D4\n| E4\n";
+  auto s = ok(h + "section v p+k@-2\norder v*2\n");
+  CHECK(line(s, 0, 0, 8) == "E4 A3 C4 D4 E4 A3 A3 A3");  // no room before the first step
+  s = ok(h + "order |: p+k@-2^12 p\n");
+  CHECK(line(s, 0, 0, 8) == "E5 A3 A3 A3 A3 A3 C5 D5");  // before the wrap
+  s = ok(h + "pattern g 8 a b\n| A3 | A3\norder g p+k@-2!\n");
+  CHECK(at(s, 5, 1).on);
+  CHECK_FALSE(at(s, 6, 1).on);
+  s = ok(h + "order p+k@-2%2*4\n");
+  CHECK(line(s, 0, 0, 8) == "A3 A3 C4 D4 E4 A3 A3 A3");
+  CHECK(line(s, 0, 8, 8) == "A3 A3 C4 D4 E4 A3 A3 A3");
+  fails(h + "order p+k@-2 p\n", 12, 9, "pickup 'k' starts 2 rows before its step, but the song has fewer rows before it");
+  fails(h + "order p p+k@-0\n", 12, 13, "a pickup starts '@-R'");
+  fails(h + "pattern l 8 a\n7 | x\norder p p+l@-2\n", 14, 11, "runs past the step's end");
+}
+
+TEST_CASE("trk: a repeat or a group inside a layer group says where it goes") {
+  const std::string h = "track a note\ntrack b note\npattern p 4 a\npattern x 2 b\n";
+  fails(h + "order p*2+x\n", 5, 8, "a repeat covers the whole layer group, so '*N' goes last");
+  fails(h + "order (p p)+x\n", 5, 10, "'(...)' groups whole order entries");
+  fails(h + "order p+(x\n", 5, 7, "'(...)' groups whole order entries");
+  fails(h + "order (p p)*2+x\n", 5, 10, "'(...)' groups whole order entries");
+  fails(h + "section v p*2+x\n", 5, 12, "a section is one layer group");
+}
+
+TEST_CASE("trk: @bar:row counts in the first layer that has bars and the step's length") {
+  const std::string h = "track a cva\ntrack b note\ntrack c note\npattern tempo 8 a\npattern v 2x4 b\npattern w 1x4 b\npattern f 1 c\n| C4\n";
+  CHECK(at(ok(h + "order tempo+v+f@2:01\n"), 5, 2).retrig);
+  CHECK(at(ok(h + "order tempo+f@2:01+v\n"), 5, 2).retrig);
+  fails(h + "order tempo+w+f@1:01\n", 9, 17, "pattern 'tempo' has no bars");
 }

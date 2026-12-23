@@ -67,10 +67,10 @@ order |: verse+beat*3       # '|:' = loop point; without one the song ends
   the others loop inside it and may not be longer, which is an error rather
   than a silent cut: list the longest layer first; tracks must not overlap),
   `entry*N` repeats
-  (`*N` binds to the whole layer group: `a+b*3` is `(a+b)` three times, and
-  each repeat is its own `step`), `(verse chorus*2)*3` repeats a run of
-  entries (groups nest and may span `order` lines), and `|:` the loop point,
-  outside any group. Capped at 65536 rows.
+  (`*N` binds to the whole layer group, so it goes last: `a+b*3` is `a+b`
+  three times, and each repeat is its own `step`), `(verse chorus*2)*3`
+  repeats a run of entries (groups nest and may span `order` lines), and
+  `|:` the loop point, outside any group. Capped at 65536 rows.
 
 ## Composing features
 
@@ -101,12 +101,32 @@ All resolved when the file loads; the ports never change.
   `cva`/`cvb`/`cvd`. One 16-row riff
   then loops under every chord: `order chords+arp`.
 - **Overlays:** in a layer group, `name@R` plays once from row R of the step
-  (not looping), and its non-empty events replace the earlier layers' on
-  the same tracks: `order verse+beat+fill@48`. Only overlays may share
-  tracks; the first layer cannot be one. An overlay with something written
-  past the end of the step is an error; empty rows may hang over. Under an
-  overlay's empty rows the layers below still sound; `fill@48!` (solo)
-  silences them for the overlay's length.
+  (not looping), over the earlier layers: `order verse+beat+fill@48`. Only
+  overlays may share tracks; the first layer cannot be one. An overlay with
+  something written past the end of the step is an error; empty rows may
+  hang over. Several overlays stack in the order written.
+  - A cell with a note, slur or `off` replaces the whole cell under it. A
+    cell with values alone (`| . . 3`, or a `lane bass.cva`) changes just
+    those fields and keeps the note under it. Under an empty cell the layers
+    below sound. Each part keeps its own layer's `^N`.
+  - The values and pitch an overlay writes stay in force for its own length,
+    so an `x` under it takes its pitch: `stab+chord@0` plays the rhythm of
+    `stab` on the notes of `chord`. After that, the next note of the layers
+    below goes back to what those layers last wrote, as if the overlay had
+    not been there. Until that note the values hold. A ramp of the layers
+    below runs on underneath.
+  - `fill@48!` (solo) silences every track the earlier layers play, for the
+    overlay's length: notes already sounding end at row 48, and a track cut
+    mid-note stays silent until its next note. On tracks the fill does not
+    name, cells with values alone still play, so tempo and mix lanes keep
+    running.
+  - `pick@-4` (pickup) starts 4 rows before the step, over the end of the
+    step before it, and may run on into its own step:
+    `order verse chorus+pick@-4`. It takes `^N`, `%N` and `!` like any
+    overlay (`!` silences every other track until its step starts). A pickup
+    into the loop's first step also sounds at the end of the song, before the
+    wrap. Rows that would fall before the start of the song are not heard,
+    which is an error if that pickup is never heard whole.
 - **Free-running layers (polymeter):** in a layer group, `name~` loops on
   the song's row count instead of restarting each step, so its phase carries
   across steps and sections (it may outlast the step; it may not share
@@ -123,8 +143,13 @@ All resolved when the file loads; the ports never change.
   `~` marks a pattern, never a section use (`order verse~` is an error:
   mark the patterns inside the section). A song that loops (`|:`) must
   loop a multiple of every free layer's length in the looped part, since
-  the wrap would otherwise jump its phase; the check names the layer and
-  both lengths.
+  the wrap would otherwise jump its phase; the check names those layers and
+  the shortest span that fits them all.
+
+  `name~N` comes in on its own row N (or `bar:row`) at the first step that
+  plays it, and runs free across the following steps that keep it. After a
+  step without it, it comes in on row N again: `order verse chorus+seven~0*4`
+  starts the figure from its top with the chorus.
 - **Drum lanes:** inside a pattern, `lane kick x... x... x..x x.0.` writes
   one row per character from row 0 (spaces ignored): `.` empty, `x` hit,
   `1`–`9` hit at vel n/9 (if the track has `vel`), `0` off. `lane brk.cva
@@ -133,7 +158,9 @@ All resolved when the file loads; the ports never change.
   lines mix; writing the same cell twice is an error.
 - **Bars:** `pattern verse 4x16 bass harm` is four bars of 16 rows (64).
   Its row labels, and `@R` overlays over it, may then be `bar:row`, bar
-  from 1 and row from 0: `3:06` is row 38. Plain numbers still work.
+  from 1 and row from 0: `3:06` is row 38. Plain numbers still work. In a
+  layer group the bars are those of the first looping layer that has bars and
+  the step's length, so `tempo+verse+fill@4:00` counts in `verse`'s.
 - **Sections:** `section verse mel+pad+bass+beat` names one layer group
   (with `^N` and `@R` as usual); then `order verse*2 chorus verse^2+fill@48`.
   A section's `^N` moves every written pitch in it once: chord tones already
@@ -180,7 +207,8 @@ All resolved when the file loads; the ports never change.
   8th pass. A pass is one loop of the layer: a one-bar riff in a
   four-bar step makes four passes, and they count on across the entry's `*N`
   repeats. An `@R` overlay makes one pass per step, and a `~` layer counts
-  from the top of the song. The count restarts at each order entry.
+  from the top of the song (a `~N` layer from where it came
+  in). The count restarts at each order entry.
 
   ```text
   section verse chords+riff%4:back+beat      # bar 4 of 4 is backwards
@@ -215,7 +243,11 @@ All resolved when the file loads; the ports never change.
   Worked: `patches/tracker/rollcall.patch`.
 - **Ramps:** a trailing `>` on a `vel`/`cva`/`cvb`/`cvd` value (`.2>`, `A3>`)
   glides linearly, one step per row, to the next value written in that field
-  on that track, in this pattern or a later one (an error if none follows).
+  on that track, in this pattern or a later one. If the pattern repeats
+  first, the ramp carries on: with `| .2>` in `up` and `| .8` in `top`,
+  `order up*4 top` is one climb over four passes. Still open at the end of a
+  song with a `|:`, it lands on the value at the loop's start, at the wrap;
+  otherwise it is an error that none follows.
   Within a pattern that value cannot be a chord tone. Still stepped per
   row: slew with `func` for a smooth fade.
 
