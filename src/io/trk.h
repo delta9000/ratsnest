@@ -60,8 +60,15 @@ struct TrkSong {
   int hit_at(int row, int t) const { return hit_start[static_cast<size_t>(t) * static_cast<size_t>(length()) + static_cast<size_t>(row)]; }
 };
 
+// How one track's values on one row were written, for printing (trk_list.h).
+// Bit f is note, vel, cva, cvb, cvd, cve..cvh: `set` so far in the song, as a
+// `pitch` rather than a number, and that pitch spelled with a `flat`.
+struct TrkCell { std::uint16_t set = 0, pitch = 0, flat = 0; };
+
 struct TrkParse {
   TrkSong song;
+  std::vector<TrkCell> cells;  // one per song.rows
+  std::vector<std::string> step_sections;  // those each step names, as `verse: `
   Diags errors;    // the first error, with line:col; file left empty
   Diags warnings;  // what is legal but probably not meant, without errors
   std::vector<std::string> track_names, pattern_names;

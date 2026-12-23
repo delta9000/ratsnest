@@ -198,8 +198,9 @@ class Compiler {
   }
 
  private:
+  // Each mistake once: every voice compiles the same written line.
   void err(int line, int col, std::string msg, const std::string& file) {
-    r_.errors.push_back({line, col, std::move(msg), file});
+    add_once(r_.errors, {line, col, std::move(msg), file});
   }
 
   Node& add_node(const std::string& name, const dsp::ModuleInfo* info) {
@@ -225,7 +226,7 @@ class Compiler {
     // The parser rejects duplicates as written; this catches a declared name
     // colliding with one a subpatch stamps (`t.osc` beside `t = sub {..}`).
     if (index_of_.count(m.name))
-      return err(m.line, m.col, "duplicate module name '" + m.name + "' (also stamped by a subpatch)", m.file);
+      return err(m.line, m.col, "duplicate module name '" + written_name(m.name) + "' (also stamped by a subpatch)", m.file);
     Node& n = add_node(m.name, info);
     for (const auto& p : m.params) apply_param(n, m, p);
     if (info->validate) {
@@ -283,7 +284,7 @@ class Compiler {
     const int dslot = dn.info->input_index(dport);
     if (dslot < 0) {
       const auto inputs = names_of(dn.info->inputs);
-      return err(c.dst.line, c.dst.col, "module '" + dn.name + "' has no input '" + dport + "'" +
+      return err(c.dst.line, c.dst.col, "module '" + written_name(dn.name) + "' has no input '" + dport + "'" +
                  port_hint(dport, inputs, names_of(dn.info->outputs), "an output") +
                  " (inputs: " + dsl::join(inputs) + ")", c.file);
     }
@@ -308,7 +309,7 @@ class Compiler {
     const int sslot = sn.info->output_index(sport);
     if (sslot < 0) {
       const auto outputs = names_of(sn.info->outputs);
-      return err(c.src.line, c.src.col, "module '" + sn.name + "' has no output '" + sport + "'" +
+      return err(c.src.line, c.src.col, "module '" + written_name(sn.name) + "' has no output '" + sport + "'" +
                  port_hint(sport, outputs, names_of(sn.info->inputs), "an input") +
                  " (outputs: " + dsl::join(outputs) + ")", c.src_file());
     }
@@ -325,7 +326,7 @@ class Compiler {
       if (name.find('#') == std::string::npos) names.push_back(name);
     std::sort(names.begin(), names.end());
     const std::string head = e.module.substr(0, e.module.find('.'));
-    err(e.line, e.col, "unknown module '" + e.module + "'" + dsl::did_you_mean(head, names), file);
+    err(e.line, e.col, "unknown module '" + written_name(e.module) + "'" + dsl::did_you_mean(head, names), file);
   }
 
   // Reorder nodes into processing order and bucket cables by destination.

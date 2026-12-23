@@ -2,7 +2,6 @@
 // See docs/superpowers/specs/2026-10-21-tracker-design.md §5.
 #include <algorithm>
 #include <cstdlib>
-#include <filesystem>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
@@ -119,10 +118,7 @@ void number_cables(dsl::PatchAst& ast, const Songs& songs, Diags& errors) {
 void embed(Songs& songs, dsl::ModuleDecl& m, const dsl::ParamDecl& pf,
            const std::string& patch_dir, const FileReader& read,
            std::vector<std::string>& files, Diags& errors, Diags& warnings) {
-  const std::filesystem::path dir =
-      m.file.empty() ? std::filesystem::path(patch_dir)
-                     : std::filesystem::path(m.file).parent_path();
-  const std::string path = (dir / pf.value.str).lexically_normal().string();
+  const std::string path = resolve_path(pf.value, decl_dir(m, patch_dir));
   if (std::find(files.begin(), files.end(), path) == files.end()) files.push_back(path);
   std::string text;
   if (!read(path, text)) {
@@ -132,12 +128,12 @@ void embed(Songs& songs, dsl::ModuleDecl& m, const dsl::ParamDecl& pf,
   io::TrkParse song = io::parse_trk(text);
   for (Diag d : song.errors) {
     d.file = path;
-    errors.push_back(std::move(d));
+    add_once(errors, std::move(d));  // two trackers may read one song
   }
   if (!song.ok()) return;
   for (Diag d : song.warnings) {
     d.file = path;
-    warnings.push_back(std::move(d));
+    add_once(warnings, std::move(d));
   }
   songs[m.name] = {pf.value.str, std::move(song)};
   set_text(m, pf, std::move(text));

@@ -28,6 +28,20 @@ bool read_text_file(const std::string& path, std::string& out) {
   return true;
 }
 
+std::string resolve_path(const dsl::Value& v, const std::string& decl_dir) {
+  namespace fs = std::filesystem;
+  const auto beside = [&](const std::string& dir) { return (fs::path(dir) / v.str).lexically_normal().string(); };
+  const std::string here = beside(decl_dir);
+  if (v.dir.empty()) return here;
+  const std::string typed = beside(v.dir);
+  std::error_code ec;
+  return !fs::is_regular_file(typed, ec) && fs::is_regular_file(here, ec) ? here : typed;
+}
+
+std::string decl_dir(const dsl::ModuleDecl& m, const std::string& patch_dir) {
+  return m.file.empty() ? patch_dir : std::filesystem::path(m.file).parent_path().string();
+}
+
 namespace {
 
 constexpr size_t kMaxDepth = 16;
@@ -70,6 +84,7 @@ struct Ctx {
   std::vector<std::string> labels;
   std::unordered_set<std::string> stack;
   SubOutputs outputs;
+  std::vector<WrittenCable> cables;
 
   bool failed() const { return errors.size() != err0; }
 
@@ -126,7 +141,6 @@ void substitute(Ctx& ctx, const std::string& file, dsl::PatchAst& body,
                 const ParamMap& params) {
   for (auto& m : body.modules)
     for (auto& pd : m.params) {
-      if (m.type == "sub" && (pd.name == "file" || pd.name == "def")) continue;
       if (is_enum_value(m.type, pd.name, pd.value)) continue;
       subst_value(params, pd.value);
     }
@@ -190,6 +204,10 @@ void scan_decl(Ctx& ctx, const std::string& file, const dsl::ModuleDecl& m, Inte
   const dsl::ParamDecl* d = find_param(m, "default");
   if (m.type == "param") {
     if (!d) return ctx.err(file, m.line, m.col, "param '" + m.name + "' requires 'default:'");
+    if (m.name == "file" || m.name == "def")
+      return ctx.err(file, m.line, m.col,
+                     "a param named '" + m.name + "' can never be set: in a sub's braces '" + m.name +
+                         ":' names the subpatch itself; call it something else");
     f.params.emplace(m.name, d->value);
   } else if (m.type == "input") {
     const bool numeric = !d || d->value.kind == dsl::Value::Kind::Num;
@@ -471,24 +489,44 @@ void handle_demo(Ctx& ctx, const std::string& file, dsl::PatchAst& body, const I
 void expand_in(Ctx& ctx, dsl::PatchAst& ast, const std::string& dir,
                const std::string& file);
 
-// The template's params with the instance's overrides applied.
+// The cable that does what `bus = sub { makeup: 5 }` meant: `5 -> bus.makeup`.
+std::string input_cable(const std::string& inst, const dsl::ParamDecl& p) {
+  std::ostringstream s;
+  if (p.value.kind == dsl::Value::Kind::Num) s << p.value.num;
+  else s << p.value.str;
+  s << " -> " << inst << "." << p.name;
+  return s.str();
+}
+
+// The template's params with the instance's overrides applied. `dir` is the
+// parent file's: a path typed there starts there, however deep it is used.
 ParamMap bind_params(Ctx& ctx, const dsl::ModuleDecl& decl, const std::string& parent_file,
-                     ParamMap params) {
+                     const std::string& dir, const Interface& f) {
+  ParamMap params = f.params;
   for (const auto& o : decl.params) {
     if (o.name == "file" || o.name == "def") continue;
     auto it = params.find(o.name);
-    if (it == params.end()) {
+    if (f.is_input(o.name)) {
+      ctx.err(parent_file, o.line, o.col, "'" + o.name + "' is an input of sub '" + decl.name +
+                                              "', not a param; cable it: " + input_cable(decl.name, o));
+    } else if (it == params.end()) {
       std::vector<std::string> names;
       for (const auto& [n, v] : params) names.push_back(n);
       std::sort(names.begin(), names.end());
       ctx.err(parent_file, o.line, o.col, "sub '" + decl.name + "' has no param '" + o.name + "'" +
                                               dsl::did_you_mean(o.name, names) +
                                               " (params: " + dsl::join(names) + ")");
-    }
-    else
+    } else {
       it->second = o.value;
+      if (it->second.dir.empty()) it->second.dir = dir.empty() ? "." : dir;
+    }
   }
   return params;
+}
+
+void stamp_cable(dsl::CableDecl& c, const std::string& inst) {
+  if (!c.src.is_literal) c.src.module = inst + "." + c.src.module;
+  c.dst.module = inst + "." + c.dst.module;
 }
 
 // Prefix every body name with `inst.`, and the module a voice's `notes:` names.
@@ -505,24 +543,23 @@ void stamp_body(dsl::PatchAst& body, const std::string& inst, const std::string&
     if (m.file.empty()) m.file = body_file;
   }
   for (auto& c : body.cables) {
-    if (!c.src.is_literal) c.src.module = inst + "." + c.src.module;
-    c.dst.module = inst + "." + c.dst.module;
+    stamp_cable(c, inst);
     if (c.file.empty()) c.file = body_file;
   }
 }
 
 void do_body(Ctx& ctx, dsl::PatchAst& parent, size_t idx, const dsl::ModuleDecl& decl,
-             const std::string& parent_file, dsl::PatchAst body,
+             const std::string& parent_dir, const std::string& parent_file, dsl::PatchAst body,
              const std::string& body_dir, const std::string& body_file) {
   const Interface f = scan_interface(ctx, body_file, body);
   if (ctx.failed()) return;
-  const ParamMap params = bind_params(ctx, decl, parent_file, f.params);
+  const ParamMap params = bind_params(ctx, decl, parent_file, parent_dir, f);
   if (ctx.failed()) return;
   substitute(ctx, body_file, body, params);
   if (ctx.failed()) return;
   handle_demo(ctx, body_file, body, f, /*top=*/false);
   if (ctx.failed()) return;
-  const size_t nested = ctx.outputs.size();
+  const size_t nested = ctx.outputs.size(), written = ctx.cables.size();
   expand_in(ctx, body, body_dir, body_file);
   if (ctx.failed()) return;
   if (parent.modules.size() + body.modules.size() > kMaxExpanded)
@@ -535,6 +572,11 @@ void do_body(Ctx& ctx, dsl::PatchAst& parent, size_t idx, const dsl::ModuleDecl&
   for (size_t i = nested; i < ctx.outputs.size(); ++i)
     ctx.outputs[i].first = decl.name + "." + ctx.outputs[i].first;
   ctx.outputs.emplace_back(decl.name, f.outputs);
+  for (size_t i = written; i < ctx.cables.size(); ++i) {
+    WrittenCable& w = ctx.cables[i];
+    w.scope = w.scope.empty() ? decl.name : decl.name + "." + w.scope;
+    stamp_cable(w.cable, decl.name);
+  }
   parent.modules.erase(parent.modules.begin() + static_cast<long>(idx));
   parent.modules.insert(parent.modules.begin() + static_cast<long>(idx),
                         std::make_move_iterator(body.modules.begin()),
@@ -588,17 +630,16 @@ const dsl::PatchAst* load_file(Ctx& ctx, const std::string& path, const dsl::Par
 Source file_source(Ctx& ctx, const dsl::ModuleDecl& decl, const dsl::ParamDecl& pf,
                    const std::string& dir, const std::string& file) {
   if (pf.value.kind != dsl::Value::Kind::Str) {
-    ctx.err(file, pf.line, pf.col, "sub 'file:' expects a quoted path");
+    ctx.err(file, pf.line, pf.col, "sub 'file:' expects a quoted path, or a param that holds one");
     return {};
   }
-  const std::filesystem::path p = (std::filesystem::path(dir) / pf.value.str).lexically_normal();
-  const std::string path = p.string();
+  const std::string path = resolve_path(pf.value, dir);
   const std::string key = "file:" + path;
   if (ctx.stack.count(key)) {
     ctx.err(file, decl.line, decl.col, "subpatch include cycle at '" + path + "'");
     return {};
   }
-  return {load_file(ctx, path, pf, file), p.parent_path().string(), path, key};
+  return {load_file(ctx, path, pf, file), std::filesystem::path(path).parent_path().string(), path, key};
 }
 
 void instantiate(Ctx& ctx, dsl::PatchAst& parent, size_t idx, const TemplateMap& templates,
@@ -617,7 +658,7 @@ void instantiate(Ctx& ctx, dsl::PatchAst& parent, size_t idx, const TemplateMap&
   ctx.stack.insert(src.key);
   ctx.labels.push_back(decl.name + " at " + (file.empty() ? "patch" : file) + ":" +
                        std::to_string(decl.line));
-  do_body(ctx, parent, idx, decl, file, *src.ast, src.dir, src.file);
+  do_body(ctx, parent, idx, decl, dir, file, *src.ast, src.dir, src.file);
   ctx.labels.pop_back();
   ctx.stack.erase(src.key);
 }
@@ -713,6 +754,7 @@ void expand_in(Ctx& ctx, dsl::PatchAst& ast, const std::string& dir,
                const std::string& file) {
   const TemplateMap templates = collect_subdefs(ctx, file, ast);
   if (ctx.failed()) return;
+  for (const auto& c : ast.cables) ctx.cables.push_back({"", c});
   for (size_t i = 0; i < ast.modules.size();) {
     if (ast.modules[i].type != "sub") {
       ++i;
@@ -723,19 +765,23 @@ void expand_in(Ctx& ctx, dsl::PatchAst& ast, const std::string& dir,
   }
 }
 
-// Sample paths in older patches started at the working directory. Prefer the
-// declaring patch/sub's directory, with the old location as a fallback.
-void resolve_samples(dsl::PatchAst& ast, const std::filesystem::path& patch_dir) {
+// Whether `m`'s `file: s` is a path to load: a `plugin` may name one by a bare
+// name, or under ~/, and a `rec` writes its own from the working directory.
+bool loads_path(const dsl::ModuleDecl& m, const std::string& s) {
+  if (m.type == "plugin") return s.find('/') != std::string::npos && !s.starts_with("~/");
+  return (m.type == "sampler" || m.type == "grains") && !s.empty();
+}
+
+// Sample paths in older patches started at the working directory. Prefer
+// resolve_path's answer, with the old location as a fallback.
+void resolve_samples(dsl::PatchAst& ast, const std::string& patch_dir) {
   for (auto& m : ast.modules) {
-    if (m.type != "sampler" && m.type != "grains") continue;
-    const auto dir = m.file.empty() ? patch_dir : std::filesystem::path(m.file).parent_path();
     for (auto& p : m.params) {
-      if (p.name != "file" || p.value.str.empty()) continue;
-      const std::filesystem::path original(p.value.str);
-      const auto local = (dir / original).lexically_normal();
+      if (p.name != "file" || !loads_path(m, p.value.str)) continue;
+      const std::string local = resolve_path(p.value, decl_dir(m, patch_dir));
       std::error_code ec;
-      if (std::filesystem::exists(local, ec) || !std::filesystem::is_regular_file(original, ec))
-        p.value.str = local.string();
+      if (std::filesystem::exists(local, ec) || !std::filesystem::is_regular_file(p.value.str, ec))
+        p.value.str = local;
     }
   }
 }
@@ -745,16 +791,12 @@ void resolve_samples(dsl::PatchAst& ast, const std::filesystem::path& patch_dir)
 SubExpansion expand_subs(dsl::PatchAst& ast, const std::string& patch_dir,
                          const FileReader& read, Diags& errors) {
   SubExpansion out;
-  if (std::none_of(ast.modules.begin(), ast.modules.end(), [](const dsl::ModuleDecl& m) {
-        return m.type == "sub" || m.type == "subdef" || is_iface(m.type);
-      }))
-    return out;
-
-  Ctx ctx{read, errors, errors.size(), {}, {}, {}, {}, {}, {}};
+  Ctx ctx{read, errors, errors.size(), {}, {}, {}, {}, {}, {}, {}};
   dsl::PatchAst work = ast;
   // A subpatch file checked on its own is its own instance: its params take
   // their defaults, its demo section plays, and its ports splice into itself.
   const Interface top = scan_interface(ctx, "", work);
+  out.is_sub = !top.outputs.empty();
   if (top.any() && !ctx.failed()) substitute(ctx, "", work, top.params);
   if (!ctx.failed()) expand_in(ctx, work, patch_dir, "");
   if (top.any() && !ctx.failed()) {
@@ -765,6 +807,7 @@ SubExpansion expand_subs(dsl::PatchAst& ast, const std::string& patch_dir,
   if (!ctx.failed()) {
     ast = std::move(work);
     out.outputs = std::move(ctx.outputs);
+    out.cables = std::move(ctx.cables);
   }
   return out;
 }
@@ -780,6 +823,8 @@ PatchBuild build_patch(std::string_view src, const std::string& patch_path, doub
   SubExpansion x = expand_subs(p.ast, dir, read_text_file, b.compiled.errors);
   b.files = std::move(x.files);
   b.sub_outputs = std::move(x.outputs);
+  b.is_sub = x.is_sub;
+  b.cables = std::move(x.cables);
   if (b.compiled.ok()) embed_tracker_files(p.ast, dir, read_text_file, b.files, b.compiled.errors, b.warnings);
   if (!b.compiled.ok()) return b;
   resolve_samples(p.ast, dir);

@@ -47,7 +47,11 @@ mise run check  -- patches/x.patch                       # parse + port validati
 mise run render -- patches/x.patch -d 30s -o /tmp/x.wav --stats 4s
 ```
 
-`--stats` is your ears: a per-window peak/RMS/DC timeline. Read it as
+With a `tracker` in the patch, `check` also prints each song's length; render
+all of it with `-d song --tail 4s`, or one seamless pass of its loop with
+`-d loop`, rather than working the seconds out from the BPM.
+
+`--stats` is your ears: a per-window RMS/peak/LUFS/brightness timeline. Read it as
 
 - **silence** → a `vca` with `gain: 0` and nothing on `cv`, or an envelope
   never triggered, or a mixer channel you forgot to patch to `out`.
@@ -57,7 +61,8 @@ mise run render -- patches/x.patch -d 30s -o /tmp/x.wav --stats 4s
 
 The mix's table is dominated by its loudest part (usually the kick). To see
 one part per section, tap it: `--tap bass --tap pad=pad_s` adds a table (and
-a `<out>.NAME.wav`) per endpoint without editing the patch
+a `<out>.NAME.wav`) per endpoint without editing the patch, inside subs too
+(`band.kick_s`); a tracker lane or `lfo` prints as values
 (`ratsnest-debugging`, "The solo probe").
 
 Iterate on numbers, not vibes. Two or three passes converges.
@@ -147,13 +152,19 @@ Iterate on numbers, not vibes. Two or three passes converges.
 - **Subpatches for voices.** `patches/lib/*.sub` already has kick, bass, hats,
   a full physical kit, a sympathetic drone, and a freeze-cloud. Instantiate
   before you rebuild — their params, ports and *measured levels* are in
-  `ratsnest-synthesis/references/lib-voices.md`.
+  `ratsnest-synthesis/references/lib-voices.md`. For your own channel strip,
+  write one wrapper and pass the voice in: `v = sub { file: voice }`, then
+  `lead = sub { file: "chan.sub", voice: "saw.sub" }`. Paths start at the file
+  they are typed in.
+- **Port lists save cable lines.** `song.voct[1, 2, 3] -> pad.p[1, 2, 3]`,
+  `verb.out_[l, r] -> out.[left, right]`.
 
 ## Common mistakes
 
 | Symptom | Cause |
 |---|---|
 | Track comes back ~2 dB quiet | `out.level` scaled below 1; let the limiter own the ceiling |
+| `sub` says a key "is an input" | cable it: `5 -> bus.makeup`; braces set params only |
 | Delay time is wrong | forgot to zero the `time:` base before the `tempo` cable |
 | Everything transposed by octaves | note names on a `freq:` base that isn't 220 Hz |
 | Note retunes during its own tail | no `sh` holding pitch after the switch/quantizer |

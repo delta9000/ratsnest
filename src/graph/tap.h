@@ -8,7 +8,7 @@
 //
 // `node -> node` taps the patch's own cables between the two instead, after
 // their gains: what one part adds to a bus. Either side may be empty (any),
-// so `-> bus` is all that reaches it.
+// so `-> bus` is all that reaches it. Names reach into subs at any depth.
 #include <string>
 #include <string_view>
 #include <vector>
@@ -20,6 +20,7 @@ struct Tap {
   std::string name;      // the take's name: `<out-stem>.<name>.wav`
   std::string endpoint;  // `node[.port]`, as a cable source is written, or `node -> node`
   bool stereo = false;   // the endpoint has `l`/`r` or `out_l`/`out_r`, or a cable a sided port
+  bool control = false;  // print values, not levels: asked for, or every source is a control module
   std::vector<int> nodes;  // capture nodes in the built graph: l, then r if stereo
 };
 

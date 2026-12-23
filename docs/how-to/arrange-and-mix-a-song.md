@@ -140,7 +140,7 @@ way.
 Render with the stats window set to a section, and a tap on every strip:
 
 ```sh
-mise run render -- song.patch -d 44s -o song.wav --stats 8s \
+mise run render -- song.patch -d song --tail 4s -o song.wav --stats 8s \
     --tap kick=kick_s --tap bass=bass_s --tap pad=pad_s
 ```
 

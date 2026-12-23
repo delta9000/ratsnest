@@ -1084,7 +1084,8 @@ TEST_CASE("trk: warnings for what is never played and what rings on") {
   const std::string h = "track a note\ntrack b note\npattern l 32 b\npattern p 4 a\n| C4\n";
   auto rings = w(h + "order p l\n");
   REQUIRE(rings.size() == 1);
-  CHECK(rings[0].line == 4);
+  CHECK(rings[0].line == 5);
+  CHECK(rings[0].col == 3);
   CHECK(rings[0].msg.find("rings on for 32 rows") != std::string::npos);
   CHECK(w(h + "2 | off\norder p l\n").empty());
   auto unused = w(h + "pattern q = p\nsection s l\norder p\n");
@@ -1701,4 +1702,45 @@ TEST_CASE("trk: found where features meet") {
   // Stretching keeps a roll's staccato.
   CHECK(heard(ok(a + "pattern p 1\n| x*2:.5\npattern q = p stretch 2\norder q\n")) == "0a 0.25- 0.5a 0.75-");
   fails(a + "pattern p 1\n| C4\npattern q = p\nlane a.cva 7\n| _\n", 6, 3, "'_' empties");
+}
+
+TEST_CASE("trk: a ringing note is named where it is written") {
+  const auto w = [](const std::string& t) {
+    auto r = parse_trk(t);
+    REQUIRE(r.ok());
+    return r.warnings;
+  };
+  const std::string head = "track a note\ntrack b note\npattern step 16 a\npattern rest 32 a\n";
+  // The step ends in the second pass of `l`, before D4 could end its C4.
+  auto cut = w(head + "pattern l 12 b\n| C4\n8 | D4\n10 | E4:2\norder step+l rest\n");
+  REQUIRE(cut.size() == 1);
+  CHECK(cut[0].line == 6);
+  CHECK(cut[0].col == 3);
+  CHECK(cut[0].msg.find("'C4' on row 0 of 'l', track 'b', has no length and rings on for 32 rows after the step's end cuts 'l' short after row 3") == 0);
+  // The step's end is not to blame if nothing later would have ended the note.
+  auto whole = w(head + "pattern l 12 b\n| D4:2\n2 | C4\norder step+l%2:- rest\n");
+  REQUIRE(whole.size() == 1);
+  CHECK(whole[0].line == 7);
+  CHECK(whole[0].msg.find("after the pattern stops") != std::string::npos);
+  // Copies share the note they were made from.
+  CHECK(w(head + "pattern l 16 b\n| C4\npattern m = l\norder step+l rest step+m rest\n").size() == 1);
+}
+
+TEST_CASE("trk: an x rings on only where its length may be heard") {
+  const auto w = [](const std::string& fields, const std::string& rows) {
+    auto r = parse_trk("track a note\ntrack b " + fields + "\npattern p 16 b\n" + rows + "pattern rest 32 a\norder p rest\n");
+    REQUIRE(r.ok());
+    return r.warnings;
+  };
+  CHECK(w("note", "lane b x... x... x... x...\n").empty());
+  CHECK(w("note vel", "| x .5\n4 | off\n8 | x\n").empty());
+  auto chop = w("note cva", "lane b x... x...\nlane b.cva 3...5...\n");
+  REQUIRE(chop.size() == 1);
+  CHECK(chop[0].line == 4);
+  CHECK(chop[0].col == 13);
+  CHECK(chop[0].msg.find("'x' on row 4 of 'p'") == 0);
+  CHECK(chop[0].msg.find("a length: x:4") != std::string::npos);
+  CHECK(w("note", "| x:2\n4 | x\n").size() == 1);
+  CHECK(w("note", "| C4\n4 | x\n").size() == 1);
+  CHECK(w("note len 1", "| C4\n4 | x\n").empty());
 }

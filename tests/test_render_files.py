@@ -61,6 +61,12 @@ with tempfile.TemporaryDirectory() as tmp:
     (root / "tone.wav").unlink()
     assert str(wav) in run(root, "check", patch).stderr
 
+    # A sub sounds through its outputs; only a patch can leave `out` empty.
+    silent = "nothing is cabled into 'out'"
+    assert silent not in run(root, "check", library / "sample.sub").stderr
+    patch.write_text("o = vco {}\n")
+    assert silent in run(root, "check", patch).stderr
+
     def recorder(destination, value):
         patch.write_text(
             f'r = rec {{ file: "{destination}", secs: 1 }}\n'
@@ -76,3 +82,17 @@ with tempfile.TemporaryDirectory() as tmp:
     assert struct.unpack_from("<f", (root / "take.2.wav").read_bytes(), 44)[0] == 0.75
     recorder("missing/take.wav", 1)
     assert "missing/take.wav" in run(root, *args, success=False).stderr
+
+    # A control tap prints values and stays out of the balance table; a mix
+    # that runs away warns, with or without --stats, and still succeeds.
+    patch.write_text("o = vco {}\nc = lfo {}\nv = vca { gain: 0.5 }\no -> v.in\nv -> out.in\n")
+    out = run(root, "render", patch, "-d", "1s", "-o", mix, "--stats", "0.5s",
+              "--tap", "o", "--tap", "v", "--tap", "c", "--values", "vv=v").stdout
+    table = out.split("LUFS per window\n")[1].splitlines()
+    assert table[0].split() == ["mix", "o", "v"], out
+    assert len(table[1].split()) == 4, out
+    assert "tap c = c (mono, values)" in out and "tap vv = v (mono, values)" in out, out
+    assert out.count("0.5s  start") == 2 and "brightness" in out, out
+    patch.write_text("o = vco {}\nv = vca { gain: 1.05 }\no -> v.in\nv -> v.in\nv -> out.in\n")
+    quiet = run(root, "render", patch, "-d", "0.5s", "-o", mix)
+    assert "the mix runs away: past +40 dBFS" in quiet.stderr, quiet.stderr

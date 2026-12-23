@@ -670,7 +670,8 @@ named like a port (`track gate1`), `song.gate1` is still the port and
 `song.gate1.gate` the track's gate.
 
 The `file:` path is quoted and resolves against the directory of the file
-that declares the module (like a `sub`). The loader reads
+that declares the module (like a `sub`; a path passed in as a param starts at
+the [file it was typed in](patch-syntax.md#param)). The loader reads
 it at build time, reports `.trk` mistakes as `song.trk:line:col`, embeds the
 song as config `text`, and `play` **watches it**: saving the `.trk`
 hot-reloads, keeping the order step and row (clamped to the edited song).

@@ -385,7 +385,9 @@ before it gates are low). A re-articulated note drops its gate for the edge
 sample only, so gates work with any clock duty, one-sample pulses included;
 slurs keep the gate high; `off` drops it on its row. Without `|:` the edge
 after the last row ends the song: gates fall, values hold, `end` stays high
-until `reset`; with it the song wraps (`end` pulses). A coincident reset and
+until `reset`; with it the song wraps (`end` pulses), and every row plays as
+it did the first time, so a note still held at the song's end stops at the
+wrap if none sounded into the loop's start. A coincident reset and
 clock edge plays row 0 of step `start`. No pitch or level effects, tempo or
 polyphony per track: patch modules to the CVs (`func` slew for portamento,
 `lfo` for vibrato, a `cvd` column into `clock.bpm` for tempo changes). Full design:
@@ -397,9 +399,21 @@ polyphony per track: patch modules to the CVs (`func` slew for portamento,
 `check`, `render` and `play` warn, without failing, about
 
 - a pattern or section that is never played;
-- a pitched note at the end of a pattern with no length that rings on for 16
-  rows or more after the pattern, because nothing else plays on its track.
-  Give it a length or an `off`. (Drum hits, `x`, are not reported.)
+- a note with no length that rings on for 16 rows or more after its pattern
+  stops, because nothing else plays on its track. Give it a length or an
+  `off`. The warning is at the note's own line, and names the note as written,
+  its row, and the pattern; if the end of the step cut a looping layer short
+  before the row that would have ended the note, it says after which row:
+
+  ```text
+  song.trk:8:6: warning: 'C4' on row 0 of 'l', track 'lead', has no length and rings on for 32 rows after the step's end cuts 'l' short after row 3 (end it with 'off' or a length: C4:4, 'len 4')
+  ```
+
+  Notes on one line are reported once. An `x` counts only on a track that also
+  writes a note name, a `cva`/`cvb`/`cvd` value (a slice, a chord) or a length
+  by hand (`x:2`) somewhere in the song. On any other track it is taken for a
+  drum hit, whose length is mostly unheard: a held sample played by bare `x`
+  alone is not reported.
 - a chord that leaves an old note in place: a new note with some of `cva`,
   `cvb`, `cvd` spelled as pitches, while a later one still holds a pitch from
   a different chord (`| D3 F3 A3 C4`, then `| E3 G3 B3`). Write that note too,
@@ -414,4 +428,7 @@ polyphony per track: patch modules to the CVs (`func` slew for portamento,
 
 `ratsnest check song.trk` prints a song's length and each track's range and
 longest note without a patch, and `--notes` lists every note
-([`check`](cli.md#check)).
+with its values, chance, delay and ratchets, and every value change and ramp
+([`check`](cli.md#check)). A `.trk` has no tempo, so its length in seconds
+comes from the patch that clocks it: `ratsnest check song.patch` prints it, and
+[`render -d song`](cli.md#render) renders to it.
