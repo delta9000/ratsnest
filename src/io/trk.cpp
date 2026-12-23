@@ -7,6 +7,7 @@
 // only, source unresolved).
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cctype>
 #include <charconv>
 #include <cmath>
@@ -38,13 +39,20 @@ struct Track { std::string name; std::vector<int> fields; float len = 0.0f; std:
 
 bool has(const Track& t, int f) { return std::count(t.fields.begin(), t.fields.end(), f) > 0; }
 
-// `t1`..`t8`, optionally offset: a chord tone of a source track.
-bool is_tone(std::string_view s) { return s.size() >= 2 && s[0] == 't' && s[1] >= '1' && s[1] <= '8'; }
+// `t1`..`t8`, optionally offset: a chord tone of a source track. `n1`..`n8`:
+// the same of its next chord. Bare `t` or `n`: the first source's whole chord.
+bool is_tone(std::string_view s) {
+  return !s.empty() && (s[0] == 't' || s[0] == 'n') &&
+         (s.size() == 1 || std::string_view("12345678+-").find(s[1]) != std::string_view::npos);
+}
+// What the tone codes 1.. of `Event::tone` read on a row; [0] is 0, for none.
+using Tones = std::array<float, 4 * kTones + 1>;
 // One cell as written: a note event plus the value fields it sets (bit f of
 // `set` for v[f]); bit f of `pitch` marks a cv value written as a note name,
 // which an order-list `^N` transposes along with the note. `len` is the
 // note's length in rows (`C4:3`, else the track's); 0 holds. `tone[f]` 1..8
-// makes v[f] an offset from a source track's note, cva, cvb or cvd.
+// (`t`) or 9..16 (`n`, the next chord's) makes v[f] an offset from a source
+// track's note, cva, cvb or cvd.
 // `delay`, `ratchet` and `chance` are the note's `@D`, `*N` and `?P`.
 // `tuplet` holds the notes of `C4,D4,E4`, spread over `len`; v[kNote] is then
 // the last pitch among them, the one held after it.
@@ -58,7 +66,7 @@ struct Event {
   float v[kFieldCount] = {};
   float delay = 0.0f, chance = 1.0f;
   int ratchet = 1;
-  int line = 0, col = 0;  // the last ramp's, for its error
+  int line = 0, col = 0;  // the cell's; with a ramp, the last ramp's
   std::vector<Event> tuplet = {};
 };
 bool blank(const Event& e) { return e.kind == Kind::None && !e.set; }
@@ -104,6 +112,7 @@ struct Pattern {
   int line = 0;
   bool used = false;      // an order list, a section or a copy names it
   bool rang = false;      // its last note left ringing has been reported
+  bool moved = false;     // some layer transposes it
 };
 // `key E minor`: the root in semitones from A, and the scale's semitones
 // above it, rising from 0.
@@ -113,15 +122,27 @@ constexpr std::pair<std::string_view, std::string_view> kScales[] = {
     {"phrygian", "0 1 3 5 7 8 10"},   {"lydian", "0 2 4 6 7 9 11"}, {"mixolydian", "0 2 4 5 7 9 10"},
     {"locrian", "0 1 3 5 6 8 10"}};
 
+// Chord names, in semitones above the root. A track holds four notes, so
+// larger chords leave out the fifth.
+struct Chord { std::string_view name; std::vector<int> semis; };
+const std::vector<Chord> kChords = {
+    {"maj", {0, 4, 7}},          {"m", {0, 3, 7}},          {"dim", {0, 3, 6}},      {"aug", {0, 4, 8}},
+    {"sus2", {0, 2, 7}},         {"sus4", {0, 5, 7}},       {"pow", {0, 7}},         {"maj6", {0, 4, 7, 9}},
+    {"m6", {0, 3, 7, 9}},        {"dom7", {0, 4, 7, 10}},   {"maj7", {0, 4, 7, 11}}, {"m7", {0, 3, 7, 10}},
+    {"mmaj7", {0, 3, 7, 11}},    {"m7b5", {0, 3, 6, 10}},   {"dim7", {0, 3, 6, 9}},  {"dom7sus4", {0, 5, 7, 10}},
+    {"dom7b9", {0, 4, 10, 13}},  {"dom7s9", {0, 4, 10, 15}}, {"add9", {0, 4, 7, 14}}, {"dom9", {0, 4, 10, 14}},
+    {"maj9", {0, 4, 11, 14}},    {"m9", {0, 3, 10, 14}},    {"dom13", {0, 4, 10, 21}}};
+
 int floor_div(int a, int b) { return (a - ((a % b) + b) % b) / b; }
 
 // Where pitch `v` (v/oct) sits in the scale of `k`, counted in its notes from
-// the root; a pitch between two of them counts as the lower.
+// the root; a semitone between two of them counts as the lower. Cents round
+// away, so a note tuned a little flat is still that note.
 int degree_of(float v, const Key& k) {
-  const float semi = v * 12.0f - static_cast<float>(k.root) + 0.01f;  // 0.01: rounding
-  const float octave = std::floor(semi / 12.0f);
-  const auto above = std::upper_bound(k.scale.begin(), k.scale.end(), static_cast<int>(std::floor(semi - 12.0f * octave)));
-  return static_cast<int>(octave) * static_cast<int>(k.scale.size()) + static_cast<int>(above - k.scale.begin()) - 1;
+  const int semi = static_cast<int>(std::floor(v * 12.0f + 0.51f)) - k.root;  // .01: rounding
+  const int octave = floor_div(semi, 12);
+  const auto above = std::upper_bound(k.scale.begin(), k.scale.end(), semi - 12 * octave);
+  return octave * static_cast<int>(k.scale.size()) + static_cast<int>(above - k.scale.begin()) - 1;
 }
 // Semitones from the root of `k` up to its scale note `degree`.
 int semis_of(int degree, const Key& k) {
@@ -178,10 +199,26 @@ struct Tail { int row; TrkHit h; double t() const { return row + static_cast<dou
 // has yet to do (in time order), when its last change landed, open ramps per field, the pattern it
 // last played and how many rows ago that stopped with its note still held
 // (not counted for an `x`, which is mostly a drum whose length is unheard).
-struct Voice { TrkRow s; std::vector<Tail> tail = {}; double last = -1.0; Glide glide[kFieldCount] = {}; int pat = -1, rings = 0; bool pitched = false; };
+// Bit f of `names`: the field holds a pitch. `stale`: a chord note left over
+// from an earlier chord has been reported.
+struct Voice {
+  TrkRow s;
+  std::vector<Tail> tail = {};
+  double last = -1.0;
+  Glide glide[kFieldCount] = {};
+  int pat = -1, rings = 0;
+  bool pitched = false;
+  Bits names = 0;
+  bool stale = false;
+};
 float& field_of(TrkRow& s, int f) {
   float* const v[kFieldCount] = {&s.voct, &s.vel, &s.cva, &s.cvb, &s.cvd, &s.cve, &s.cvf, &s.cvg, &s.cvh};
   return *v[f];
+}
+// Whether two rows hold different chords, by more than rounding (1e-4: a
+// tenth of a cent).
+bool differ(const TrkRow& x, const TrkRow& y) {
+  return std::max({std::abs(x.voct - y.voct), std::abs(x.cva - y.cva), std::abs(x.cvb - y.cvb), std::abs(x.cvd - y.cvd)}) > 1e-4f;
 }
 constexpr int kRingRows = 16;  // a held note left ringing this long is reported
 
@@ -202,7 +239,7 @@ int find_named(const Items& items, std::string_view n) {
 template <class Items>
 std::string hint(const Items& items, std::string_view n) {
   std::vector<std::string> names;
-  for (const auto& x : items) names.push_back(x.name);
+  for (const auto& x : items) names.emplace_back(x.name);
   return dsl::did_you_mean(n, names);
 }
 
@@ -217,18 +254,52 @@ bool is_empty(std::string_view s) {
          s.find_first_not_of('-') == std::string_view::npos;
 }
 
-// A note name (always v/oct here) or a finite number within +/-1e6.
+// A pitch offset in octaves, up to four: semitones `+7`, cents `-14c` or a
+// frequency ratio `+5/4` (`-3/2`: that far below).
+bool to_offset(std::string_view s, float& out) {
+  if (s.size() < 2 || (s[0] != '+' && s[0] != '-') || !std::isdigit(static_cast<unsigned char>(s[1]))) return false;
+  const float sign = s[0] == '-' ? -1.0f : 1.0f;
+  s.remove_prefix(1);
+  const size_t slash = s.find('/');
+  int a = 0, b = 0;
+  double cents = 0.0;
+  if (slash != std::string_view::npos) {
+    if (!to_int(s.substr(0, slash), 1, 65536, a) || !to_int(s.substr(slash + 1), 1, 65536, b)) return false;
+    out = sign * std::log2(static_cast<float>(a) / static_cast<float>(b));
+  } else if (s.back() == 'c') {
+    if (dsl::scan_number(s, cents) != s.size() - 1) return false;
+    out = sign * static_cast<float>(cents / 1200.0);
+  } else {
+    if (!to_int(s, 0, 48, a)) return false;
+    out = sign * (static_cast<float>(a) / 12.0f);
+  }
+  return std::abs(out) <= 4.0f;
+}
+
+// A note name (always v/oct here), optionally offset, or a finite number
+// within +/-1e6.
 bool to_value(std::string_view s, float& out) {
   double d = 0.0;
   if (!s.empty() && s[0] >= 'A' && s[0] <= 'G') {
-    const std::string v = s.back() == 'v' ? std::string(s) : std::string(s) + "v";
-    if (!dsl::note_num(v, d)) return false;
-  } else {
-    const size_t n = dsl::scan_number(s, d);
-    if (n == 0 || n != s.size() || !std::isfinite(d) || std::abs(d) > 1e6) return false;
+    const size_t cut = std::min(s.find_first_of("+-"), s.size());
+    const std::string v(s.substr(0, cut));
+    float off = 0.0f;
+    if (!dsl::note_num(v.back() == 'v' ? v : v + "v", d) || (cut < s.size() && !to_offset(s.substr(cut), off))) return false;
+    out = static_cast<float>(d) + off;
+    return true;
   }
+  const size_t n = dsl::scan_number(s, d);
+  if (n == 0 || n != s.size() || !std::isfinite(d) || std::abs(d) > 1e6) return false;
   out = static_cast<float>(d);
   return true;
+}
+
+// The part of `s` after a note name that starts it (`m7` of `D3m7`), and that
+// note's pitch; empty if `s` is not of that form.
+std::string_view chord_part(std::string_view s, float& root) {
+  const size_t cut = std::min(s.find_first_of("0123456789"), s.size()) + 1;
+  if (cut >= s.size() || s[cut] == '+' || s[cut] == '-' || !std::isupper(static_cast<unsigned char>(s[0]))) return {};
+  return to_value(s.substr(0, cut), root) ? s.substr(cut) : std::string_view{};
 }
 
 // A plain number (no note name) in 0..1.
@@ -760,17 +831,22 @@ class Parser {
   }
 
   void cell(const std::vector<Tok>& t, size_t from, size_t end, const Track& tr, Event& e) {
-    if (end - from > tr.fields.size())
-      return err(t[from + tr.fields.size()],
-                 "cell has " + std::to_string(end - from) + " values; track '" + tr.name +
-                     "' holds " + std::to_string(tr.fields.size()) + " (" + field_list(tr) + ")");
-    for (size_t k = from; k < end && out_.errors.empty(); ++k) {
-      const int f = tr.fields[k - from];
-      if (is_empty(t[k].s)) continue;
-      if (!claim(e, f)) return err(t[k], "track '" + tr.name + "' on this row is already written by a lane (put '.' in the lane at this row to write it here)");
-      if (f == kNote) note(t[k], tr, e);
-      else value(t[k], tr, f, e);
+    if (!e.ramp) e.line = line_;
+    filled_ = 0;
+    size_t k = from;
+    for (const int f : tr.fields) {
+      if (k == end || !out_.errors.empty()) return;
+      if ((filled_ >> f) & 1u) continue;  // a chord wrote it
+      const Tok& v = t[k++];
+      if (is_empty(v.s)) continue;
+      if (!claim(e, f)) return err(v, "track '" + tr.name + "' on this row is already written by a lane (put '.' in the lane at this row to write it here)");
+      if (f == kNote) note(v, tr, e);
+      else value(v, tr, f, e);
     }
+    if (k == end) return;
+    err(t[k], "cell has " + std::to_string(end - from) + " values; track '" + tr.name + "' holds " +
+                  std::to_string(tr.fields.size()) + " (" + field_list(tr) + ")" +
+                  (filled_ ? ", and the chord already fills its chord columns" : ""));
   }
 
   static bool written(const Event& e, int f) { return f == kNote ? e.kind != Kind::None : (e.set >> f) & 1u; }
@@ -889,6 +965,7 @@ class Parser {
       if (n.s.empty()) return err(n, "a tuplet's notes are joined by single commas, no spaces ('C4,D4,E4:2'; '.' holds, 'off' rests)");
       Event& note = e.tuplet.emplace_back();
       if (!is_empty(n.s)) head(n, n.s, tr, note);
+      if (note.set & ~(1u << kNote)) return err(n, "a tuplet holds single notes, not whole chords ('t1,t2,t3', 'D3,F3,A3')");
       carry(e, note, 1u << kNote);
       at = comma + 1;
     }
@@ -907,11 +984,11 @@ class Parser {
     e.set = static_cast<Bits>(e.set | (1u << kNote));
     e.pitch = static_cast<Bits>(e.pitch | (1u << kNote));
     if (is_tone(s)) return tone(t, s, tr, kNote, e);
-    if (to_value(s, e.v[kNote])) return;
+    if (to_value(s, e.v[kNote]) || chord(t, s, tr, e)) return;
     e.kind = Kind::None;
     if (t.s.find('#') != std::string_view::npos)
       return err(t, "'" + std::string(t.s) + "' is not a note (Cs4 for sharp, Bb3 for flat)");
-    err(t, "'" + std::string(t.s) + "' is not a note (uppercase: C4, Cs4, Bb3), number, x, ~note, t1..t4 (with 'from'), off, _ or .");
+    err(t, "'" + std::string(t.s) + "' is not a note (uppercase: C4, Cs4, Bb3; offset: C4+7, E4-14c, C4+5/4; chord: C4maj), number, x, ~note, t1..t4 or n1..n4 (with 'from'), off, _ or .");
   }
 
   // A note token's suffixes from `cut`, in any order: `:L` length in rows,
@@ -944,10 +1021,63 @@ class Parser {
     return "chance must be '?P' with P in 0..1 (x?.5)";
   }
 
-  // `t2+7` in field `f`: source tone 2 (its cva) up 7 semitones.
+  // Writes pitch `v`, from tone `code` if not 0, to field `f`.
+  static void pitch(Event& e, int f, float v, int code) {
+    e.v[f] = v;
+    e.tone[f] = static_cast<std::uint8_t>(code);
+    e.set = static_cast<Bits>(e.set | (1u << f));
+    e.pitch = static_cast<Bits>(e.pitch | (1u << f));
+  }
+
+  // The same for a column that the note token `t` fills with its chord.
+  void fill(const Tok& t, Event& e, int f, float v, int code) {
+    if (!claim(e, f)) return err(t, "'" + std::string(t.s) + "' writes a whole chord, but " + kFields[f] + " is already written on this row");
+    pitch(e, f, v, code);
+    filled_ = static_cast<Bits>(filled_ | (1u << f));
+  }
+
+  // The chord name that `n` was likely meant as: `min7` m7, `M7` maj7, `7` dom7.
+  static std::string meant(std::string_view n) {
+    constexpr std::pair<std::string_view, const char*> kAlso[] = {{"min", "m"}, {"M", "maj"}, {"", "dom"}};
+    for (const auto& [also, name] : kAlso)
+      if (const std::string x = name + std::string(n.substr(std::min(also.size(), n.size()))); n.starts_with(also) && find_named(kChords, x) >= 0)
+        return " (did you mean '" + x + "'?)";
+    return hint(kChords, n);
+  }
+
+  // `D3m7`: the root goes to the note field, the rest to cva, cvb and cvd.
+  // Columns left over take the chord again an octave up, so that none keeps a
+  // note of the chord before. False if `s` is not a note and a chord name.
+  bool chord(const Tok& t, std::string_view s, const Track& tr, Event& e) {
+    const std::string_view name = chord_part(s, e.v[kNote]);
+    if (name.empty()) return false;
+    const int id = find_named(kChords, name);
+    std::vector<std::string> known;
+    for (const Chord& c : kChords) known.emplace_back(c.name);
+    if (id < 0)
+      return err(t, "'" + std::string(t.s) + "' is not a note, nor '" + std::string(name) + "' a chord name" + meant(name) +
+                        " (chords: " + dsl::join(known) + ")"), true;
+    const std::vector<int>& semis = kChords[static_cast<size_t>(id)].semis;
+    size_t i = 1;
+    for (int f = kCva; f <= kCvd; ++f) {
+      if (!has(tr, f)) continue;
+      const int up = semis[i % semis.size()] + 12 * static_cast<int>(i / semis.size());
+      fill(t, e, f, e.v[kNote] + static_cast<float>(up) / 12.0f, 0);
+      ++i;
+    }
+    if (i < semis.size())
+      err(t, "'" + std::string(s) + "' has " + std::to_string(semis.size()) + " notes, but track '" + tr.name + "' has columns for " +
+                 std::to_string(i) + " (a chord goes to note, cva, cvb, cvd)");
+    return true;
+  }
+
+  // `t2+7` in field `f`: source tone 2 (its cva) up 7 semitones; `n2` the
+  // same of the source's next chord; `t` or `n` the whole chord.
   void tone(const Tok& t, std::string_view s, const Track& tr, int f, Event& e) {
-    const std::string name(s.substr(0, 2));
-    const int k = s[1] - '0', from = (k - 1) / kTones, col = (k - 1) % kTones + 1;
+    const bool whole = s.size() == 1 || !std::isdigit(static_cast<unsigned char>(s[1]));
+    const std::string name(s.substr(0, whole ? 1 : 2));
+    const int k = whole ? 1 : s[1] - '0', from = (k - 1) / kTones, col = (k - 1) % kTones + 1;
+    const int code = s[0] == 'n' ? 2 * kTones : 0;
     if (tr.src.empty())
       return err(t, "'" + name + "' is a chord tone, but track '" + tr.name +
                         "' has no source (declare 'track " + tr.name + " ... from <track>')");
@@ -957,15 +1087,24 @@ class Parser {
     const int sf = col == 1 ? kNote : col;  // t1 note, t2 cva, t3 cvb, t4 cvd
     if (!has(src, sf))
       return err(t, "'" + name + "' reads " + kFields[sf] + ", which track '" + src.name + "' does not hold");
-    std::string_view off = s.substr(2);
-    if (!off.empty() && off[0] == '+') off.remove_prefix(1);
-    int n = 0;
-    if (s.size() > 2 && !to_int(off, -48, 48, n))
-      return err(t, "'" + std::string(s) + "' is not a chord tone (t1..t4 with an optional semitone offset: t1-12, t3+7)");
-    e.tone[f] = static_cast<std::uint8_t>(k);
-    e.v[f] = static_cast<float>(n) / 12.0f;
-    e.set = static_cast<Bits>(e.set | (1u << f));
-    e.pitch = static_cast<Bits>(e.pitch | (1u << f));
+    float off = 0.0f;
+    if (s.size() > name.size() && !to_offset(s.substr(name.size()), off))
+      return err(t, "'" + std::string(s) + "' is not a chord tone (t1..t4, n1..n4 of the next chord, or t, n for all of it, with an optional offset: t1-12, t3+7, t1+5/4, t2-14c)");
+    if (whole && f != kNote) return err(t, "'" + name + "' writes a whole chord, so it goes in the note field (one note of it: " + name + "1.." + name + "4)");
+    pitch(e, f, off, code + k);
+    if (whole) rest(t, src, tr, code, off, e);
+  }
+
+  // The rest of the chord a bare `t` or `n` copies from `src`.
+  void rest(const Tok& t, const Track& src, const Track& tr, int code, float off, Event& e) {
+    const std::string name(1, code ? 'n' : 't');
+    for (int c = kCva; c <= kCvd; ++c) {
+      if (!has(src, c)) continue;
+      if (!has(tr, c))
+        return err(t, "'" + name + "' copies the chord of '" + src.name + "', but track '" + tr.name + "' has no " + kFields[c] +
+                          " field for its " + name + std::to_string(c) + " (declare it, or write the tones you want)");
+      fill(t, e, c, off, code + c);
+    }
   }
 
   void value(const Tok& t, const Track& tr, int f, Event& e) {
@@ -973,7 +1112,8 @@ class Parser {
     float v = 0.0f;
     const bool ramp = t.s.size() > 1 && t.s.back() == '>';
     if (!to_value(t.s.substr(0, t.s.size() - ramp), v))
-      return err(t, "'" + std::string(t.s) + "' is not a number or note name for " + kFields[f]);
+      return err(t, "'" + std::string(t.s) + "' is not a number or note name for " + kFields[f] +
+                        (chord_part(t.s, v).empty() ? "" : " (a chord name goes in the note field)"));
     const Pattern& p = pats_.back();
     if (ramp) ramps_.push_back({pats_.size() - 1, static_cast<size_t>(&e - p.ev.data()), f, line_, t.col});
     // A note name in a vel slot is almost always fields written out of order.
@@ -1148,8 +1288,29 @@ class Parser {
   void report_unused() {
     for (const auto& p : pats_)
       if (!p.used) warn(p.line, "pattern '" + p.name + "' is never played");
+      else if (p.moved) mixed(p);
     for (const auto& x : sections_)
       if (!x.used) warn(x.line, "section '" + x.name + "' is never played");
+  }
+
+  // Reports a track (once) with a column of `p` written both as notes and as
+  // numbers: transposing moves only the notes.
+  void mixed(const Pattern& p) {
+    const size_t w = p.tracks.size();
+    for (size_t c = 0; c < w; ++c) {
+      unsigned names = 0, numbers = 0;
+      for (size_t i = c; i < p.ev.size(); i += w) {
+        const Event& e = p.ev[i];
+        names |= e.pitch;
+        numbers |= e.set & ~e.pitch & ~(1u << kVel);
+        const auto tr = static_cast<size_t>(p.tracks[c]);
+        if (!(names & numbers) || (mixed_ >> tr) & 1u) continue;
+        mixed_ |= 1u << tr;
+        warn(e.line ? e.line : p.line, "'^' moves pattern '" + p.name + "', but track '" + tracks_[tr].name + "' writes " +
+                         kFields[std::countr_zero(names & numbers)] +
+                         " both as notes and as plain numbers, and only the notes move (write the pitch as a note: E4, E4-14c, C4+5/4)");
+      }
+    }
   }
 
   // Fills the rows between a ramp and the field's next value in its pattern;
@@ -1216,7 +1377,14 @@ class Parser {
       if (sp.at.col ? !overlay(e, sp, l) : !(own(owner, n, id) && (sp.free || fits(e, n, id)))) return;
       e.layers.push_back(l);
       if (sp.every > 1 && !turns(e, sp, e.layers.back())) return;
+      mark_moved(e.layers.back());
     }
+  }
+
+  void mark_moved(const Layer& l) {
+    if (!l.shift && !l.outer && !l.steps && !l.outer_steps) return;
+    for (const int i : {l.pat, l.hit})
+      if (i >= 0) pats_[static_cast<size_t>(i)].moved = true;
   }
 
   // `%N`: silent between its turns, or with `:alt`, swapped for `alt` on them.
@@ -1372,6 +1540,8 @@ class Parser {
     TrkSong& song = out_.song;
     const int wrap = song.loop < 0 ? -1 : song.step_start[static_cast<size_t>(song.loop)];
     Voice v;
+    ahead_.clear();
+    for (const int src : tracks_[tr].src) ahead_.push_back(ahead(static_cast<size_t>(src), cue));
     for (int row = 0; row < song.length(); ++row) {
       song.hit_start.push_back(static_cast<int>(song.hits.size()));
       tick(tr, cue[cell_at(row, tr)], row, v);
@@ -1385,6 +1555,23 @@ class Parser {
     leave(tr, v, true);
   }
   size_t cell_at(int row, size_t tr) const { return static_cast<size_t>(row) * tracks_.size() + tr; }
+
+  // For each row, the row of track `tr`'s next chord: its first later note
+  // whose note, cva, cvb or cvd differ from now, going round the loop; the
+  // row itself (or one that reads the same) if there is none. Only notes
+  // count, since a ramp changes every row.
+  std::vector<int> ahead(size_t tr, const std::vector<Cue>& cue) const {
+    const TrkSong& song = out_.song;
+    const int len = song.length(), loop = song.loop < 0 ? 0 : len - song.step_start[static_cast<size_t>(song.loop)];
+    std::vector<int> next(static_cast<size_t>(len));
+    int note = -1;  // the next row with a note
+    for (int i = len + loop; i-- > 0;) {  // backwards, the looped rows twice
+      const int r = i < len ? i : i - loop;
+      next[static_cast<size_t>(r)] = note < 0 ? r : differ(song.rows[cell_at(note, tr)], song.rows[cell_at(r, tr)]) ? note : next[static_cast<size_t>(note)];
+      if (const Event* e = cue[cell_at(r, tr)].e; e && sounds(*e)) note = r;
+    }
+    return next;
+  }
 
   // A free layer's phase is the song row, and the loop jumps back `span`
   // rows, so the looped span must be whole cycles of every free layer in it.
@@ -1467,7 +1654,9 @@ class Parser {
     if (c.e) {
       leave(tr, v, false);
       v.pat = c.pat;
+      const TrkRow was = v.s;
       apply(c, tones(tr, row), v.s);
+      kept(tr, *c.e, was, v);
       glide(tr, *c.e, row, v);
       if (strikes) v.pitched = c.e->kind != Kind::Hit;
     } else if (v.s.on && v.tail.empty() && v.pitched) {
@@ -1519,7 +1708,7 @@ class Parser {
 
   // Row `row`'s tuplet: its notes spread over its length, from `at` on. The
   // row's values land with the first, whose state before was `was`.
-  void spread(const Cue& c, const std::array<float, 2 * kTones + 1>& tones, const TrkRow& was, int row, float at, Voice& v) {
+  void spread(const Cue& c, const Tones& tones, const TrkRow& was, int row, float at, Voice& v) {
     v.last = row + static_cast<double>(at);
     const std::vector<Event>& notes = c.e->tuplet;
     TrkRow s = was;
@@ -1559,6 +1748,21 @@ class Parser {
       }
   }
 
+  // Reports (once a track) a new chord, spelled in some of cva, cvb and cvd,
+  // that leaves a later one holding a note of another chord. `was` is the
+  // row before.
+  void kept(size_t tr, const Event& e, const TrkRow& was, Voice& v) {
+    constexpr unsigned kChordCols = 1u << kCva | 1u << kCvb | 1u << kCvd;
+    const unsigned held = v.names & ~e.set, spelled = e.pitch & kChordCols;
+    v.names = static_cast<Bits>(held | e.pitch);
+    const unsigned left = held & kChordCols & ~(std::bit_ceil(spelled + 1) - 1);  // past the last one spelled
+    if (v.stale || !spelled || !left || !differ(v.s, was) || !(e.set & (1u << kNote))) return;
+    v.stale = true;
+    const int f = std::countr_zero(left);
+    warn(e.line, "this chord on track '" + tracks_[tr].name + "' leaves " + kFields[f] + " holding " + dsl::note_name(field_of(v.s, f)) +
+                     " from an earlier chord (write its note too, or use a chord name, which fills every column: E3m)");
+  }
+
   // Closes track `tr`'s open ramps on the values event `e` writes on `row`,
   // and opens those it starts.
   void glide(size_t tr, const Event& e, int row, Voice& v) {
@@ -1574,14 +1778,16 @@ class Parser {
     }
   }
 
-  // What `t1`..`t8` read on `row` for track `tr`: [0] is 0, for no tone.
-  std::array<float, 2 * kTones + 1> tones(size_t tr, int row) const {
-    std::array<float, 2 * kTones + 1> t{};
-    size_t at = 1;
-    for (const int src : tracks_[tr].src) {
-      const TrkRow& s = out_.song.rows[cell_at(row, static_cast<size_t>(src))];
-      for (const float v : {s.voct, s.cva, s.cvb, s.cvd}) t[at++] = v;
-    }
+  // What `t1`..`t8` read on `row` for track `tr`, then `n1`..`n8`.
+  Tones tones(size_t tr, int row) const {
+    Tones t{};
+    for (size_t i = 0; i < ahead_.size(); ++i)
+      for (const bool next : {false, true}) {
+        const int r = next ? ahead_[i][static_cast<size_t>(row)] : row;
+        const TrkRow& s = out_.song.rows[cell_at(r, static_cast<size_t>(tracks_[tr].src[i]))];
+        size_t at = 1 + kTones * (i + 2 * next);
+        for (const float v : {s.voct, s.cva, s.cvb, s.cvd}) t[at++] = v;
+      }
     return t;
   }
 
@@ -1590,7 +1796,7 @@ class Parser {
   // an enclosing section's `^N` (already in the source) skips them.
   // Scale steps count in the key as written, before any semitone shift, so
   // a section's key change carries its scale along.
-  void apply(const Cue& c, const std::array<float, 2 * kTones + 1>& tones, TrkRow& s) const {
+  void apply(const Cue& c, const Tones& tones, TrkRow& s) const {
     const Event& e = *c.e;
     const Layer& l = *c.l;
     const float own = static_cast<float>(l.shift) / 12.0f, all = own + static_cast<float>(l.outer) / 12.0f;
@@ -1636,6 +1842,9 @@ class Parser {
   std::vector<int> entry_lines_;
   std::vector<Section> sections_;
   std::vector<Ramp> ramps_;
+  Bits filled_ = 0;      // the columns this cell's note token wrote as a chord
+  unsigned mixed_ = 0;   // tracks reported by mixed()
+  std::vector<std::vector<int>> ahead_;  // ahead() of the current track's sources
 };
 
 }  // namespace

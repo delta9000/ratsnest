@@ -680,8 +680,10 @@ TEST_CASE("trk: mutation fuzz never crashes and always positions its error") {
       "lane a@-.2:1.5 ....x0\npattern q = p rev late .1 to h,a len 1.5\npattern r = q rev stretch 2\norder p |: q^2 r\n",
       "track a note vel cva\ntrack b note vel cva\nkey Fs 0 2 5 9\npattern p 8 a\n| C4:2 .8 1>\n3 | ~E4\n5 | off\n6 | x . 2\n"
       "pattern q = p rev rot 3\npattern e = q to b vel .5 rot -1\n4 | x\n"
-      "section v p%2:q+e%3\norder v*4 p%2:q^5+e^-3d@0%2*2\n"};
-  const char alphabet[] = "|#.-~x*+:0129 \nCsbvAoffpatternrackorder=^@>tlnesci?%vkyd()!_,";
+      "section v p%2:q+e%3\norder v*4 p%2:q^5+e^-3d@0%2*2\n",
+      "track h note cva cvb cvd\ntrack s note vel cva cvb cvd from h\nkey C major\npattern c 8 h\n| D3m7\n2 | G2dom7b9\n4 | E4-14c C4+5/4 C4-3/2 1\n"
+      "pattern r 4 s\n| t+12 .8\n| n2-1 .5\n| ~n+5/4:1 .2\norder c+r |: c^2d+r\n"};
+  const char alphabet[] = "|#.-~x*+:0129 \nCsbvAoffpatternrackorder=^@>tlnesci?%vkyd()!_,/mj7";
   std::uint32_t rng = 0x2545F491u;
   auto next = [&] {
     rng ^= rng << 13;
@@ -1173,9 +1175,138 @@ TEST_CASE("trk: tuplet diagnostics") {
   fails(p + "| C4,t1\n", 3, 6, "has no source");
   fails(p + "| C4,D4*2\n", 3, 3, "no '*N'");
   fails(p + "| C4:2,D4\n", 3, 5, "after its last note");
+  fails("track a note cva cvb\npattern p 2\n| C4,D3m\n", 3, 6, "not whole chords");
   fails(p + "| x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x\n", 3, 3, "at most 16");
 }
 
 TEST_CASE("trk: rev keeps short notes on their rows") {
   CHECK(heard(ok("track a note len .5\npattern p 4\n| A3\n| B3:1.5\npattern q = p rev\norder q\n")) == "1c 2.5- 3a 3.5-");
+}
+
+namespace {
+// The chord (note, cva, cvb, cvd) of track `t` on `row`, as note names.
+std::string chord(const TrkSong& s, int row, int t) {
+  const auto n = [](float v) { return ms::dsl::note_name(v); };
+  const TrkRow& r = at(s, row, t);
+  return n(r.voct) + " " + n(r.cva) + " " + n(r.cvb) + " " + n(r.cvd);
+}
+std::vector<std::string> warned(const std::string& text) {
+  auto r = parse_trk(text);
+  REQUIRE_MESSAGE(r.ok(), (r.errors.empty() ? "" : r.errors[0].msg));
+  std::vector<std::string> out;
+  for (const auto& w : r.warnings) out.push_back(std::to_string(w.line) + ": " + w.msg);
+  return out;
+}
+const std::string kHarm = "track h note vel cva cvb cvd cve\n";
+}  // namespace
+
+TEST_CASE("trk: a chord name fills note, cva, cvb and cvd") {
+  const auto named = [](const std::string& c) { return chord(ok(kHarm + "pattern p 1\n| " + c + "\norder p\n"), 0, 0); };
+  CHECK(named("D3m7") == "D3 F3 A3 C4");
+  CHECK(named("G2dom7") == "G2 B2 D3 F3");
+  CHECK(named("Bb2maj") == "As2 D3 F3 As3");  // a triad's root again on top
+  CHECK(named("C3pow") == "C3 G3 C4 G4");
+  CHECK(named("C3dom9") == "C3 E3 As3 D4");   // five notes: no fifth
+  CHECK(named("C3m7b5") == "C3 Ds3 Fs3 As3");
+  CHECK(named("Fs2dom7sus4") == "Fs2 B2 Cs3 E3");
+  CHECK(chord(ok("track h note cva cvb\npattern p 1\n| E3m\norder p\n"), 0, 0) == "E3 G3 B3 A3");
+}
+
+TEST_CASE("trk: a chord name leaves the cell's other fields, takes suffixes, ^N and copies") {
+  auto s = ok(kHarm + "key C major\npattern p 4\n| D3m7:2 .8 5\n| . .3\n| ~E3m7@.25 .5\npattern q = p\n0 | C3maj7\norder p p^2 p^1d q\n");
+  CHECK(at(s, 0, 0).vel == doctest::Approx(.8f));
+  CHECK(at(s, 0, 0).cve == 5.0f);
+  CHECK(at(s, 1, 0).on);
+  CHECK(at(s, 2, 0).slide);
+  CHECK(at(s, 2, 0).delay == doctest::Approx(.25f));
+  CHECK(chord(s, 1, 0) == "D3 F3 A3 C4");
+  CHECK(chord(s, 4, 0) == "E3 G3 B3 D4");
+  CHECK(chord(s, 8, 0) == "E3 G3 B3 D4");
+  CHECK(chord(s, 12, 0) == "C3 E3 G3 B3");
+  auto x = ok(kHarm + "pattern p 2\n| D3m7*2\n| x?.5\norder p\n");
+  CHECK(at(x, 0, 0).ratchet == 2);
+}
+
+TEST_CASE("trk: chord name diagnostics") {
+  const std::string h = kHarm + "pattern p 1\n";
+  fails(h + "| D3min7\n", 3, 3, "did you mean 'm7'");
+  fails(h + "| G27\n", 3, 3, "'7' a chord name (did you mean 'dom7'?)");
+  fails(h + "| G2majj7\n", 3, 3, "did you mean 'maj7'");
+  fails(h + "| D3m7+5\n", 3, 3, "'m7+5' a chord name");
+  fails(h + "| C3 .5 D3m\n", 3, 9, "goes in the note field");
+  fails(h + "| D3m7 .8 1 2\n", 3, 13, "already fills its chord columns");
+  fails(h + "lane h.cva 1\n| D3m7\n", 4, 3, "but cva is already written");
+  fails("track h note cva\npattern p 1\n| D3m\n", 3, 3, "3 notes, but track 'h' has columns for 2");
+}
+
+TEST_CASE("trk: a bare t copies the source's whole chord") {
+  const std::string h = "track h note cva cvb cvd\ntrack s note vel cva cvb cvd len 1 from h\npattern c 4 h\n| D3m7\n"
+                        "pattern r 4 s\n| t .8\n| t+12\n| ~t-12:2\n";
+  auto s = ok(h + "order c+r c^2+r\n");
+  CHECK(chord(s, 0, 1) == "D3 F3 A3 C4");
+  CHECK(at(s, 0, 1).vel == doctest::Approx(.8f));
+  CHECK(chord(s, 1, 1) == "D4 F4 A4 C5");
+  CHECK(chord(s, 2, 1) == "D2 F2 A2 C3");
+  CHECK(at(s, 2, 1).slide);
+  CHECK(chord(s, 4, 1) == "E3 G3 B3 D4");
+  fails("track h note cva cvb\ntrack s note cva from h\npattern r 1 s\n| t\n", 4, 3, "has no cvb field for its t3");
+  fails(h + "| t1 .5 t\n", 9, 9, "goes in the note field");
+  fails("track s note\npattern r 1 s\n| t\n", 3, 3, "has no source");
+}
+
+TEST_CASE("trk: n1..n4 and n read the source's next different chord") {
+  const std::string h = "track h note cva cvb\ntrack b note cva cvb from h\npattern c 8 h\n| D3m\n2 | D3m\n4 | G3maj\n6 | ~G3m\n"
+                        "pattern w 8 b\n| n1-1\n| n\n| n2\n4 | n2\n6 | n1\n";
+  auto s = ok(h + "order c+w |: c^2+w\n");
+  CHECK(line(s, 1, 0, 1) == "Fs3");
+  CHECK(chord(s, 1, 1) == "G3 B3 D4 A3");
+  CHECK(line(s, 1, 2, 1) == "B3");  // the repeated D3m is no change
+  CHECK(line(s, 1, 4, 1) == "As3"); // a slur to a chord on the same root is
+  CHECK(line(s, 1, 6, 1) == "E3");  // across the section, transposed
+  CHECK(line(s, 1, 14, 1) == "E3"); // round the loop
+  CHECK(line(ok(h + "order c+w\n"), 1, 6, 1) == "G3");  // no loop: the last chord stays
+  auto r = ok("track h note cva\ntrack b note from h\npattern c 4 h\n| D3 1>\n2 | D3 3\n3 | E3 3\npattern w 4 b\n| n1\n2 | n1\norder c+w\n");
+  CHECK(line(r, 1, 0, 1) == "D3");  // the ramp's rows are no chords
+  CHECK(line(r, 1, 2, 1) == "E3");
+  auto two = ok("track r note\ntrack h note cva\ntrack b note from r,h\npattern c 2 r h\n| C2 | E3 G3\n| . | F3 A3\npattern w 2 b\n| n6\norder c+w\n");
+  CHECK(line(two, 2, 0, 1) == "A3");
+  fails("track h note\ntrack b note from h\npattern w 1 b\n| n5\n", 4, 3, "second source");
+  fails(h + "pattern i = w inv C4\norder c+i\n", 14, 19, "chord tones");
+}
+
+TEST_CASE("trk: pitches take cents, ratios and semitones") {
+  const std::string h = "track h note cva cvb\ntrack b note cva from h\nkey C major\npattern c 1 h\n| C4 C4+5/4 C4-3/2\npattern d 1 h\n| E4-14c E4+7 C4+1.5c\n"
+                        "pattern w 1 b\n| t1+5/4 t1-14c\n";
+  auto s = ok(h + "pattern i = d inv C4\nkey D major\npattern k = d rekey\norder c+w c^2+w d^1d i k\n");
+  const float c4 = .25f, e4 = 7.0f / 12, cent = 1.0f / 1200;
+  CHECK(at(s, 0, 0).cva == doctest::Approx(c4 + std::log2(1.25f)));
+  CHECK(at(s, 0, 0).cvb == doctest::Approx(c4 - std::log2(1.5f)));
+  CHECK(at(s, 0, 1).voct == doctest::Approx(c4 + std::log2(1.25f)));
+  CHECK(at(s, 0, 1).cva == doctest::Approx(c4 - 14 * cent));
+  CHECK(at(s, 1, 0).cva == doctest::Approx(c4 + 2.0f / 12 + std::log2(1.25f)));
+  CHECK(at(s, 2, 0).voct == doctest::Approx(e4 + 1.0f / 12 - 14 * cent));  // E to F, 14 cents flat
+  CHECK(at(s, 2, 0).cva == doctest::Approx(c4 + 1.0f));
+  CHECK(at(s, 2, 0).cvb == doctest::Approx(c4 + 2.0f / 12 + 1.5f * cent));
+  CHECK(at(s, 3, 0).voct == doctest::Approx(-14 * cent));  // E mirrors to A, still 14 cents flat
+  CHECK(at(s, 4, 0).voct == doctest::Approx(e4 + 2.0f / 12 - 14 * cent));
+  for (const std::string bad : {"C4+", "C4-14x", "C4+5/0", "C4+-3", "C4+0/5", "C4+4801c", "C4+49", "C4+infc", "t1+-5", "t17", "t1+1/99"})
+    fails(h + "pattern z 1 b\n| " + bad + "\n", 11, 3, "is not a ");
+}
+
+TEST_CASE("trk: a warning when ^ moves only the named pitches of a column") {
+  const std::string h = "track h note cva cvb\npattern p 2\n| C3 E3 1\n| F3 .5 0\n";
+  CHECK(warned(h + "order p\n").empty());
+  const auto w = warned(h + "section v p\norder p^2 v^1\n");
+  REQUIRE(w.size() == 1);
+  CHECK(w[0].find("4: '^' moves pattern 'p', but track 'h' writes cva both") == 0);
+}
+
+TEST_CASE("trk: a warning for a chord note left over from an earlier chord") {
+  const std::string h = "track h note cva cvb cvd\npattern p 4\n| D3m7\n";
+  const auto w = warned(h + "| E3 G3 B3\n| F3 A3 C4\norder p\n");
+  REQUIRE(w.size() == 1);
+  CHECK(w[0].find("4: this chord on track 'h' leaves cvd holding C4") == 0);
+  CHECK(warned(h + "| E3m\n| F3\n| D3 F3 A3 C4\norder p\n").empty());
+  CHECK(warned(h + "| D3 F3 A3\norder p\n").empty());           // the same chord
+  CHECK(warned(h + "| E3 G3 B3 .5\n| F3 A3 C4\norder p\n").empty());  // cvd holds a level
 }
