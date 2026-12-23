@@ -97,7 +97,9 @@ class Expander {
     if (errors_.size() != err0) return;  // leave the AST untouched
     std::vector<dsl::ModuleDecl> modules = stamp_members();
     std::vector<dsl::CableDecl> cables;
-    for (const auto& c : ast_.cables) rewrite(c, cables);
+    for (const auto& c : ast_.cables)
+      if (!read_spread(c, cables)) rewrite(c, cables);
+    if (errors_.size() != err0) return;
     ast_.modules = std::move(modules);
     ast_.cables = std::move(cables);
   }
@@ -243,9 +245,7 @@ class Expander {
   // of the two sides (broadcast, straight sum, or n_src x n_dst across two
   // groups; an ordinary cable is the 1 x 1 product).
   void rewrite(const dsl::CableDecl& c, std::vector<dsl::CableDecl>& out) {
-    auto is_decl = [&](const std::string& n) { return by_name_.count(n) > 0; };
-    const SplitEndpoint s = c.src.is_literal ? SplitEndpoint{} : split_endpoint(is_decl, c.src.module);
-    const SplitEndpoint d = split_endpoint(is_decl, c.dst.module);
+    const SplitEndpoint s = split(c.src), d = split(c.dst);
     const std::string sgroup = group_of(s), dgroup = group_of(d);
     std::vector<std::string> srcs = instances(s, sgroup), dsts = instances(d, dgroup);
     bool paired = !sgroup.empty() && sgroup == dgroup;
@@ -270,6 +270,33 @@ class Expander {
     for (size_t i = 0; i < ns; ++i)
       for (size_t j = 0; j < nd; ++j)
         emit(srcs.empty() ? nullptr : &srcs[i], dsts.empty() ? nullptr : &dsts[j]);
+  }
+
+  // `<group>.spread`, read inside the group: voice i's constant position in
+  // -1..1, the value a bound alloc's `spread<i+1>` holds. False for any
+  // other cable, or one to a member that does not exist.
+  bool read_spread(const dsl::CableDecl& c, std::vector<dsl::CableDecl>& out) {
+    const SplitEndpoint s = split(c.src), d = split(c.dst);
+    if (s.port != "spread" || !groups_.count(s.module)) return false;
+    if (!d.ok && owning_group(c.dst.module) == s.module) return false;
+    if (group_of(d) != s.module)
+      err(c.src.line, c.src.col, "'" + c.src.module + "' is a different value in each voice: "
+          "cable it to a member of '" + s.module + "'", c.file);
+    const std::vector<std::string> dsts = instances(d, group_of(d));
+    const int n = static_cast<int>(dsts.size());
+    for (int i = 0; i < n; ++i) {
+      dsl::CableDecl nc = c;
+      nc.src.is_literal = true;
+      nc.src.literal = static_cast<double>(dsp::voice_spread(i, n));
+      nc.dst.module = dsts[static_cast<size_t>(i)];
+      out.push_back(std::move(nc));
+    }
+    return true;
+  }
+
+  SplitEndpoint split(const dsl::Endpoint& e) const {
+    if (e.is_literal) return {};
+    return split_endpoint([&](const std::string& n) { return by_name_.count(n) > 0; }, e.module);
   }
 
   std::string group_of(const SplitEndpoint& s) const {

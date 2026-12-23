@@ -1,4 +1,5 @@
 #include <string>
+#include <vector>
 #include <doctest/doctest.h>
 #include "dsl/parser.h"
 #include "dsp/module.h"
@@ -310,4 +311,71 @@ TEST_CASE("a voice group with n and no notes is plain copies") {
   CHECK(ast.cables.size() == 16);
   CHECK(diags("bed = voice { n: 17 }\nbed.o = vco\n").size() == 1);
   CHECK(diags("bed = voice\nbed.o = vco\n").size() == 1);
+}
+
+namespace {
+// The compiled base of `node`'s input `port`.
+float base(const graph::Graph& g, const std::string& node, const char* port) {
+  for (const auto& n : g.nodes)
+    if (n.name == node) return n.input_base[static_cast<size_t>(n.info->input_index(port))];
+  FAIL("no node " << node);
+  return 0.0f;
+}
+graph::CompileResult build(const std::string& src) {
+  auto p = dsl::parse(src);
+  REQUIRE(p.ok());
+  return graph::compile(p.ast, 48000.0);
+}
+}  // namespace
+
+TEST_CASE("a group's spread is a constant per voice, as alloc spreads them") {
+  const std::string body = "bed.o = vco\nbed.l = lfo\nbed.spread -> bed.o.v_oct : 0.01\n"
+                           "bed.spread -> bed.l.phase : 0.375\nbed.o -> out.in\n";
+  for (const char* head : {"bed = voice { n: 4 }\n", "a = alloc { n: 4 }\nbed = voice { notes: a }\n"}) {
+    const auto c = build(head + body);
+    REQUIRE(c.ok());
+    const auto& alloc = *dsp::find_module("alloc");
+    auto m = alloc.create();
+    m->init(48000.0, {{"n", dsp::ConfigValue{{}, 4.0, {}, true}}});
+    const float ins[3] = {0.0f, 0.0f, 1.0f};
+    std::vector<float> outs(alloc.outputs.size());
+    m->process(ins, outs.data());
+    for (int i = 0; i < 4; ++i) {
+      const std::string at = "#" + std::to_string(i);
+      const auto port = static_cast<size_t>(alloc.output_index("spread" + std::to_string(i + 1)));
+      CHECK(base(*c.graph, "bed.o" + at, "v_oct") == doctest::Approx(0.01f * outs[port]));
+      // The documented depth, (n - 1) / 2n, puts the copies a quarter apart.
+      CHECK(base(*c.graph, "bed.l" + at, "phase") ==
+            doctest::Approx(-0.375f + 0.25f * static_cast<float>(i)));
+    }
+  }
+  const auto one = build("bed = voice { n: 1 }\n" + body);
+  REQUIRE(one.ok());
+  CHECK(base(*one.graph, "bed.o#0", "v_oct") == 0.0f);
+}
+
+TEST_CASE("a group's spread outside the group is an error") {
+  for (const char* dst : {"out.in", "x.v_oct", "two.o.v_oct"}) {
+    const auto d = diags(("bed = voice { n: 2 }\nbed.o = vco\ntwo = voice { n: 2 }\ntwo.o = vco\n"
+                          "x = vco\nbed.spread -> " + std::string(dst) + "\n").c_str());
+    REQUIRE(d.size() == 1);
+    CHECK(d[0].line == 6);
+    CHECK(d[0].msg.find("member of 'bed'") != std::string::npos);
+  }
+  const auto lost = build("bed = voice { n: 2 }\nbed.o = vco\nbed.spread -> bed.p.v_oct\n");
+  REQUIRE(lost.errors.size() == 1);
+  CHECK(lost.errors[0].msg.find("unknown module 'bed.p.v_oct'") == 0);
+  // A member called `spread` is that member.
+  CHECK(has_cable(go("bed = voice { n: 2 }\nbed.spread = vco\nbed.spread -> out.in\n"),
+                  "bed.spread#1", "out.in"));
+}
+
+TEST_CASE("one mistake inside a voice group is one error") {
+  const auto c = build("bed = voice { n: 8 }\nbed.o = vco { frq: 3 }\nbed.x = nonesuch\n"
+                       "bed.o -> bed.o.zap\nbed.o.foo -> out.in\nbed.o -> out.left\n");
+  std::vector<int> lines;
+  for (const auto& e : c.errors) lines.push_back(e.line);
+  CHECK(lines == std::vector<int>{2, 3, 4, 5});
+  // Two mistakes at two places stay two.
+  CHECK(build("a = vco { frq: 3 }\nb = vco { frq: 3 }\n").errors.size() == 2);
 }

@@ -157,6 +157,11 @@ Negative `freq` clamps to 0 (stopped; it never runs backward). The waves are
 naive (not band-limited): at audio rates `saw` and `square` alias — use `vco`.
 Example: `slow -> filter.cutoff : 300`.
 
+In a [voice group](patch-syntax.md#voice-groups) every copy starts in phase, so
+eight of them summed peak at eight times one. `bed.spread -> bed.slow.phase : 0.4375`
+spaces eight copies evenly around the cycle; for `n` copies the depth is
+`(n - 1) / (2 * n)`.
+
 **Starting value at `phase: 0`** (measured) — this matters whenever an LFO is
 the structure of a piece rather than a wobble:
 

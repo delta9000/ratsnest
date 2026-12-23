@@ -36,6 +36,7 @@ SplitEndpoint split_endpoint(IsDeclared&& is_declared, const std::string& chain)
 // each member module once per voice as `<member>#<i>` (0-based), and rewrites
 // cables per the four resolution cases (instance-local, per-instance bank read,
 // broadcast, straight sum; plus n1*n2 for member links across two groups).
+// `<group>.spread` read inside its group becomes a constant per instance.
 // Pure AST->AST with deterministic order (member decl order x ascending i) so
 // hot reload's same_structure holds. Diagnostics (line:col) are appended to
 // `errors`; when any error is produced the AST is left unmodified.

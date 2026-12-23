@@ -198,7 +198,16 @@ class Compiler {
   }
 
  private:
+  // A mistake in a voice member is met once per voice, differing only in the
+  // instance number: report the first.
   void err(int line, int col, std::string msg, const std::string& file) {
+    std::string key = file + ":" + std::to_string(line) + ":" + std::to_string(col) + ":";
+    bool instance = false;
+    for (const char ch : msg) {
+      instance = ch == '#' || (instance && ch >= '0' && ch <= '9');
+      if (!instance) key += ch;
+    }
+    if (!reported_.insert(std::move(key)).second) return;
     r_.errors.push_back({line, col, std::move(msg), file});
   }
 
@@ -351,6 +360,7 @@ class Compiler {
   CompileResult& r_;
   std::unique_ptr<Graph> g_;
   std::unordered_map<std::string, int> index_of_;
+  std::unordered_set<std::string> reported_;  // positions and messages, see err
   std::unordered_set<std::string> failed_;  // declared with an unknown type
 };
 
