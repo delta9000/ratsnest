@@ -43,6 +43,7 @@ struct TrkParse {
   Diags errors;    // the first error, with line:col; file left empty
   Diags warnings;  // what is legal but probably not meant, without errors
   std::vector<std::string> track_names, pattern_names;
+  std::vector<std::vector<std::string>> track_fields;  // as declared: note, vel, cva..
   bool ok() const { return errors.empty(); }
 };
 

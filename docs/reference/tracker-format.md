@@ -2,17 +2,18 @@
 
 A `.trk` file is a song as plain text: tracks, named patterns of rows, and
 an order list. The [`tracker`](modules.md#tracker) module reads it and turns
-each track into ordinary signals (`voctN`, `gateN`, `velN`, `cvaN`, `cvbN`,
-`cvdN`, `cveN`..`cvhN`, `slideN`). Everything here is resolved when the file loads; the module's ports
-never change. A first song, step by step: [Write a song with the
+each track into ordinary signals, cabled by the track's name
+(`song.kick.gate`, `song.lead.voct`) or its number (`voctN`, `gateN`, `velN`,
+`cvaN`, `cvbN`, `cvdN`, `cveN`..`cvhN`, `slideN`). Everything here is resolved
+when the file loads; the module's ports never change. A first song, step by step: [Write a song with the
 tracker](../tutorials/03-a-song-with-the-tracker.md).
 
 ## Example
 
 ```text
 # song.trk -- one row per sixteenth
-track kick  note            # 1: gate1
-track bass  note vel        # 2: voct2 gate2 vel2
+track kick  note            # 1: song.kick.gate, or song.gate1
+track bass  note vel        # 2: song.bass.[voct, gate, vel]
 track harm  note cva cvb    # 3: root, third, fifth as v/oct
 
 pattern beat 16 kick        # one bar, loops under longer patterns
@@ -35,8 +36,9 @@ order |: verse+beat*3       # '|:' = loop point; without one the song ends
 
 ## Declarations
 
-- `track <name> <fields>` declares tracks 1..16 in order, with the fields its
-  cells hold (`note`, `vel`, and the value columns `cva`, `cvb`, `cvd`, `cve`,
+- `track <name> <fields>` declares tracks 1..16 in order (the patch cables them
+  by [name](modules.md#tracker)), with the fields its cells hold (`note`,
+  `vel`, and the value columns `cva`, `cvb`, `cvd`, `cve`,
   `cvf`, `cvg`, `cvh`), written in that order.
   `note cva cvb cvd` carries a four-note chord on one track.
 - `pattern <name> <rows> [tracks]` (1..1024 rows) over the listed tracks

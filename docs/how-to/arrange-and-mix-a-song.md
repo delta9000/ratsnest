@@ -60,8 +60,8 @@ which slews toward its input, so a change becomes a fade:
 ```text
 drums_lvl = func { rise: 0.3, fall: 0.3 }
 pad_lvl   = func { rise: 1.5, fall: 1.5 }
-form.cva1 -> drums_lvl.in
-form.cva3 -> pad_lvl.in
+form.drums.cva -> drums_lvl.in
+form.pad.cva   -> pad_lvl.in
 ```
 
 The `rise` and `fall` times are seconds per full swing: short for drums
@@ -97,8 +97,8 @@ recovers. Feed it the kick's gate and cable it into each strip's `duck`:
 ```text
 pump_bass = sub { file: "../lib/duck.sub", depth_db: -6 }
 pump_pad  = sub { file: "../lib/duck.sub", depth_db: -2 }
-song.gate3 -> pump_bass.trig
-song.gate3 -> pump_pad.trig
+song.kick.gate -> pump_bass.trig
+song.kick.gate -> pump_pad.trig
 pump_bass -> bass_s.duck
 pump_pad  -> pad_s.duck
 ```

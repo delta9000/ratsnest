@@ -27,7 +27,8 @@ SubExpansion expand_subs(dsl::PatchAst& ast, const std::string& patch_dir,
 
 // Reads each `tracker`'s `file:` (resolved against the declaring file's
 // directory, like a sub), reports .trk errors and warnings as file:line:col, and embeds
-// the song as config `text`. Every path named is appended to `files`,
+// the song as config `text`. Cables written by track name (`song.kick.gate`)
+// become the numbered port (`song.gate1`). Every path named is appended to `files`,
 // readable or not, so the watcher hot-reloads .trk edits. See graph/trackfile.cpp.
 void embed_tracker_files(dsl::PatchAst& ast, const std::string& patch_dir,
                          const FileReader& read, std::vector<std::string>& files,

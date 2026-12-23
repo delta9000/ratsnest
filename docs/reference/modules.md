@@ -656,6 +656,18 @@ a cable from one is an error at check time); then `step` (order step), `pattern`
 step's first pattern), `row` (row within the step), one-sample `step_trig`
 and `row_trig`, and `end`. A bare `song` reads `voct1`.
 
+Cable a track by name, `<tracker>.<track>.<column>`: with `track kick note`
+declared second, `song.kick.gate` is `song.gate2`, and stays right when a
+track is added above it. The columns are `voct`, `gate`, `vel`, `slide` and
+the value columns the track declares (`song.kick.cva` on a track without
+`cva` is an error, as it would always read 0). Names work wherever a source
+is written: port lists (`song.lead.[voct, gate] -> v.[voct, gate]`), inside
+a `sub` and to its outputs, and `--tap k=song.kick.gate`. `song.kick` alone
+is an error: name the column. They become the numbered port when the patch
+loads, so a renamed track must be renamed in its cables too. If a track is
+named like a port (`track gate1`), `song.gate1` is still the port and
+`song.gate1.gate` the track's gate.
+
 The `file:` path is quoted and resolves against the directory of the file
 that declares the module (like a `sub`). The loader reads
 it at build time, reports `.trk` mistakes as `song.trk:line:col`, embeds the

@@ -171,12 +171,11 @@ class Tracker final : public Module {
   // A re-articulated note drops its gate for one sample.
   void tracks(float* out) {
     const int first = song_.step_start[static_cast<size_t>(step_)];
-    for (int t = 0; t < io::kTrkTracks; ++t) {
+    // Undeclared tracks are zeroed once: the engine keeps `out` between samples.
+    if (!zeroed_) std::fill(out, out + kSongOut, 0.0f);
+    zeroed_ = true;
+    for (int t = 0; t < song_.tracks; ++t) {
       float* o = out + t * kCols;
-      if (t >= song_.tracks) {
-        std::fill(o, o + kCols, 0.0f);
-        continue;
-      }
       const size_t i = static_cast<size_t>(t);
       if (pos_ < 0) cur_[i] = at(first, t);
       const bool art = hit(t);
@@ -200,7 +199,7 @@ class Tracker final : public Module {
   io::TrkSong song_;
   static constexpr int kNever = 1 << 30;
   int step_ = 0, pos_ = -1, since_ = kNever, last_ = 0, period_ = 0;
-  bool ended_ = false;
+  bool ended_ = false, zeroed_ = false;
   std::uint32_t seed_ = 1, rng_ = 1;
   std::array<io::TrkRow, io::kTrkTracks> cur_{};
   std::array<Pending, io::kTrkTracks> pend_{};

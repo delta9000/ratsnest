@@ -249,7 +249,11 @@ class Parser {
     }
     if (out_.errors.empty()) finish();
     if (!out_.errors.empty()) out_.song = TrkSong{};
-    for (const auto& t : tracks_) out_.track_names.push_back(t.name);
+    for (const auto& t : tracks_) {
+      out_.track_names.push_back(t.name);
+      auto& fields = out_.track_fields.emplace_back();
+      for (int f : t.fields) fields.emplace_back(kFields[f]);
+    }
     for (const auto& p : pats_) out_.pattern_names.push_back(p.name);
     return std::move(out_);
   }
