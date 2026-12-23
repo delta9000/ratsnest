@@ -136,7 +136,8 @@ harp.pluck -> out.in : 0.45     # inside -> outside: straight sum of voices
 `name = voice { notes: <module> }` stamps every `name.<member>` declaration
 once per voice, as `name.<member>#i` (`#` starts a comment in source, so
 instance names never collide with user names; `watch` shows `harp.osc#2`
-like any node). Voice count `n` is inherited from the module bound by
+like any node). A mistake in a member is reported once, under the name you
+wrote. Voice count `n` is inherited from the module bound by
 `notes:` — usually `alloc`, `chord` or `midi` — which must expose the indexed banks
 (`gate1..N`; `voct`/`vel` follow the same convention — validation keys on
 `gate1`); an

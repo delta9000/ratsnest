@@ -228,3 +228,51 @@ TEST_CASE("an enum value wins over a param of the same name") {
                            "0.5 -> c.in_l\nc -> main.in\nmain -> demo.out.in\n";
   CHECK(diagnose(body.c_str()).empty());
 }
+
+TEST_CASE("a mistake inside a voice reports once, under the name as written") {
+  const auto d = diagnose(
+      "al = alloc { n: 4 }\n"
+      "k = voice { notes: al }\n"
+      "k.o = vco { frq: 3, wave: sin }\n"
+      "k.x = nosuch {}\n"
+      "k.a = vca {}\n"
+      "al.gate -> k.a.cvv\n"
+      "k.o.oot -> k.a.in\n"
+      "k.nope -> k.a.in\n"
+      "k.a -> out.[foo, bar]\n");
+  std::vector<std::string> at;
+  for (const auto& e : d) {
+    CHECK_FALSE(has(e.msg, "#"));
+    at.push_back(std::to_string(e.line) + ":" + std::to_string(e.col));
+  }
+  // Two on line 9: both ports of the list are wrong.
+  CHECK(at == std::vector<std::string>{"3:13", "3:21", "4:1", "6:12", "7:1", "8:1", "9:8", "9:8"});
+  CHECK(has(d[3].msg, "module 'k.a' has no input 'cvv'"));
+  CHECK(has(d[4].msg, "module 'k.o' has no output 'oot'"));
+}
+
+TEST_CASE("a mistake in a sub inside a voice reports once") {
+  const auto d = diagnose(
+      "d = subdef {}\nd.o = vco { frq: 3 }\nd.a = vca {}\nd.x = output {}\nd.o.oot -> d.a.in\nd.a -> d.x.in\n"
+      "k = voice { n: 3 }\nk.s = sub { def: d }\nk.s -> out.in\n");
+  REQUIRE(d.size() == 2);
+  CHECK(has(d[0].msg, "no parameter 'frq'"));
+  CHECK(has(d[1].msg, "module 'k.s.o' has no output 'oot'"));
+}
+
+TEST_CASE("a bad destination under a port list reports once") {
+  CHECK(has(only(diagnose("c = chorus {}\nb = vca {}\nc.[out_l, out_r] -> b.nope\n")), "no input 'nope'"));
+}
+
+TEST_CASE("a song read by two trackers warns, and errs, once") {
+  const auto twice = [](const char* song) {
+    auto p = dsl::parse("a = tracker { file: \"s.trk\" }\nb = tracker { file: \"s.trk\" }\n");
+    std::vector<std::string> files;
+    Diags errors, warnings;
+    graph::embed_tracker_files(p.ast, ".", [&](const std::string&, std::string& out) { return out = song, true; },
+                               files, errors, warnings);
+    return errors.size() * 10 + warnings.size();
+  };
+  CHECK(twice("track a note\npattern p 4\npattern q 4\norder p\n") == 1);
+  CHECK(twice("track a note\npattern p 4\norder z\n") == 10);
+}
