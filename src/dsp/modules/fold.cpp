@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include "dsp/mastering.h"
 #include "dsp/modules.h"
 #include "dsp/nonlinear_oversample.h"
 
@@ -65,13 +66,7 @@ class Fold final : public Module {
       return;
     }
 
-    const float input = std::isfinite(ins[0]) ? ins[0] : 0.0f;
-    const float fold = std::isfinite(ins[1]) ? std::max(ins[1], 0.0f) : 0.0f;
-    const float sym = std::isfinite(ins[2]) ? ins[2] : 0.0f;
-    const float combined = input * fold + sym;
-    const float x = std::isfinite(combined)
-        ? std::clamp(combined, -1.0e6f, 1.0e6f)
-        : 0.0f;
+    const float x = sanitize(sanitize(ins[0]) * std::max(sanitize(ins[1]), 0.0f) + sanitize(ins[2]));
     outs[0] = clean_oversampler_.process_phase<1>(x, [this](float high_rate) {
       return clean_shape_.process(high_rate);
     });

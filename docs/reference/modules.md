@@ -36,6 +36,9 @@ output). Inputs `in` 0 (both channels), `left` 0, `right` 0, `level` 1; engine o
 `mix.out_l -> out.left`, `mix.out_r -> out.right`. Graph output and float WAVs
 preserve finite values beyond ±1; use an explicit limiter for peak control.
 Only the live audio-device boundary clips to ±1. Internal sums are not normalized.
+A cable loop with gain over 1 grows to the limit of a float. Modules with
+memory store at most ±1e6 (+120 dB) of it and work again once it stops;
+reverb tails and level meters fall from there at their own rate.
 
 ## `vco`
 

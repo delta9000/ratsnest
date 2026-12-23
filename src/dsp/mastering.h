@@ -111,9 +111,17 @@ inline float linear_to_db(float lin) {
   return 20.0f * std::log10(lin);
 }
 
-// Sanitize utility to prevent NaN/Inf propagation
+// The largest magnitude a module takes into its state: +120 dB, above any
+// audio level or Hz value. A feedback loop with gain over 1 climbs to FLT_MAX,
+// where a filter overflows to inf - inf = NaN and a long tail needs minutes
+// to fall back.
+inline constexpr float kMaxSignal = 1e6f;
+
+// What a module may store: non-finite -> fallback, a runaway -> +-kMaxSignal,
+// anything else unchanged.
 inline float sanitize(float v, float fallback = 0.0f) {
-  return std::isfinite(v) ? v : fallback;
+  if (std::abs(v) <= kMaxSignal) [[likely]] return v;  // false for NaN
+  return std::isfinite(v) ? std::copysign(kMaxSignal, v) : fallback;
 }
 
 inline float sanitize_clamp(float v, float min_val, float max_val, float fallback = 0.0f) {

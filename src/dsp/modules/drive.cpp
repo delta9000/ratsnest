@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include "dsp/mastering.h"
 #include "dsp/modules.h"
 #include "dsp/nonlinear_oversample.h"
 
@@ -28,12 +29,7 @@ class Drive final : public Module {
       return;
     }
 
-    const float input = std::isfinite(ins[0]) ? ins[0] : 0.0f;
-    const float amount = std::isfinite(ins[1])
-        ? std::clamp(ins[1], 0.0f, 1.0f)
-        : 0.0f;
-    const float scaled = input * (1.0f + 9.0f * amount);
-    const float x = std::isfinite(scaled) ? scaled : 0.0f;
+    const float x = sanitize(ins[0]) * (1.0f + 9.0f * sanitize_clamp(ins[1], 0.0f, 1.0f));
     outs[0] = clean_oversampler_.process(x, [this](float high_rate) {
       return hard_ ? std::clamp(high_rate, -1.0f, 1.0f)
                    : std::tanh(high_rate);
