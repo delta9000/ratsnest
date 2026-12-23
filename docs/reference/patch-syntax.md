@@ -22,7 +22,9 @@ ports and configs are in [Modules](modules.md); the `.trk` song format is in
   are in seconds and Hz, white noise keeps its power per Hz (so at 96 kHz it
   reads ±1.41 full band, the same below 24 kHz), and impulses last one 48 kHz
   sample. tests/test_rate_invariance.cpp holds this to 0.5 dB. Random sources
-  draw different sequences at different rates.
+  draw different sequences at different rates. The exception is a feedback
+  loop made of cables: its delay is one sample, so it is shorter at a higher
+  rate, and a loop whose sound depends on it changes.
 
 ## Statements
 
