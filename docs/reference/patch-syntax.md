@@ -22,7 +22,9 @@ ports and configs are in [Modules](modules.md); the `.trk` song format is in
   are in seconds and Hz, white noise keeps its power per Hz (so at 96 kHz it
   reads ±1.41 full band, the same below 24 kHz), and impulses last one 48 kHz
   sample. tests/test_rate_invariance.cpp holds this to 0.5 dB. Random sources
-  draw different sequences at different rates.
+  draw different sequences at different rates. The exception is a feedback
+  loop made of cables: its delay is one sample, so it is shorter at a higher
+  rate, and a loop whose sound depends on it changes.
 
 ## Statements
 
@@ -146,6 +148,29 @@ wrote. Voice count `n` is inherited from the module bound by
 explicit `n:` on the `voice` block must match or it is a compile error.
 Without `notes:`, `bed = voice { n: 8 }` is eight copies of its members and
 nothing else: no bank, no gate to hold open.
+
+The copies are identical and run in step until a cable tells them apart.
+`<group>.spread`, read inside the group, is a constant per voice, evenly spaced
+from -1 (the first) to 1 (the last), and 0 for a single copy: the values of
+`alloc`'s `spread`. It works with and without `notes:`; outside the group it is
+an error.
+
+```text
+bed = voice { n: 8 }
+bed.osc = vco { freq: 110hz, wave: saw }
+bed.slow = lfo { freq: 0.1hz }
+bed.amp = vca { gain: 0.5 }
+bed.spread -> bed.osc.v_oct : 0.01        # detune: +/-12 cents
+bed.spread -> bed.slow.phase : 0.4375     # stagger the lfos evenly
+bed.osc -> bed.amp.in
+bed.slow -> bed.amp.gain : 0.5
+bed.amp -> out.in : 0.1
+```
+
+Without the `phase` cable the eight lfos peak together, at eight times one.
+The depth that spaces `n` copies evenly around the cycle is `(n - 1) / (2 * n)`:
+0.25 for 2, 0.375 for 4, 0.4375 for 8. At 0.5 the first and the last copy would
+land on the same phase.
 
 Each voice draws its own randomness: a member with a `seed` keeps it in voice
 1 and gets a different one, fixed by that seed, in each other voice. `piano`

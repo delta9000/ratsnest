@@ -48,6 +48,15 @@ struct Rig {
     return out.at(static_cast<size_t>(info->output_index(name)));
   }
   void tick() { module->process(in.data(), out.data()); }
+  // A reset well after the last clock edge, so it waits for the next one.
+  void reset_between(const char *clock = "clock") {
+    input(clock) = 0;
+    for (int i = 0; i < 3; ++i)
+      tick();
+    input("reset") = 1;
+    tick();
+    input("reset") = 0;
+  }
   void pulse(const char *name = "clock") {
     input(name) = 0;
     tick();
@@ -138,9 +147,7 @@ TEST_CASE("musical bern repeats values independently of density and supports "
     else
       CHECK(r.output("value") == values[static_cast<size_t>(i % 8)]);
   }
-  r.input("reset") = 1;
-  r.tick();
-  r.input("reset") = 0;
+  r.reset_between("gate");
   r.pulse("gate");
   CHECK(r.output("value") == values[0]);
   r.input("reroll") = 1;
@@ -166,9 +173,7 @@ TEST_CASE("musical phrase captures a loop then freezes rotates and resets it") {
   r.input("transpose") = -1;
   r.tick();
   CHECK(r.output("out") == 1.f);
-  r.input("reset") = 1;
-  r.tick();
-  r.input("reset") = 0;
+  r.reset_between();
   r.pulse();
   CHECK(r.output("out") == 1.f);
   r.input("freeze") = 0;

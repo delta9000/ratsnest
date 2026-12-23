@@ -179,7 +179,7 @@ blp.out_l -> blp_s.in_l
 blp.out_r -> blp_s.in_r
 blp_lvl -> blp_s.level
 
-fmb = fm { algo: dual, ratios: [1, 3.5, 1, 2, 1, 1], levels: [0.7, 0.35, 0, 0, 0, 0],
+fmb = fm { algo: dual, vel: 0, ratios: [1, 3.5, 1, 2, 1, 1], levels: [0.7, 0.35, 0, 0, 0, 0],
            t1: [0.001, 0.001], t2: [0.18, 0.05], l1: [1, 1], l2: [0, 0.1], l3: [0, 0],
            t4: [0.1, 0.05], curve: exp }
 song.gate8 -> fmb.gate

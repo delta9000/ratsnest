@@ -37,9 +37,10 @@ class Vco final : public Module {
       double f = static_cast<double>(ins[0]) * std::exp2(static_cast<double>(ins[1])) +
                  static_cast<double>(ins[2]) * static_cast<double>(ins[0]);
       if (!std::isfinite(f)) f = 0.0;
-      f = std::clamp(f, 0.0, 0.45 * static_cast<double>(rate_));
+      const double top = 0.45 * static_cast<double>(rate_);
+      f = std::clamp(f, -top, top);  // below zero the phase runs backwards
       dt_ = f / static_cast<double>(rate_);
-      band_ = bank_->band(static_cast<float>(f), rate_);
+      band_ = bank_->band(static_cast<float>(std::abs(f)), rate_);
     }
     const double dt = dt_;
 
@@ -52,6 +53,7 @@ class Vco final : public Module {
     // into the interval. The slave restarts there, so at this sample it is
     // (1 - frac) samples into its new cycle: the reset keeps sub-sample
     // timing instead of jittering to the sample grid.
+    float span = 1.0f;  // samples of movement `steps` sees
     const float sync = std::isfinite(ins[5]) ? ins[5] : 0.0f;
     const float prev_sync = sync_edge_.prev;
     if (sync_edge_(sync)) {
@@ -66,6 +68,9 @@ class Vco final : public Module {
       phase_ = (1.0 - frac) * dt;
       last_ = wrap(offset);
       ring_.step(naive(last_, pw) - before, static_cast<float>(1.0 - frac));
+      // Backwards, the first thing after a restart is often an edge (phase 0
+      // itself), so it is timed from the restart, not from the last sample.
+      if (dt < 0.0) span = 1.0f - frac;
     } else {
       // Advance first (double phase): a k-Hz tone then completes exactly k
       // cycles over rate samples.
@@ -77,7 +82,7 @@ class Vco final : public Module {
       outs[0] = shape(ph, pw);
       return;
     }
-    steps(ph, pw);
+    steps(ph, pw, span);
     outs[0] = naive(ph, pw) + ring_.next();
   }
 
@@ -88,17 +93,20 @@ class Vco final : public Module {
   // sine keeps its inharmonic (aliased) energy at -62 dB of the total; it
   // was -15 dB with a bare reset. A band-limited pulse master's edge rings,
   // so its crossing places the restart less exactly: -29 dB.
-  void steps(float ph, float pw) {
-    float inc = ph - last_;
-    if (inc < -0.5f) inc += 1.0f;  // wrapped since the last sample
+  // Run backwards, the same edges are crossed the other way: opposite signs.
+  void steps(float ph, float pw, float span) {
+    const float way = dt_ < 0.0 ? -1.0f : 1.0f;
     const float from = last_;
     last_ = ph;
+    float inc = (ph - from) * way;
+    if (inc < -0.5f) inc += 1.0f;  // wrapped since the last sample
     if (!(inc > 1e-9f) || wave_ == 0 || wave_ == 1) return;  // sine, tri: no edges
-    const float to = from + inc;  // unwrapped
-    if (to >= 1.0f) ring_.step(wave_ == 2 ? -2.0f : 2.0f, (to - 1.0f) / inc);
+    const float to = from + inc * way;  // unwrapped
+    auto cross = [&](float edge, float h) { ring_.step(h * way, (to - edge) * way / inc * span); };
+    if (way > 0.0f ? to >= 1.0f : ph > from) cross(way > 0.0f ? 1.0f : 0.0f, wave_ == 2 ? -2.0f : 2.0f);
     if (wave_ == 3)
-      for (float edge : {pw, pw + 1.0f})
-        if (from < edge && edge <= to) ring_.step(-2.0f, (to - edge) / inc);
+      for (float edge : {pw, pw + way})
+        if (std::min(from, to) < edge && edge <= std::max(from, to)) cross(edge, -2.0f);
   }
 
   // The ideal (not band-limited) waveforms the tables approximate.

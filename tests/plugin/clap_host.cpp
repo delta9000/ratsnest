@@ -121,6 +121,10 @@ struct Session {
   }
 
   void run(Events& ev) {
+    run(ev.in);
+    ev.notes.clear();
+  }
+  void run(const clap_input_events_t& events) {
     clap_audio_buffer_t out{outs, nullptr, 2, 0, 0};
     clap_audio_buffer_t in{ins, nullptr, 2, 0, 0};
     clap_process_t pr{};
@@ -129,10 +133,18 @@ struct Session {
     pr.audio_inputs_count = 1;
     pr.audio_outputs = &out;
     pr.audio_outputs_count = 1;
-    pr.in_events = &ev.in;
+    pr.in_events = &events;
     pr.out_events = &kOut;
     REQUIRE(p->process(p, &pr) == CLAP_PROCESS_CONTINUE);
-    ev.notes.clear();
+  }
+  // A block holding one event of any kind.
+  void run_one(const clap_event_header_t& event) {
+    run(clap_input_events_t{
+        const_cast<clap_event_header_t*>(&event),
+        [](const clap_input_events_t*) { return 1u; },
+        [](const clap_input_events_t* l, uint32_t) {
+          return static_cast<const clap_event_header_t*>(l->ctx);
+        }});
   }
   void run() { Events ev; run(ev); }
 
@@ -208,23 +220,23 @@ TEST_CASE("raw MIDI from the host plays too") {
   struct Midi { clap_event_midi_t e; } m{};
   m.e.header = {sizeof(m.e), 10, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI, 0};
   m.e.data[0] = 0x90; m.e.data[1] = 64; m.e.data[2] = 100;
-  struct One {
-    const clap_event_header_t* h;
-    static uint32_t size(const clap_input_events_t*) { return 1; }
-    static const clap_event_header_t* get(const clap_input_events_t* l, uint32_t) {
-      return static_cast<const One*>(l->ctx)->h;
-    }
-  } one{&m.e.header};
-  clap_input_events_t in{&one, One::size, One::get};
-  clap_audio_buffer_t out{s.outs, nullptr, 2, 0, 0};
-  clap_process_t pr{};
-  pr.frames_count = static_cast<uint32_t>(s.l.size());
-  pr.audio_outputs = &out;
-  pr.audio_outputs_count = 1;
-  pr.in_events = &in;
-  pr.out_events = &kOut;
-  REQUIRE(s.p->process(s.p, &pr) == CLAP_PROCESS_CONTINUE);
+  s.run_one(m.e.header);
   CHECK(first_nonzero(s.l) == 10);
+}
+
+TEST_CASE("a note expression is ignored: the note plays on") {
+  Session s("org.ratsnest.patch.keys");
+  Events ev;
+  ev.note(CLAP_EVENT_NOTE_ON, 100, 60);
+  s.run(ev);
+  union {
+    clap_event_header_t header;
+    clap_event_note_expression_t expr;
+  } e{};
+  e.expr = {{sizeof(e.expr), 10, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_EXPRESSION, 0},
+            CLAP_NOTE_EXPRESSION_TUNING, -1, 0, 0, 60, 0.4};
+  s.run_one(e.header);
+  for (float v : s.l) CHECK(v == doctest::Approx(0.5f));
 }
 
 TEST_CASE("an effect patch hears the host's input") {

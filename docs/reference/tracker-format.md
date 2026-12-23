@@ -223,7 +223,7 @@ slurs keep the gate high; `off` drops it on its row. Without `|:` the edge
 after the last row ends the song: gates fall, values hold, `end` stays high
 until `reset`; with it the song wraps (`end` pulses). A coincident reset and
 clock edge plays row 0 of step `start`. No pitch or level effects, tempo or
-polyphony per track: patch modules to the CVs (`func` slew for portamento,
+polyphony per track: patch modules to the CVs (`func { slew: time }` for portamento,
 `lfo` for vibrato, a `cvd` column into `clock.bpm` for tempo changes). Full design:
 `docs/superpowers/specs/2026-10-21-tracker-design.md`; a worked port:
 `patches/mainstage-trk.patch`.

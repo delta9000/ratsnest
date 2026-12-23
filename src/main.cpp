@@ -229,6 +229,7 @@ bool build(const std::string& path, double rate, std::string& src, ms::graph::Pa
   }
   b = ms::graph::build_patch(src, path, rate);
   if (!b.compiled.ok()) report(path, b.compiled.errors);
+  report(path, b.warnings, "warning");
   return b.compiled.ok();
 }
 
@@ -265,7 +266,6 @@ int cmd_check(const std::string& path, int argc, char** argv) {
   std::string src;
   ms::graph::PatchBuild b;
   if (!build(path, 48000.0, src, b)) return 1;
-  report(path, b.warnings, "warning");
   // A sub sounds through its outputs, not `out`.
   const auto graph = b.is_sub ? std::move(b.compiled.graph) : take_graph(path, b);
   std::printf("ok\n");
@@ -774,6 +774,7 @@ class HotReload {
       return;
     }
     std::fprintf(stderr, "\nreloaded (%s)\n", res.topology ? "topology" : "params");
+    report(patch_, res.warnings, "warning");
   }
 
   std::string patch_;
@@ -917,6 +918,7 @@ int cmd_play(const std::string& patch, int argc, char** argv) {
     report(patch, first.errors);
     return 1;
   }
+  report(patch, first.warnings, "warning");
   if (o.watch != nullptr && !ctl.set_watch(o.watch)) {
     std::fprintf(stderr, "error: cannot watch '%s' (unknown module or port)\n", o.watch);
     return 1;

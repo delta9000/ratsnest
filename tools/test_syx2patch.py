@@ -8,8 +8,10 @@ seeded random parameters, packed into the bulk-dump format, converted, and
 (when a ratsnest binary is given) checked and rendered.
 """
 
+import math
 import pathlib
 import random
+import struct
 import subprocess
 import sys
 import tempfile
@@ -150,9 +152,30 @@ class Mapping(unittest.TestCase):
         self.assertEqual(sp.feedback_amount(0), 0.0)
         self.assertAlmostEqual(sp.feedback_amount(7) * 2.5, 2 * 3.141592653589793)
 
+    def test_velocity_curve_hits_every_velocity(self):
+        curve = sp.velocity_curve()
+        pts = list(zip(curve[0::2], curve[1::2]))
+        for v in range(128):
+            self.assertAlmostEqual(interp(pts, v / 127.0), velocity_db(v, 8),
+                                   places=6, msg=v)
+
     def test_numbers_have_no_exponent(self):
         for x in (3.05e-5, 1e-7, 123456789.0, -0.000123):
             self.assertNotIn("e", sp.num(x).lower())
+
+
+def velocity_db(v, kvs):
+    """Level change of an operator with sensitivity `kvs` at MIDI velocity v:
+    a table step is 1/16 octave of amplitude at sensitivity 8."""
+    return (sp.VELOCITY[v >> 1] - 239) / 16.0 * kvs / 8.0 * 6.020599913279624
+
+
+def rms_db(wav):
+    """Level of a 32-bit float WAV."""
+    b = wav.read_bytes()
+    at = b.index(b"data") + 8
+    x = struct.unpack(f"<{(len(b) - at) // 4}f", b[at:at + (len(b) - at) // 4 * 4])
+    return 10.0 * math.log10(sum(s * s for s in x) / len(x) + 1e-30)
 
 
 def interp(pts, x):
@@ -187,6 +210,33 @@ class EndToEnd(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, f"{f.name}: {r.stdout}{r.stderr}")
                 self.assertGreater(wav.stat().st_size, 1000)
 
+
+    def test_velocity_moves_the_level_by_each_voices_sensitivity(self):
+        def level(tmp, kvs, vel):
+            op = dict.fromkeys(sp.OP_FIELDS, 0)
+            op.update(r1=99, r2=99, r3=99, r4=99, l1=99, l2=99, l3=99,
+                      coarse=1, detune=7, kvs=kvs)
+            ops = [dict(op, ol=90 if n == 1 else 0) for n in range(1, 7)]
+            v = dict(dict.fromkeys(sp.VOICE_FIELDS, 0), algo=31, transpose=24,
+                     pl1=50, pl2=50, pl3=50, pl4=50, ops=ops, name="VEL")
+            (tmp / "v.sub").write_text(sp.voice_sub(v, "bank.syx", 1))
+            (tmp / "p.patch").write_text(
+                'v = sub { file: "v.sub" }\n1 -> v.gate\n'
+                f"{sp.num(vel / 127.0)} -> v.vel\nv -> out.in\n")
+            r = subprocess.run([RATSNEST, "render", str(tmp / "p.patch"), "-d",
+                                "500ms", "-o", str(tmp / "p.wav")],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            return rms_db(tmp / "p.wav")
+
+        with tempfile.TemporaryDirectory() as d:
+            for kvs in (0, 3, 7):
+                loud = level(pathlib.Path(d), kvs, 120)
+                for vel in (25, 64):
+                    self.assertAlmostEqual(
+                        level(pathlib.Path(d), kvs, vel) - loud,
+                        velocity_db(vel, kvs) - velocity_db(120, kvs), delta=0.1,
+                        msg=f"KVS {kvs}, velocity {vel}")
 
     def test_a_damaged_bank_still_converts_and_checks(self):
         rng = random.Random(5)

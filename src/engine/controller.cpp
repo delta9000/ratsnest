@@ -16,6 +16,7 @@ Controller::LoadResult Controller::load(std::string_view src, const std::string&
   auto b = graph::build_patch(src, patch_path, rate_, /*instances=*/false);
   auto& c = b.compiled;
   res.files = std::move(b.files);
+  res.warnings = std::move(b.warnings);
   if (!c.ok()) {
     res.errors = std::move(c.errors);
     return res;

@@ -176,3 +176,19 @@ TEST_CASE("ladder stays bounded when resonance toggles every few samples") {
     }
   }
 }
+
+TEST_CASE("ladder starts to self-oscillate from silence, and only above the edge") {
+  const auto peak_out = [](float cutoff, float res, int samples) {
+    auto m = make_ladder();
+    const float ins[5] = {0.0f, cutoff, res, 0.0f, 0.0f};
+    float out[1] = {}, peak = 0.0f;
+    for (int i = 0; i < samples; ++i) {
+      m->process(ins, out);
+      if (i >= samples - 4800) peak = std::max(peak, std::abs(out[0]));
+    }
+    return peak;
+  };
+  CHECK(peak_out(1000.0f, 1.0f, 7200) == doctest::Approx(1.0f).epsilon(0.1));
+  CHECK(peak_out(55.0f, 1.0f, 96000) == doctest::Approx(1.0f).epsilon(0.1));
+  CHECK(peak_out(1000.0f, 0.9f, 48000) == 0.0f);
+}

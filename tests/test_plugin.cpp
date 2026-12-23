@@ -1,6 +1,9 @@
 // The `plugin` module hosting a real CLAP plugin: tests/plugin/test_tone.cpp,
 // built as a .clap beside this binary (RATSNEST_TEST_CLAP).
+#include <dlfcn.h>
 #include <doctest/doctest.h>
+#include <algorithm>
+#include <cmath>
 #include <string>
 #include <vector>
 #include "dsp/clap_host.h"
@@ -28,6 +31,17 @@ Config tone(std::vector<std::string> params = {"Gain"}) {
   ConfigValue ps;
   ps.strs = std::move(params);
   return {{"file", text(RATSNEST_TEST_CLAP)}, {"params", ps}};
+}
+
+// Note expressions the test plugin's library has received so far.
+int expressions() {
+  void* lib = dlopen(RATSNEST_TEST_CLAP, RTLD_NOW);
+  REQUIRE(lib != nullptr);
+  const auto count = reinterpret_cast<int (*)()>(dlsym(lib, "rn_test_expressions"));
+  REQUIRE(count != nullptr);
+  const int n = count();
+  dlclose(lib);
+  return n;
 }
 
 struct Run {
@@ -113,14 +127,77 @@ TEST_CASE("plugin: a new semitone under a held gate is a slur, not a release") {
   ins[5] = 0.5f;
   auto m = make(tone());
   run(*m, ins, 2 * kLatency);
-  ins[3] = 0.25f + 0.02f;  // under half a semitone: same note
-  CHECK(run(*m, ins, 2 * kLatency).r.back() == doctest::Approx(60.0f / 127.0f));
+  ins[3] = 0.25f + 0.02f;  // under half a semitone: same note, 24 cents up
+  CHECK(run(*m, ins, 2 * kLatency).r.back() == doctest::Approx(60.24f / 127.0f));
   ins[3] = 0.25f + 2.0f / 12.0f;  // MIDI 62, gate still high
   const Run r = run(*m, ins, 2 * kLatency);
   CHECK(r.r.back() == doctest::Approx(62.0f / 127.0f));  // new note on, old one off
   CHECK(r.l.back() == doctest::Approx(0.5f));
   ins[2] = 0.0f;
   CHECK(run(*m, ins, 2 * kLatency).r.back() == 0.0f);  // the gate releases the new note
+}
+
+TEST_CASE("plugin: pitch between semitones reaches the note as its tuning") {
+  std::vector<float> ins(kIns, 0.0f);
+  ins[3] = 3.4f / 12.0f;  // MIDI 60 and 40 cents
+  ins[4] = 0.5f;
+  auto m = make(tone());
+  int before = expressions();
+  Run r = run(*m, ins, 3 * kLatency, kLatency + 10);
+  CHECK(r.r[2 * kLatency + 9] == 0.0f);
+  CHECK(127.0f * r.r[2 * kLatency + 10] == doctest::Approx(60.4f));
+  CHECK(expressions() - before == 1);
+
+  // Held, a glide is followed within half a cent plus the rate limit's lag,
+  // through the semitone where the note changes.
+  ins[2] = 1.0f;
+  before = expressions();
+  float o[2], worst = 0.0f;
+  std::vector<float> want;
+  constexpr size_t kGlide = 100 * kLatency;
+  for (size_t i = 0; i < kGlide; ++i) {
+    want.push_back(60.4f + static_cast<float>(i) / kGlide);
+    ins[3] = (want.back() - 57.0f) / 12.0f;
+    m->process(ins.data(), o);
+    if (i >= kLatency) worst = std::max(worst, std::abs(127.0f * o[1] - want[i - kLatency]));
+  }
+  CHECK(worst < 0.01f);
+  CHECK(expressions() - before > 100);
+
+  // Audio-rate movement cannot flood the block.
+  before = expressions();
+  for (size_t i = 0; i < 10 * kLatency; ++i) {
+    ins[3] = (61.0f + (i % 2 ? 0.3f : -0.3f) - 57.0f) / 12.0f;
+    m->process(ins.data(), o);
+  }
+  CHECK(expressions() - before <= 41);
+}
+
+TEST_CASE("plugin: notes in tune, and plugins without CLAP notes, get no tuning") {
+  std::vector<float> ins(kIns, 0.0f);
+  ins[4] = 0.5f;
+  const int before = expressions();
+  auto m = make(tone());
+  for (int key = 0; key < 128; ++key) {
+    ins[3] = static_cast<float>(key - 57) / 12.0f;
+    ins[2] = 0.0f;
+    CHECK(127.0f * run(*m, ins, 2 * kLatency, 0).r.back() == doctest::Approx(static_cast<float>(key)));
+  }
+  Config cfg = tone();
+  cfg.emplace_back("id", text("org.ratsnest.test.midi"));
+  auto midi = make(cfg);
+  ins[3] = 3.4f / 12.0f;
+  ins[2] = 0.0f;
+  CHECK(127.0f * run(*midi, ins, 3 * kLatency, 0).r.back() == doctest::Approx(60.0f));
+  CHECK(expressions() == before);
+
+  // Undone for the next note in tune, whose voice may be the same one.
+  auto next = make(tone());
+  run(*next, ins, 2 * kLatency, 0);
+  ins[3] = 5.0f / 12.0f;
+  ins[2] = 1.0f;
+  CHECK(127.0f * run(*next, ins, 3 * kLatency).r.back() == doctest::Approx(62.0f));
+  CHECK(expressions() - before == 2);
 }
 
 TEST_CASE("plugin: keyboard MIDI reaches it only with midi: on") {

@@ -63,6 +63,9 @@ class SvfModule final : public Module {
     ic1eq_ = sanitize(2.0f * bp - ic1eq_);
     ic2eq_ = sanitize(2.0f * lp - ic2eq_);
     bp_ = sanitize(bp);
+    // Digital silence is an unstable rest: an analog filter's own noise tips
+    // it into oscillation, so a dead-still one gets a -120 dB push.
+    if (k_ < 0.0f && ic1eq_ == 0.0f && ic2eq_ == 0.0f) ic1eq_ = 1e-6f;
     outs[0] = lp;
     outs[1] = bp;
     outs[2] = hp;

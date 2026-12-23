@@ -260,3 +260,28 @@ TEST_CASE("limiter: true_peak delays the audio by the detector's lag") {
     CHECK(at == 96 + (tp ? TruePeak4x::kLag : 0));
   }
 }
+
+TEST_CASE("limiter: holds its ceiling through a runaway and limits after it") {
+  for (const char* tp : {"on", "off"}) {
+    CAPTURE(tp);
+    auto m = find_module("limiter")->create();
+    m->init(48000.0, {{"true_peak", ConfigValue{tp, 0.0, {}, false}}});
+    float ins[4] = {0.0f, 0.0f, -0.1f, 0.05f}, outs[4] = {};
+    const float ceiling = db_to_linear(-0.1f) * 1.0001f;
+    float v = 1.0f, peak = 0.0f, after = 0.0f;
+    for (int i = 0; i < 96000; ++i) {
+      // A gain-1.05 loop up to FLT_MAX, then inf, then a +6 dB sine.
+      v *= 1.05f;
+      const bool hot = i < 6000;
+      ins[0] = hot ? v : 2.0f * std::sin(0.1f * static_cast<float>(i));
+      ins[1] = hot && i % 2 ? -ins[0] : ins[0];
+      m->process(ins, outs);
+      const float out = std::max(std::abs(outs[0]), std::abs(outs[1]));
+      REQUIRE(std::isfinite(out));
+      peak = std::max(peak, out);
+      if (i >= 72000) after = std::max(after, out);
+    }
+    CHECK(peak <= ceiling);
+    CHECK(after > 0.95f);  // limiting, not muted
+  }
+}

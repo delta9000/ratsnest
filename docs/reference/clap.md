@@ -28,6 +28,15 @@ new name. Text the plugin does not understand may be accepted silently.
 semitone or more while the gate is high sends the new note before releasing
 the old, which a mono or legato patch hears as a slur (a tracker `~`).
 
+**Microtones and glides.** The note is `voct`'s nearest semitone. What is left
+over (up to ±0.5 semitone) goes to that note as a CLAP tuning expression, on the
+note-on's sample, and again while the gate is high whenever it has moved by
+half a cent, at most once every 16 samples. A glide past the halfway point
+starts the next semitone's note, tuned to where the glide is. A note in tune
+sends no expression, except to undo one the note before it had. Only a plugin whose first
+note input port lists the CLAP dialect is sent any; others play the nearest
+semitone, and so does one that ignores the expression.
+
 **Timing.** Plugins process blocks; the graph runs per sample. The module
 collects 64 samples, runs the plugin once, and plays the result during the
 next 64: audio, notes and params all come out 64 samples late (1.3 ms at
@@ -71,6 +80,7 @@ with `A Velocity > VCA Gain` at -48 dB a note gets about 8 dB louder from
 `vel` 0.05 to 0.2 and no louder above that, and at the default 0 dB
 velocity changes nothing. For accents, set `"A Velocity > VCA Gain=-48 dB"`
 and scale the tracker's velocity into that range:
+`vel: 0` in the `plugin` (its default of 0.8 would be added) and
 `song.vel2 -> synth.vel : 0.2`. Twist's engines respond to velocity on
 their own as well. Surge releases a note whose velocity is 0.
 
@@ -99,7 +109,8 @@ copies `ratsnest.clap` to `~/.clap/`. `-DRATSNEST_CLAP=OFF` skips building it.
 - **Notes and MIDI.** Host notes and raw MIDI (CC, pitch bend, aftertouch,
   sustain) reach every `midi` module, sample-accurately: an event at frame 100
   of a block changes the gate at frame 100. Velocity maps to MIDI velocity
-  1..127. A wildcard note-off from the host is All Notes Off. Patches written
+  1..127. A wildcard note-off from the host is All Notes Off. Note
+  expressions (tuning, pressure and the rest) are ignored. Patches written
   for a keyboard under `ratsnest play` work unchanged.
 - **Audio in.** The stereo input is mixed to mono and fed to every `extin`,
   in the same block (no added latency), whatever the block size.
@@ -136,7 +147,8 @@ log that hot-reload is off.
 
 `tests/test_plugin.cpp` loads `tests/plugin/test_tone.cpp`, a tiny CLAP
 plugin built beside the tests, through the `plugin` module: audio latency,
-param drive by name and id, note timing from a gate, keyboard MIDI with
+param drive by name and id, note timing from a gate, tuning between
+semitones (and none for notes in tune), keyboard MIDI with
 `midi: on`, and silence (not failure) for a missing plugin or param.
 
 `clap_host_test` (ctest `clap_plugin`) is a minimal host: it dlopens the built

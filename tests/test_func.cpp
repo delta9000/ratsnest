@@ -1,3 +1,4 @@
+#include <cmath>
 #include <doctest/doctest.h>
 #include <string>
 #include "dsp/modules.h"
@@ -126,6 +127,72 @@ TEST_CASE("idle function generator slews its input") {
   func.ins[1] = 0.0f;
   for (int i = 0; i < 10; ++i) func.tick(out);
   CHECK(out[0] == doctest::Approx(0.5f));
+}
+
+namespace {
+// A `slew: time` func at 1 kHz with 50 ms rise and 100 ms fall.
+FuncRig timed() {
+  FuncRig f;
+  f.module = find_module("func")->create();
+  f.module->init(1000.0, {{"slew", ConfigValue{"time", 0, {}, false}}});
+  f.ins[2] = 0.05f;
+  f.ins[3] = 0.1f;
+  return f;
+}
+}  // namespace
+
+TEST_CASE("func slew: time covers 99% of any interval in the same time") {
+  for (float size : {1.0f / 12.0f, 1.0f, 40.0f}) {
+    CAPTURE(size);
+    FuncRig f = timed();
+    float out[3];
+    f.tick(out);
+    f.ins[1] = size;
+    for (int i = 0; i < 25; ++i) f.tick(out);
+    CHECK(out[0] / size == doctest::Approx(0.9f));  // half the time, a tenth left
+    for (int i = 0; i < 25; ++i) f.tick(out);
+    CHECK(out[0] / size == doctest::Approx(0.99f));
+    for (int i = 0; i < 1000; ++i) f.tick(out);
+    CHECK(out[0] == size);  // arrives
+    f.ins[1] = 0.0f;
+    for (int i = 0; i < 100; ++i) f.tick(out);
+    CHECK(out[0] / size == doctest::Approx(0.01f));
+  }
+}
+
+TEST_CASE("func slew: time starts on its input; reload and a trigger keep the level") {
+  FuncRig f = timed();
+  float out[3];
+  f.ins[1] = -40.0f;  // a level lane in dB
+  f.tick(out);
+  CHECK(out[0] == -40.0f);
+  f.ins[1] = NAN;  // held
+  f.tick(out);
+  CHECK(out[0] == -40.0f);
+  f.ins[1] = 0.0f;
+  f.tick(out);
+  CHECK(out[0] < -30.0f);
+  FuncRig g = timed();
+  g.module->copy_state_from(*f.module);
+  const float before = out[0];
+  g.tick(out);
+  CHECK(out[0] > before);
+  CHECK(out[0] < -30.0f);
+  // A rate func edited to time glides on from where it was.
+  FuncRig rate, h = timed();
+  rate.ins[1] = 1.0f;
+  for (int i = 0; i < 5; ++i) rate.tick(out);
+  h.module->copy_state_from(*rate.module);
+  h.ins[1] = 0.0f;
+  h.tick(out);
+  CHECK(out[0] > 0.45f);
+  // The envelope stages do not change with `slew`.
+  FuncRig env = timed();
+  env.trigger(out);
+  for (int i = 1; i < 50; ++i) env.tick(out);
+  CHECK(out[0] == doctest::Approx(1.0f));
+  for (int i = 0; i < 50; ++i) env.tick(out);
+  CHECK(out[0] == doctest::Approx(0.5f).epsilon(0.03));
 }
 
 TEST_CASE("func exp fall is an RC decay that lands on zero; quad keeps x^2") {

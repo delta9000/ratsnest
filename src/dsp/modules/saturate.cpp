@@ -16,7 +16,7 @@ constexpr InputInfo kIns[] = {{"in_l", 0.0f},
                               {"in_r", 0.0f},
                               {"drive", 0.0f},  // dB
                               {"bias", 0.0f},   // -1..1: even harmonics
-                              {"mix", 1.0f}};
+                              in_full("mix")};
 constexpr OutputInfo kOuts[] = {{"out_l"}, {"out_r"}};
 
 class Saturate final : public Module {

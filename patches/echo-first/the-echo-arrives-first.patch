@@ -121,7 +121,7 @@ hook = sub { file: "tine.sub", ratio: 2, index: 0.16, decay: 2, ring: 0.7 }
 song.voct9 -> hook.voct
 song.gate9 -> hook.gate
 song.vel9  -> hook.vel
-hook_s = sub { file: "../lib/strip.sub", gain: 0.34, send_gain: 0.6 }
+hook_s = sub { file: "../lib/strip.sub", gain: 0.43, send_gain: 0.6 }
 hook -> hook_s.in
 hook_lvl -> hook_s.level
 pump -> hook_s.duck
@@ -168,7 +168,7 @@ post1 = sub { file: "tine.sub", ratio: 2, index: 0.16, decay: 2, ring: 0.7, top:
 song.voct13 -> post1.voct
 song.gate13 -> post1.gate
 song.vel13  -> post1.vel
-post1_s = sub { file: "../lib/strip.sub", gain: 0.3, pos: 0.6, send_gain: 0.8 }
+post1_s = sub { file: "../lib/strip.sub", gain: 0.6, pos: 0.6, send_gain: 0.8 }
 post1 -> post1_s.in
 post_lvl -> post1_s.level
 pump -> post1_s.duck
@@ -178,7 +178,7 @@ post2 = sub { file: "tine.sub", ratio: 2, index: 0.16, decay: 2, ring: 0.7, top:
 song.voct14 -> post2.voct
 song.gate14 -> post2.gate
 song.vel14  -> post2.vel
-post2_s = sub { file: "../lib/strip.sub", gain: 0.3, pos: -0.65, send_gain: 0.8 }
+post2_s = sub { file: "../lib/strip.sub", gain: 0.89, pos: -0.65, send_gain: 0.8 }
 post2 -> post2_s.in
 post_lvl -> post2_s.level
 pump -> post2_s.duck
@@ -188,7 +188,7 @@ post3 = sub { file: "tine.sub", ratio: 2, index: 0.16, decay: 2, ring: 0.7, top:
 song.voct15 -> post3.voct
 song.gate15 -> post3.gate
 song.vel15  -> post3.vel
-post3_s = sub { file: "../lib/strip.sub", gain: 0.3, pos: 0.75, send_gain: 0.8 }
+post3_s = sub { file: "../lib/strip.sub", gain: 1.27, pos: 0.75, send_gain: 0.8 }
 post3 -> post3_s.in
 post_lvl -> post3_s.level
 pump -> post3_s.duck

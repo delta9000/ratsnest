@@ -6,7 +6,7 @@
 
 namespace ms::dsp {
 namespace {
-constexpr InputInfo kIns[] = {{"gate", 0.f}, {"vel", 1.f}, {"strum", 0.f},
+constexpr InputInfo kIns[] = {{"gate", 0.f}, in_full("vel"), {"strum", 0.f},
                               {"p1", 0.f},   {"p2", 0.f},  {"p3", 0.f}, {"p4", 0.f},
                               {"p5", 0.f},   {"p6", 0.f},  {"p7", 0.f}, {"p8", 0.f}};
 constexpr ConfigInfo kCfg[] = {{"n", nullptr, ConfigKind::Number, 4.0}};

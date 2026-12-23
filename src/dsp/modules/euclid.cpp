@@ -17,16 +17,14 @@ constexpr OutputInfo kOuts[] = {{"trig"}, {"gate"}};
 class Euclid final : public Module {
  public:
   void process(const float* ins, float* outs) override {
-    const bool reset = reset_edge_(ins[1]);
-    const bool rising = clock_edge_(ins[0]);
-
-    if (reset) {
+    const auto now = sync_(ins[0], ins[1]);
+    if (now.reset) {
       step_ = -1;
       hit_ = false;
     }
 
     bool trigger = false;
-    if (rising) {
+    if (now.tick) {
       const int steps = round_clamp(ins[2], 1, 64, 16);
       const int hits = round_clamp(ins[3], 0, steps, 4);
       step_ = (step_ + 1) % steps;
@@ -41,22 +39,20 @@ class Euclid final : public Module {
     }
 
     outs[0] = trigger ? 1.0f : 0.0f;
-    outs[1] = hit_ && ins[0] > 0.5f ? 1.0f : 0.0f;
+    outs[1] = hit_ && now.high ? 1.0f : 0.0f;
   }
 
   void copy_state_from(const Module& other) override {
     const auto& o = static_cast<const Euclid&>(other);
     step_ = o.step_;
     hit_ = o.hit_;
-    clock_edge_ = o.clock_edge_;
-    reset_edge_ = o.reset_edge_;
+    sync_ = o.sync_;
   }
 
  private:
   int step_ = -1;
   bool hit_ = false;
-  RisingEdge clock_edge_;
-  RisingEdge reset_edge_;
+  ClockReset sync_;
 };
 
 std::unique_ptr<Module> make() { return std::make_unique<Euclid>(); }

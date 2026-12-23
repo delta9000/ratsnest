@@ -341,7 +341,7 @@ the dub room: two tempo-synced tape echoes (dotted eighth and dotted quarter), a
 
 ## `lib/upright-bass.sub`
 
-a plucked double bass, one note at a time: a `string` set going by a finger-shaped pulse, three body resonances (60, 110, 155 Hz), and a hand that damps the note when the gate falls. Takes the same cables as `synth-voice.sub`. A rising gate plucks; a new pitch under a held gate slides the ringing string without a pluck. Even from E1 to G3 (1-second RMS −15.0 to −16.4 dBFS), and a held note falls 20 dB in about 1.1 s. It is as flat as the bare `string` (−1.5 cents at E1, −3.7 at A2).
+a plucked double bass, one note at a time: a `string` set going by a finger-shaped pulse, three body resonances (60, 110, 155 Hz), and a hand that damps the note when the gate falls. Takes the same cables as `synth-voice.sub`. A rising gate plucks; a new pitch under a held gate slides the ringing string without a pluck. Even from E1 to G3 (1-second RMS −15.0 to −16.4 dBFS), and a held note falls 20 dB in about 1.1 s. It is in tune to 0.1 cent.
 
 **Inputs:** `voct`, `gate`, `vel` (1), `level` (1)
 

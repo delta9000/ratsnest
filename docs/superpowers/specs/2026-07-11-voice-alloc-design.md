@@ -86,6 +86,9 @@ lead.amp -> mix.in1 : 0.4     # inside -> outside: straight sum of voices
   starts a comment in source, so instance names can never collide with
   user names. `scope` members yield per-instance probes; watch sees
   `lead.osc#2` like any node.
+- **Group spread** (2026-12-23): `lead.spread` read inside the group is a
+  constant per instance, `alloc`'s spread values by index, with or without
+  `notes:`. It is rewritten to a literal cable; no module exists for it.
 - **Cable resolution**, by endpoint location:
   1. inside → inside (same group): instance-local, one cable per voice.
   2. bound module's **bare bank name** read inside (`poly.voct`,

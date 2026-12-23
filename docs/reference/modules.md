@@ -17,9 +17,21 @@ machine-readable interface of any module, run `ratsnest describe <type>`
 |---|---|
 | Sources | `vco`, `additive`, `talbot`, `lfo`, `noise`, `dust`, `random`, `sampler`, `modal`, `string`, `piano`, `fm` |
 | Tone/dynamics | `vca`, `adsr`, `func`, `lpg`, `svf`, `ladder`, `fold`, `drive`, `overdrive`, `crush` |
-| Routing | `math`, `xfade`, `mix`, `logic`, `switch`, `sh`, `quant`, `follow` |
+| Routing | `math`, `xfade`, `mix`, `logic`, `switch`, `sh`, `quant`, `retune`, `follow` |
 | Sequencing | `transport`, `scene`, `phrase`, `clock`, `div`, `euclid`, `bern`, `turing`, `stepseq`, `tracker`, `tempo`, `alloc`, `chord`, `midi` |
 | Effects/I/O | `channel`, `clipper`, `saturate`, `compressor`, `gate`, `transient`, `crossover`, `dcblock`, `delay`, `echo`, `eq`, `grains`, `limiter`, `reverb`, `chorus`, `phaser`, `soundboard`, `scope`, `stereo`, `rec`, `extin`, `plugin`, `out` |
+
+## Clocks and resets
+
+`tracker`, `stepseq`, `scene`, `switch`, `euclid`, `phrase`, `div` and `bern`
+share one rule for their clock (`in` on `div`, `gate` on `bern`) and `reset`.
+A reset rewinds, and the next clock edge plays the first step. On the same
+sample as a clock edge, that edge plays it. **One or two samples after an edge,
+the reset still belongs to that edge:** the first step starts at once and
+lasts until the next edge like any other. So a table
+clocked by the transport can be reset by a tracker's `gateN`, which on
+back-to-back notes rises one sample after the edge. The step the edge first
+advanced to shows for that sample or two.
 
 ## `vca`
 
@@ -36,13 +48,18 @@ output). Inputs `in` 0 (both channels), `left` 0, `right` 0, `level` 1; engine o
 `mix.out_l -> out.left`, `mix.out_r -> out.right`. Graph output and float WAVs
 preserve finite values beyond ±1; use an explicit limiter for peak control.
 Only the live audio-device boundary clips to ±1. Internal sums are not normalized.
+A cable loop with gain over 1 grows to the limit of a float. Modules with
+memory store at most ±1e6 (+120 dB) of it and work again once it stops;
+reverb tails and level meters fall from there at their own rate.
 
 ## `vco`
 
 `vco { freq: 220hz, wave: sine, pw: 0.5, phase: 0 }` — inputs `freq`, `v_oct`, relative
 linear `fm`, `pw`, `pwm`, rising-edge `sync`, phase offset in cycles; output `out`. Waves: `sine`,
 `tri`, `saw`, `pulse`. Effective Hz = `freq * 2^v_oct + fm * freq`, clamped
-to `0..0.45*rate` (negative frequencies stop the phase). `+1` v/oct doubles pitch.
+to `+/-0.45*rate`. `+1` v/oct doubles pitch. FM is through-zero: where `fm` (or
+`freq`) takes the frequency below zero the phase runs backwards, so `fm` swinging
+past `+/-1` adds sidebands while the mean pitch stays put.
 Linear FM depth scales with the `freq` base, not the tracked pitch, so a fixed
 `fm` cable gives a brighter index on low notes than high ones. Pulse width is
 `pw + pwm` clamped to `0.05..0.95` (non-finite reads 0.5).
@@ -154,6 +171,11 @@ keeps minute-long periods accurate. Waves: `sine`, `tri`, `saw`, `square`.
 Negative `freq` clamps to 0 (stopped; it never runs backward). The waves are
 naive (not band-limited): at audio rates `saw` and `square` alias — use `vco`.
 Example: `slow -> filter.cutoff : 300`.
+
+In a [voice group](patch-syntax.md#voice-groups) every copy starts in phase, so
+eight of them summed peak at eight times one. `bed.spread -> bed.slow.phase : 0.4375`
+spaces eight copies evenly around the cycle; for `n` copies the depth is
+`(n - 1) / (2 * n)`.
 
 **Starting value at `phase: 0`** (measured) — this matters whenever an LFO is
 the structure of a piece rather than a wobble:
@@ -269,13 +291,21 @@ and input edge counts as step zero.
 
 ## `func`
 
-`func { rise: 0.01, fall: 0.1, curve: lin, cycle: off }` — inputs rising-edge
+`func { rise: 0.01, fall: 0.1, curve: lin, cycle: off, slew: rate }` — inputs rising-edge
 `trig`, slew `in`, rise/fall seconds; outputs unipolar `out` and two
 one-sample pulses: `eor` when the rise reaches 1, `eoc` when the fall reaches 0.
 Curves (as in `adsr`): `lin`, `exp`, `log`, `quad`; cycle: `off`/`on`. A trigger
 mid-cycle rises again from the current level. With nothing
 patched to `trig`, `out` slews toward `in` at the rise/fall rates — this is
 the intended way to smooth stepped CV (section fades, portamento).
+
+Config `slew` says what those times mean without a trigger; triggered rises
+and falls ignore it. `rate` (default) moves in a straight line, `rise`/`fall`
+seconds per 1.0, starting from 0: at 0.1 s an octave of pitch takes 100 ms, a
+semitone 8.3 ms, and a level lane in dB 4 s for 40 dB. `time` is an RC approach
+that covers 99% of any distance in `rise` or `fall` seconds, and it starts on
+the input's first value. Use `time` for a 303-style slide (try 60 ms; every
+interval takes as long) and for lanes in dB, Hz or any unit other than 0..1.
 
 ## `svf`
 
@@ -290,7 +320,9 @@ which keeps loud resonance bounded: a 0.8 sine at the cutoff peaks at 1.7 at
 self-oscillates** with no input into a clean sine of about ±1 on all three
 outputs (THD ≈0.4 % `lp`, 1.3 % `bp`, 4 % `hp`), within ~1 cent of the
 effective cutoff from 55 Hz to 3.5 kHz — at `res: 1` it is a sine oscillator
-played through `v_oct`. Input still mixes in, and a loud input pulls the
+played through `v_oct`. From silence it builds up from −120 dB in a fixed
+number of cycles: about 50 at `res: 1` (0.05 s at 1 kHz, 0.85 s at 55 Hz),
+160 at 0.98; an input starts it sooner. Input still mixes in, and a loud input pulls the
 oscillation's level around. Patch note pitch into `v_oct` for musical
 tracking. Modulate `cutoff` for additive Hz movement, or `v_oct` for
 proportional movement; both remain audio-rate.
@@ -333,12 +365,15 @@ state-migratable. Use `out` to excite a resonator or filter for crackle; use
 ## `math`
 
 `math { op: add }` — inputs `a` 0, `b` 0; output `out`. Ops: `add`, `sub`,
-`mult`, `min`, `max`, `abs`, `clip`, `wrap`, `exp2`. `abs` and `exp2` ignore b;
+`mult`, `min`, `max`, `abs`, `clip`, `wrap`, `exp2`, `db`. `abs`, `exp2` and `db` ignore b;
 clip/wrap use `abs(b)` as the symmetric range. `mult` is ring modulation;
 set `b` or patch it explicitly. `exp2` computes `2^a` (a clamped to ±126;
 non-finite a gives zero). For absolute pitch-to-Hz conversion, feed note CV
 into `exp2.a`, then cable its output at depth 220 into a destination with Hz
 base zero. Prefer a filter's `v_oct` input for direct key tracking.
+`db` computes `10^(a/20)`, decibels to gain: 0 gives 1, -6 gives 0.5, -40 gives
+0.01 (a clamped to ±240; non-finite a gives zero). See
+[A crescendo in decibels](../how-to/recipes.md#a-crescendo-in-decibels-math--op-db-).
 
 ## `xfade`
 
@@ -381,7 +416,8 @@ output `out`. Bit depth and sample-rate reduction: the lo-fi sampler sound.
 output steps at that rate and folds everything above half of it back down
 as aliasing; the hold length is in Hz, so it sounds the same at any engine
 rate. `bits` (clamped `1..24`) rounds the held value to `2^bits` levels
-across `-1..1`, with zero a level (1 bit is a three-level `-1, 0, 1`); it may
+across `-1..1`, with zero a level (1 bit is a three-level `-1, 0, 1`). Input
+past ±1 clips to the top level, so `out` never leaves `-1..1`. `bits` may
 be fractional, so modulating it sweeps the grit smoothly. Both are
 deliberate distortion: no dither and no anti-alias filter. Put an `svf`
 after it to tame the fold-back, or before it for an older sampler's dull
@@ -405,7 +441,9 @@ and 2.2 at `res: 1` (a ±4 input: 4.0 / 5.5). Small-signal gain at the cutoff:
 −12 dB at `res: 0`, −4 dB at 0.5, +6 dB at 0.75, +21 dB at 0.9. Above about
 **0.93 it self-oscillates** with no input into a clean sine (THD ≈0.25 %) that
 reaches ±1 at `res: 1`, within 0.5 cent of the effective cutoff — play it as
-an oscillator through `v_oct`. The passband still drops as `res` rises, but
+an oscillator through `v_oct`. From silence it builds up from −120 dB in
+about 50 cycles at `res: 1` (0.05 s at 1 kHz, 0.9 s at 55 Hz), 200 at 0.95,
+and far more right at the edge; an input starts it sooner. The passband still drops as `res` rises, but
 only partly (input gain `1 + 0.6·k·res²` against the loop's `1/(1+k)`): at
 100 Hz, cutoff 1 kHz, −5.6 dB at 0.25 (uncompensated −5.9), −7 dB at 0.5
 (−9.5), −6 dB at 0.75 (−12), −4.5 dB at 0.9 (−13). At `res: 0` it is
@@ -448,6 +486,31 @@ pre-quantization v/oct. Root clamps to +/-1200 semitones and the relative input 
 and is silent on the first captured note. Use the clock to articulate repeated
 notes; `changed` deliberately does not retrigger them.
 
+## `retune`
+
+`retune { cents: [0, 231, 474, 717, 955], period: 1200 }` plays a scale of any
+number of steps, at any spacing. Inputs `in` (v/oct, read as a count of scale
+steps, one per semitone, step 0 at A3) and `root` (v/oct, added to the result);
+output `out` (v/oct).
+
+Config `cents` (required, 1..128 finite entries) places each step above the
+root; the list repeats every `period` cents (default an octave), above and
+below. So with the five steps here, `As3v` in gives 231 cents, `D4v` 1200 and
+`Gs3v` -245. Transposing or inverting the input by semitones, such as a tracker's
+`^N`, moves the tune by that many scale steps. Between two steps the pitch is
+interpolated, so bends and glides survive. Entries in ratios need converting:
+cents = 1200 x log2(ratio).
+
+```text
+# Bohlen-Pierce: 13 equal steps to the twelfth (3:1)
+bp = retune { cents: [0, 146.304, 292.608, 438.913, 585.217, 731.521, 877.825,
+                      1024.130, 1170.434, 1316.738, 1463.042, 1609.347, 1755.651],
+              period: 1901.955 }
+```
+
+Use `quant` to snap a free voltage to a twelve-tone scale. Demo:
+`patches/slendro.patch`.
+
 ## `mix`
 
 Eight inputs `in1..in8` and additive level CVs `lvl1..lvl8`; configs `levels`
@@ -484,7 +547,9 @@ Inputs `in` 0, `time` 0.4 s (`0..10`), `pitch` 0 v/oct, `feedback` 0.35
 (`0..1.2`), equal-power `mix` 0.5, feedback `tone` 8000 Hz (`20..0.45*rate`),
 `slew` 0.1 s (one-pole time constant of the time glide); output `out`.
 Effective time is `time * 2^-pitch` (at least 2 samples). The dark,
-DC-blocked, tanh-saturated feedback can self-oscillate above 1. `tone` sits in
+DC-blocked, tanh-saturated feedback can self-oscillate above 1: what is in the
+line then grows and holds instead of fading, but an empty line stays silent
+until something is played into it. `tone` sits in
 the feedback path only: the first echo is undarkened, later repeats darken. Example: `{ time: 375ms, feedback: .65, mix: 1 }`.
 Mono; for a stereo or ping-pong echo use `echo`.
 
@@ -939,9 +1004,10 @@ f.env -> m.lvl2 : -0.4
 
 ## `sampler`
 
-`sampler { file: "kick.wav", loop: off, slices: 1 }` — WAV file playback. Inputs `trig` 0,
-`pitch` 0 (v/oct, clamped ±24), linear `level` 1, `start` 0; outputs `out`, `eos`. Loads the file at graph
-build (mixing any channel count to mono) and plays it back with 4-point
+`sampler { file: "kick.wav", loop: off, slices: 1, play: trig }` — WAV file playback. Inputs `trig` 0,
+`pitch` 0 (v/oct, clamped ±24), linear `level` 1, `start` 0, `reverse` 0; outputs `out`, `eos`, `out_l`, `out_r`.
+Loads the file at graph build; `out` is any channel count mixed to mono, `out_l`/`out_r` are the sides
+of a stereo file (any other file gives `out` on both). It plays back with 4-point
 Hermite interpolation. Playback rate is `(file_rate / engine_rate) * 2^pitch`, so a file
 recorded at any rate plays at correct pitch and `+1 v/oct` doubles it. Faster
 than unity (pitched up, or a file recorded above the engine rate) it reads
@@ -957,7 +1023,10 @@ Config `loop`: `off` stops at the end and emits a one-sample `eos` pulse; `on`
 wraps. Both seams — the loop wrap and the end of a one-shot — slew out their
 step over 5 ms instead of cutting (the output stays continuous; timing and
 `eos` are unchanged), so a file not cut on a loop point bumps rather than
-clicks. Quote the WAV path. Relative paths start in the directory of the
+clicks. Config `play`: `trig` plays on whatever `trig` does after its rise;
+`gate` sounds only while `trig` is high and fades out over the same 5 ms when it
+falls (no `eos`), waits for its first gate instead of playing at load, and with
+`loop: on` gives a held loop that stops. Quote the WAV path. Relative paths start in the directory of the
 declaring patch or subpatch. If the file is absent there, existing paths from
 the working directory still work. Absolute paths work directly. A missing,
 empty or unreadable WAV reports its path and produces silence. Reads PCM 16/24/32-bit and 32-bit float WAVs.
@@ -969,10 +1038,17 @@ for its first `trig`, and a number past the last piece is silent. With one
 slice `start` is a fraction of the file and playback runs to its end. Slices
 played in order at pitch 0 give back the original without gaps or clicks.
 
+**Reverse.** `reverse` above 0.5 plays the file, or the chosen slice, from its
+end to its start. It is read when the note starts, like `start`, so a tracker
+column can turn single hits round. `start` still counts from where playback
+begins: `0.25` skips the last quarter of a reversed file. Loops, `eos` and
+pitch work the same both ways.
+
 ```text
 brk = sampler { file: "samples/break.wav", slices: 32 }
 song.gate1 -> brk.trig      # lane brk.cva 0123 4a6. ...
 song.cva1 -> brk.start
+song.cvb1 -> brk.reverse    # 1 = this hit backwards
 ```
 
 ```text
@@ -1028,11 +1104,14 @@ third-party CLAP plugin, headless. Inputs `in_l`, `in_r`, `gate`, `voct`,
   `params:` binds afterwards and may name those. This is the patch's
   preset: `ratsnest plugins <file> "Name=value"...` lists the params as the
   sets leave them.
-- `gate` rising through 0.5 plays `voct`'s note (`0` = A3, MIDI 57; nearest
-  semitone) at velocity `vel`; falling releases it. A new semitone while the
-  gate is high is a slur (new note on, then the old one off), so a tracker
-  `~` glides a mono/legato plugin patch; keep vibrato off `voct` (drive a
-  pitch param instead). Mono. With `midi: on`, keyboard MIDI goes straight to
+- `gate` rising through 0.5 plays `voct`'s note (`0` = A3, MIDI 57) at
+  velocity `vel`; falling releases it. The nearest semitone is the note, and
+  the rest of the pitch follows as a tuning expression, held notes included,
+  if the plugin takes CLAP notes ([Notes](clap.md#plugin-module-hosting)). A new
+  semitone while the gate is high is a slur (new note on, then the old one
+  off), so a tracker `~` glides a mono/legato plugin patch; keep vibrato
+  wider than a quarter tone off `voct` (drive a pitch param instead). `vel`
+  rests at 0.8 and cables add to it: write `vel: 0` where one drives it. Mono. With `midi: on`, keyboard MIDI goes straight to
   the plugin too, for polyphony.
 - Blocks of 64 samples: everything into the plugin (audio, notes, params)
   comes out 64 samples later (1.3 ms at 48 kHz).
@@ -1125,7 +1204,10 @@ entry, or combining with `modes:` is a patch error. The drumkit voices in
 `patches/lib/kit/` are built on this (membrane and metal ratio sets; see
 docs/attribution.md). Bowed and blown textures come from `noise -> vca -> m.in` with slow `vca.cv`.
 Like Rings, it reads `freq`/`v_oct`/`structure`/`brightness`/`damping` every 32
-samples (`position` is ramped per sample; `strike` and `in` are sample-exact);
+samples (`position` is ramped per sample; `strike` and `in` are sample-exact).
+A `strike` also reads them on the spot, at most once per 32 samples, so a hit
+sounds the pitch and tone that arrive with it. Modes still ringing move to the
+new pitch and add to the hit, in or out of phase;
 the fundamental clamps to a quarter of the sample rate (12 kHz at 48 kHz).
 Rings runs at 48 kHz; here the Q ladder is scaled by `rate / 48 kHz` so a
 mode's decay is the same in seconds at every rate.
@@ -1137,15 +1219,23 @@ Inputs `in` 0 (excitation audio, brightness-tracked lowpass + DC blocker),
 `freq` 220 Hz, `v_oct`, rising-edge `strike` (seeded noise-burst pluck shaped
 by position and brightness), `structure` 0.25 (bipolar dispersion: below 0.24
 a curved-bridge nonlinearity — gongs, sitars; 0.24..0.26 pure string; above
-0.26 stiff piano-like stretched partials; above ~0.9 adds rattle noise),
+0.26 dispersion, which draws the partials together instead of stretching them
+like a piano's: at 0.3 the 12th sounds at 11.8 times the fundamental, at 0.4 the
+2nd to 4th at 1.96, 2.82 and 3.63, and higher settings are clangorous; above
+~0.82 adds rattle noise that also shakes the pitch),
 `brightness` 0.5 (loop FIR tone and exciter color), `damping` 0.5 (decay
 0.07 s..~18 s, exponential; ≥ 0.95 crossfades to infinite sustain — a drone),
 `position` 0.25 (pluck point and pickup comb). Outputs `out` (pickup-combed
 voice, Rings' mix) and `aux` (raw pickup tap; `out + aux` is the bare loop).
 Config `seed`: equal seeds repeat plucks exactly. Reaches ~5.9 Hz at 48 kHz
-and clamps at a quarter of the sample rate. Like Rings, controls are read every
-32 samples and the loop delay, pickup position, dispersion and phase
-compensation are ramped per sample; `strike` and `in` are sample-exact.
+and clamps at a quarter of the sample rate. The fundamental lands within a cent
+of the pitch asked for, whatever `brightness`, `damping` and `structure` do to
+the loop, up to where the rattle starts; the curved bridge detunes hard, high
+plucks by a few cents (9 flat at 1760 Hz and `structure` 0).
+Like Rings, controls are read every 32 samples and the loop delay, pickup
+position, dispersion and phase compensation are ramped per sample; `strike` and
+`in` are sample-exact, and a `strike` also reads the controls on the spot, at
+most once per 32 samples, so a pluck takes the pitch and tone that arrive with it.
 Away from 48 kHz the loop FIR's rolloff, the pluck burst's level and the pluck
 comb's longest period are rescaled so a pluck sounds the same at any rate.
 
@@ -1335,6 +1425,8 @@ sample:
 - `keys1`..`keys6`: per-op keyboard level curves as flat `(v_oct, dB)` pairs,
   piecewise linear, held flat past the ends, x non-decreasing — any number
   of pairs. `keys1: [-1, 0, 1, -12]` fades op 1 by 12 dB over two octaves.
+- `vel` rests at 1, its maximum, so a cable needs `vel: 0` to be heard
+  (`ratsnest check` warns); so do `alloc`'s and `chord`'s.
 - `vel_curve` (shared `(vel, dB)` pairs) × `vel_depth` (per op, 0..1): a dB
   offset latched at the gate — velocity response as a curve, not a blend.
   `vel_sens` still applies live on top.

@@ -23,7 +23,7 @@ constexpr InputInfo kIns[] = {
     in_secs("attack", 0.01f),     // s
     in_secs("release", 0.1f),     // s
     {"makeup", 0.0f},      // dB
-    {"mix", 1.0f}          // 0..1
+    in_full("mix")          // 0..1
 };
 constexpr const char* kSidechains[] = {"internal", "external", nullptr};
 constexpr ConfigInfo kCfg[] = {

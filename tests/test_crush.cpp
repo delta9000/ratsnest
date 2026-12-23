@@ -31,6 +31,18 @@ TEST_CASE("crush rounds to 2^bits levels across -1..1") {
   CHECK(r.run(.13f) == .25f);
 }
 
+TEST_CASE("crush never leaves -1..1, however hot the input") {
+  CrushRig r;
+  r.in[2] = 48000;
+  for (const float bits : {1.f, 1.7f, 3.f, 8.f, 24.f}) {
+    r.in[1] = bits;
+    CAPTURE(bits);
+    CHECK(r.run(2.f) == 1.f);
+    CHECK(r.run(-1e30f) == -1.f);
+    CHECK(std::abs(r.run(1.f)) <= 1.f);
+  }
+}
+
 TEST_CASE("crush fractional bits sit between whole ones") {
   CrushRig r;
   r.in[2] = 48000;
