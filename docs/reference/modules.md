@@ -1038,11 +1038,14 @@ third-party CLAP plugin, headless. Inputs `in_l`, `in_r`, `gate`, `voct`,
   `params:` binds afterwards and may name those. This is the patch's
   preset: `ratsnest plugins <file> "Name=value"...` lists the params as the
   sets leave them.
-- `gate` rising through 0.5 plays `voct`'s note (`0` = A3, MIDI 57; nearest
-  semitone) at velocity `vel`; falling releases it. A new semitone while the
-  gate is high is a slur (new note on, then the old one off), so a tracker
-  `~` glides a mono/legato plugin patch; keep vibrato off `voct` (drive a
-  pitch param instead). Mono. With `midi: on`, keyboard MIDI goes straight to
+- `gate` rising through 0.5 plays `voct`'s note (`0` = A3, MIDI 57) at
+  velocity `vel`; falling releases it. The nearest semitone is the note, and
+  the rest of the pitch follows as a tuning expression, held notes included,
+  if the plugin takes CLAP notes ([Notes](clap.md#plugin-module-hosting)). A new
+  semitone while the gate is high is a slur (new note on, then the old one
+  off), so a tracker `~` glides a mono/legato plugin patch; keep vibrato
+  wider than a quarter tone off `voct` (drive a pitch param instead). `vel`
+  rests at 0.8 and cables add to it: write `vel: 0` where one drives it. Mono. With `midi: on`, keyboard MIDI goes straight to
   the plugin too, for polyphony.
 - Blocks of 64 samples: everything into the plugin (audio, notes, params)
   comes out 64 samples later (1.3 ms at 48 kHz).
@@ -1356,6 +1359,8 @@ sample:
 - `keys1`..`keys6`: per-op keyboard level curves as flat `(v_oct, dB)` pairs,
   piecewise linear, held flat past the ends, x non-decreasing — any number
   of pairs. `keys1: [-1, 0, 1, -12]` fades op 1 by 12 dB over two octaves.
+- `vel` rests at 1, its maximum, so a cable needs `vel: 0` to be heard
+  (`ratsnest check` warns); so do `alloc`'s and `chord`'s.
 - `vel_curve` (shared `(vel, dB)` pairs) × `vel_depth` (per op, 0..1): a dB
   offset latched at the gate — velocity response as a curve, not a blend.
   `vel_sens` still applies live on top.

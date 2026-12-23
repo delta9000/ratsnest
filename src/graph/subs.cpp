@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <unordered_map>
 #include <unordered_set>
@@ -12,6 +13,7 @@
 #include "dsl/parser.h"
 #include "dsl/suggest.h"
 #include "dsp/module.h"
+#include "graph/voices.h"
 
 namespace ms::graph {
 
@@ -785,6 +787,34 @@ void resolve_samples(dsl::PatchAst& ast, const std::string& patch_dir) {
   }
 }
 
+// A cable sums onto its input's base, so one that only adds to an input
+// already resting at its maximum is clamped away. A base the patch sets, a
+// literal, a negative depth or a bipolar source leaves room to be heard.
+void warn_clamped_cables(const dsl::PatchAst& ast, Diags& warnings) {
+  std::unordered_map<std::string, const dsl::ModuleDecl*> decls;
+  for (const auto& m : ast.modules) decls.emplace(m.name, &m);
+  const auto split = [&](const std::string& chain) {
+    return split_endpoint([&](const std::string& n) { return decls.count(n) > 0; }, chain);
+  };
+  std::map<std::string, const dsl::CableDecl*> clamped;  // by input; null: has room
+  for (const auto& c : ast.cables) {
+    const SplitEndpoint d = split(c.dst.module), s = split(c.src.module);
+    const dsp::ModuleInfo* info = d.ok ? dsp::find_module(decls.at(d.module)->type) : nullptr;
+    const int slot = info ? info->input_index(d.port) : -1;
+    if (slot < 0 || !info->inputs[static_cast<size_t>(slot)].full || find_param(*decls.at(d.module), d.port)) continue;
+    const std::string type = s.ok ? decls.at(s.module)->type : "";
+    const bool room = c.src.is_literal || c.depth < 0.0 || type == "lfo" || type == "noise";
+    const auto [it, first] = clamped.emplace(c.dst.module, &c);
+    if (room) it->second = nullptr;
+  }
+  for (const auto& [input, c] : clamped) {
+    if (!c) continue;
+    const SplitEndpoint d = split(input);
+    warnings.push_back({c->line, c->col, "cable into '" + input + "' adds to its default of 1 and is clamped; write " +
+                        d.port + ": 0 in " + d.module + " to let it play", c->file});
+  }
+}
+
 }  // namespace
 
 SubExpansion expand_subs(dsl::PatchAst& ast, const std::string& patch_dir,
@@ -829,6 +859,7 @@ PatchBuild build_patch(std::string_view src, const std::string& patch_path, doub
   resolve_samples(p.ast, dir);
   b.ast = std::move(p.ast);
   b.compiled = compile(b.ast, rate, instances);
+  if (b.compiled.ok()) warn_clamped_cables(b.ast, b.warnings);
   return b;
 }
 
