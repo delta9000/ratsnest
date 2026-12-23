@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <numeric>
 #include <string>
 #include <utility>
 #include "dsl/lexer.h"
@@ -113,6 +114,7 @@ struct Pattern {
   bool used = false;      // an order list, a section or a copy names it
   bool rang = false;      // its last note left ringing has been reported
   bool moved = false;     // some layer transposes it
+  bool cut = false, led = false;  // a pickup that fell before the song, or sounded whole
 };
 // `key E minor`: the root in semitones from A, and the scale's semitones
 // above it, rising from 0.
@@ -159,8 +161,8 @@ float scale_move(float v, int n, const Key& k) {
 // `steps` is `^Nd` (scale steps; `outer_steps` a section's).
 // `at` is the `@R` text (col 0: none). `outer` is a section's `^N`, which
 // moves written pitches but not chord tones: those follow their source.
-// `free` is the column of a `~` (0: none), `solo` of a `!`. `every` and `alt`
-// are `%N:alt`.
+// `free` is the column of a `~` (0: none), `enter` its `N`, `solo` the column
+// of a `!`. `every` and `alt` are `%N:alt`.
 struct Spec {
   Tok name;
   int shift = 0;
@@ -169,18 +171,23 @@ struct Spec {
   Tok alt{{}, 0};
   bool in_section = false;
   int steps = 0, outer_steps = 0, solo = 0;
+  Tok enter{{}, 0};
 };
 // `at`: the step row a one-shot overlay starts on; -1 loops within the
 // step; kFree loops on the song row, so its phase carries across steps.
 // `id` is the pattern it names. On its every `every`th pass it plays pattern
 // `hit`, on the others `pat`; -1 is silence. `loops`: its passes per step.
-// `solo`: an overlay whose empty rows silence the layers under it too.
+// `solo`: an overlay that silences the layers under it for its length.
+// `lead`: a pickup overlay starts this many rows before row `at` (0).
+// `enter`: the row a `~N` layer comes in on (-1: none); a free layer plays
+// row (song row + `phase`) of its loop.
 constexpr int kFree = -2;
 struct Layer {
   int id = 0, pat = 0, hit = 0;
   int at = -1, every = 1, loops = 1;
   int shift = 0, outer = 0, steps = 0, outer_steps = 0;
   bool solo = false;
+  int lead = 0, enter = -1, phase = 0;
 };
 int playing(const Layer& l, int pass) { return (pass + 1) % l.every == 0 ? l.hit : l.pat; }
 struct Entry { std::vector<Spec> specs; int repeat = 1; std::vector<Layer> layers; };
@@ -191,6 +198,13 @@ struct Section { std::string name; std::vector<Spec> specs; int line = 0; bool u
 struct Ramp { size_t pat, cell; int f, line, col; };
 // The event a track plays on one row, and the layer and key it comes from.
 struct Cue { const Event* e = nullptr; const Layer* l = nullptr; int key = -1; int pat = -1; };
+// An overlay's event on song row `row`; no event: a solo overlay mutes the
+// track there. `end`: the row after the overlay's last. `first`: a solo
+// starts here, so what sounds under it ends.
+struct Over { int row, end; bool first; Cue c; };
+// What is heard on one row: the overlays from `live` to `end`, over the lower
+// layers' event unless `drop`; `set` is the fields those overlays write.
+struct Stack { size_t live, end; bool drop = false; Bits set = 0; };
 // A ramp still looking for its next value: where it started (null: none).
 struct Glide { const Event* e = nullptr; int row = 0; };
 // A hit still to come from the note on song row `row`.
@@ -201,6 +215,9 @@ struct Tail { int row; TrkHit h; double t() const { return row + static_cast<dou
 // (not counted for an `x`, which is mostly a drum whose length is unheard).
 // Bit f of `names`: the field holds a pitch. `stale`: a chord note left over
 // from an earlier chord has been reported.
+// Bit f of `held`: field f holds an overlay's value, not the lower layers';
+// their notes take it back from row `until[f]` on. `low` is the pitch those
+// layers held a row ago. `at` is the track's next overlay event.
 struct Voice {
   TrkRow s;
   std::vector<Tail> tail = {};
@@ -210,6 +227,10 @@ struct Voice {
   bool pitched = false;
   Bits names = 0;
   bool stale = false;
+  Bits held = 0;
+  int until[kFieldCount] = {};
+  float low = 0.0f;
+  size_t at = 0;
 };
 float& field_of(TrkRow& s, int f) {
   float* const v[kFieldCount] = {&s.voct, &s.vel, &s.cva, &s.cvb, &s.cvd, &s.cve, &s.cvf, &s.cvg, &s.cvh};
@@ -1125,7 +1146,7 @@ class Parser {
   }
 
   // order <entry>...  with entry = layer[+layer...][*N], layer =
-  // name[^N][@R[!]][~][%N[:alt]], a group `(entry...)[*N]`, or the loop mark
+  // name[^N][@R[!]][~[N]][%N[:alt]], a group `(entry...)[*N]`, or the loop mark
   // '|:'.
   void order(const std::vector<Tok>& t) {
     for (size_t i = 1; i < t.size() && out_.errors.empty(); ++i) {
@@ -1147,6 +1168,8 @@ class Parser {
       t = {t.s.substr(1), t.col + 1};
     }
     size_t close = std::min(t.s.find(')'), t.s.size());
+    if (t.s.find('(') != std::string_view::npos || t.s.find('+', close) != std::string_view::npos)
+      return err(t, "'(...)' groups whole order entries, so it cannot be a layer; write the layers out in each entry ('(a+x b+x)*2')");
     if (close > 0) entry({t.s.substr(0, close), t.col});
     while (close < t.s.size() && out_.errors.empty()) {
       const size_t next = std::min(t.s.find(')', close + 1), t.s.size());
@@ -1177,6 +1200,8 @@ class Parser {
     std::string_view s = t.s;
     const size_t star = s.find('*');
     if (star != std::string_view::npos) {
+      if (s.find('+', star) != std::string_view::npos)
+        return err(t.col + static_cast<int>(star), "a repeat covers the whole layer group, so '*N' goes last ('a+b*2' plays a+b twice)");
       if (!to_int(s.substr(star + 1), 1, 4096, e.repeat))
         return err(t.col + static_cast<int>(star), "repeat must be '*N' with N in 1..4096");
       s = s.substr(0, star);
@@ -1191,6 +1216,8 @@ class Parser {
     if (t.size() != 3) return err(t[0], "section needs a name and one layer group ('section verse a+b^2+c')");
     if (!is_name(t[1].s)) return err(t[1], "section name must be lowercase (a-z, 0-9, _)");
     if (taken(t[1])) return;
+    if (const size_t at = t[2].s.find_first_of("(*"); at != std::string_view::npos)
+      return err(t[2].col + static_cast<int>(at), "a section is one layer group; repeats and '(...)' go in the order list ('order verse*2')");
     sections_.push_back({std::string(t[1].s), {}, line_, false});
     group(t[2], sections_.back().specs);
     for (Spec& sp : sections_.back().specs) sp.in_section = true;
@@ -1214,8 +1241,8 @@ class Parser {
 
   // One layer: `name` with an optional `^N` transposition in semitones or
   // `^Nd` in scale steps,
-  // `@R` start row, `!` solo mark, `~` free-running mark and `%N` or
-  // `%N:alt`, in any order.
+  // `@R` start row (`@-R` before the step), `!` solo mark, `~` or `~N`
+  // free-running mark and `%N` or `%N:alt`, in any order.
   Spec spec(const Tok& t) {
     size_t cut = std::min(t.s.find_first_of("^@~%!"), t.s.size());
     Spec sp{{t.s.substr(0, cut), t.col}};
@@ -1223,7 +1250,7 @@ class Parser {
       const size_t next = std::min(t.s.find_first_of("^@~%!", cut + 1), t.s.size());
       const Tok arg{t.s.substr(cut + 1, next - cut - 1), t.col + static_cast<int>(cut) + 1};
       if (t.s[cut] == '@') sp.at = arg;
-      else if (t.s[cut] == '~') sp.free = mark(arg, "'~' takes no value (a free-running layer is 'name~')");
+      else if (t.s[cut] == '~') sp.free = arg.col - 1, sp.enter = arg;
       else if (t.s[cut] == '!') sp.solo = mark(arg, "'!' takes no value (a fill that silences what it covers is 'name@R!')");
       else if (t.s[cut] == '%') every(arg, sp);
       else transpose(arg, sp);
@@ -1373,7 +1400,7 @@ class Parser {
       if (sp.solo && !sp.at.col) return err(sp.solo, "'!' goes on an '@' overlay ('fill@8!')");
       Layer l{.id = id, .pat = id, .hit = id, .at = sp.free ? kFree : -1, .every = sp.every, .shift = sp.shift,
               .outer = sp.outer, .steps = sp.steps, .outer_steps = sp.outer_steps, .solo = sp.solo != 0};
-      if (sp.free && !runs_free(e, sp)) return;
+      if (sp.free && !runs_free(e, sp, l)) return;
       if (sp.at.col ? !overlay(e, sp, l) : !(own(owner, n, id) && (sp.free || fits(e, n, id)))) return;
       e.layers.push_back(l);
       if (sp.every > 1 && !turns(e, sp, e.layers.back())) return;
@@ -1403,7 +1430,7 @@ class Parser {
     if (l.hit < 0) return err(sp.alt, "unknown pattern '" + std::string(sp.alt.s) + "'" + unknown(sp.alt.s)), false;
     Pattern& a = pats_[static_cast<size_t>(l.hit)];
     a.used = true;
-    if (a.rows == p.rows && a.tracks == p.tracks) return l.at < 0 || whole(sp.alt, a, l.at, step);
+    if (a.rows == p.rows && a.tracks == p.tracks) return l.at < 0 || whole(sp.alt, a, l.at - l.lead, step);
     return err(sp.alt, "'" + a.name + "' cannot stand in for '" + p.name + "': it needs as many rows and the same tracks in the same order"), false;
   }
 
@@ -1442,20 +1469,43 @@ class Parser {
   }
 
   // `name~` loops on the song row, so it may outlast the step; it cannot set
-  // the step's length or be a one-shot.
-  bool runs_free(const Entry& e, const Spec& sp) {
+  // the step's length or be a one-shot. `name~N` comes in on its row N.
+  bool runs_free(const Entry& e, const Spec& sp, Layer& l) {
     if (sp.at.col) return err(sp.free, "a layer is either free-running '~' or a one-shot '@' overlay, not both"), false;
+    const Pattern& p = pats_[static_cast<size_t>(l.id)];
+    if (!sp.enter.s.empty() && !to_row(sp.enter, p, l.enter)) return false;
+    if (l.enter >= p.rows)
+      return err(sp.enter, "'" + p.name + "' has no row " + std::to_string(l.enter) + " to come in on (0.." + std::to_string(p.rows - 1) + ")"), false;
     if (!e.layers.empty()) return true;
     return err(sp.free, "the first layer sets the step length; put a free-running '~' layer after it"), false;
   }
 
-  // `name@R`: plays once from row R of the step, over the layers before it.
+  // The pattern whose bars count a step's `@bar:row`: its first looping layer
+  // with bars and the step's length, else the first.
+  const Pattern& barred(const Entry& e) const {
+    const Pattern& first = pats_[static_cast<size_t>(e.layers[0].id)];
+    for (const Spec& sp : e.specs) {
+      const int id = sp.at.col || sp.free ? -1 : find_named(pats_, sp.name.s);
+      if (id < 0) continue;
+      if (const Pattern& p = pats_[static_cast<size_t>(id)]; p.bar && p.rows == first.rows) return p;
+    }
+    return first;
+  }
+
+  // `name@R`: plays once from row R of the step, over the layers before it;
+  // `name@-R` starts R rows before the step.
   bool overlay(const Entry& e, const Spec& sp, Layer& l) {
     if (e.layers.empty())
       return err(sp.at.col - 1, "the first layer sets the step length; put an '@' overlay after it"), false;
     const Pattern& first = pats_[static_cast<size_t>(e.layers[0].id)];
-    if (!to_row(sp.at, first, l.at)) return false;
-    if (l.at < first.rows) return whole(sp.name, pats_[static_cast<size_t>(l.id)], l.at, first.rows);
+    l.at = 0;
+    if (sp.at.s.starts_with('-')) {
+      if (!to_int(sp.at.s.substr(1), 1, kTrkMaxPatternRows, l.lead))
+        return err(sp.at, "a pickup starts '@-R' rows before the step, R in 1..1024 ('pick@-4')"), false;
+    } else if (!to_row(sp.at, barred(e), l.at)) {
+      return false;
+    }
+    if (l.at < first.rows) return whole(sp.name, pats_[static_cast<size_t>(l.id)], l.at - l.lead, first.rows);
     return err(sp.at, "overlay start " + std::to_string(l.at) + " is past the step's end ('" + first.name +
                           "' has " + std::to_string(first.rows) + " rows: 0.." + std::to_string(first.rows - 1) + ")"),
            false;
@@ -1509,6 +1559,7 @@ class Parser {
     song.tracks = static_cast<int>(tracks_.size());
     long total = 0;
     for (size_t i = 0; i < entries_.size(); ++i) {
+      phases(i, static_cast<int>(total));
       if (static_cast<int>(i) == loop_entry_) song.loop = song.steps();
       const Entry& e = entries_[i];
       for (int k = 0; k < e.repeat; ++k) {
@@ -1526,9 +1577,11 @@ class Parser {
     if (song.loop >= 0 && !loops_whole(total - song.step_start[static_cast<size_t>(song.loop)])) return;
     song.rows.resize(static_cast<size_t>(total) * tracks_.size());
     std::vector<Cue> cue(song.rows.size());
+    over_.resize(tracks_.size());
     int row = 0;
     for (const Entry& e : entries_)
       for (int k = 0; k < e.repeat; ++k) row = play(e, k, row, cue);
+    if (!pickups(cue)) return;
     // Track by track: a chord tone reads its source's finished rows.
     for (size_t tr = 0; tr < tracks_.size() && out_.errors.empty(); ++tr) flatten(tr, cue);
     song.hit_start.push_back(static_cast<int>(song.hits.size()));
@@ -1542,12 +1595,13 @@ class Parser {
     Voice v;
     ahead_.clear();
     for (const int src : tracks_[tr].src) ahead_.push_back(ahead(static_cast<size_t>(src), cue));
+    under(tr, cue);
     for (int row = 0; row < song.length(); ++row) {
       song.hit_start.push_back(static_cast<int>(song.hits.size()));
       tick(tr, cue[cell_at(row, tr)], row, v);
       const int next = row + 1 < song.length() ? row + 1 : wrap;
-      const Cue c = next < 0 ? Cue{} : cue[cell_at(next, tr)];
-      const float early = c.e && !blank(*c.e) ? std::min(0.0f, late(tr, c)) : 0.0f;
+      const Cue c = next < 0 ? Cue{} : struck(tr, cue, next);
+      const float early = c.e ? std::min(0.0f, late(tr, c)) : 0.0f;
       drain(v, row, row + 1 + static_cast<double>(early));
       std::stable_sort(song.hits.begin() + song.hit_start.back(), song.hits.end(),
                        [](const TrkHit& a, const TrkHit& b) { return a.time() < b.time(); });
@@ -1568,55 +1622,166 @@ class Parser {
     for (int i = len + loop; i-- > 0;) {  // backwards, the looped rows twice
       const int r = i < len ? i : i - loop;
       next[static_cast<size_t>(r)] = note < 0 ? r : differ(song.rows[cell_at(note, tr)], song.rows[cell_at(r, tr)]) ? note : next[static_cast<size_t>(note)];
-      if (const Event* e = cue[cell_at(r, tr)].e; e && sounds(*e)) note = r;
+      if (const Event* e = struck(tr, cue, r).e; e && sounds(*e)) note = r;
     }
     return next;
+  }
+
+  // The `~N` layer of entry `i` that plays pattern `id`, or null.
+  const Layer* entering(size_t i, int id) const {
+    for (const Layer& l : entries_[i].layers)
+      if (l.id == id && l.enter >= 0) return &l;
+    return nullptr;
+  }
+
+  // Sets where entry `i`'s `~N` layers are in their loops: on row N at song
+  // row `row`, where the entry starts, or carrying on from the entry before.
+  void phases(size_t i, int row) {
+    for (Layer& l : entries_[i].layers) {
+      if (l.enter < 0) continue;
+      const Layer* was = i > 0 ? entering(i - 1, l.id) : nullptr;
+      l.phase = was ? was->phase : l.enter - row;
+    }
+  }
+
+  // The looped part's free layers (entry, layer), each pattern once.
+  std::vector<std::pair<size_t, size_t>> free_layers() const {
+    std::vector<std::pair<size_t, size_t>> out;
+    for (size_t i = static_cast<size_t>(loop_entry_); i < entries_.size(); ++i)
+      for (size_t j = 0; j < entries_[i].layers.size(); ++j) {
+        const Layer& l = entries_[i].layers[j];
+        if (l.at == kFree && (l.enter < 0 || carries(i, l)) &&
+            std::none_of(out.begin(), out.end(), [&](const auto& o) { return entries_[o.first].layers[o.second].id == l.id; }))
+          out.push_back({i, j});
+      }
+    return out;
   }
 
   // A free layer's phase is the song row, and the loop jumps back `span`
   // rows, so the looped span must be whole cycles of every free layer in it.
   bool loops_whole(long span) {
-    for (size_t i = static_cast<size_t>(loop_entry_); i < entries_.size(); ++i)
-      for (size_t j = 0; j < entries_[i].layers.size(); ++j) {
-        const Pattern& p = pats_[static_cast<size_t>(entries_[i].layers[j].id)];
-        if (entries_[i].layers[j].at != kFree || span % p.rows == 0) continue;
-        line_ = entry_lines_[i];
-        const std::string n = std::to_string(p.rows), sp = std::to_string(span);
-        return err(entries_[i].specs[j].name,
-                   "free-running layer '" + p.name + "' (" + n + " rows) would jump phase at the loop: the span from '|:' to the end is " +
-                       sp + " rows, not a multiple of " + n + "; make the looped span a multiple of " + n +
-                       " rows, or the layer a length that divides " + sp),
-               false;
-      }
+    std::string names;
+    long whole = 1;
+    const Tok* bad = nullptr;  // the first whose cycle does not fit
+    const auto free = free_layers();
+    for (const auto& [i, j] : free) {
+      const Pattern& p = pats_[static_cast<size_t>(entries_[i].layers[j].id)];
+      names += (names.empty() ? "'" : ", '") + p.name + "' (" + std::to_string(p.rows) + " rows)";
+      if (whole <= kTrkMaxRows) whole = std::lcm(whole, static_cast<long>(p.rows));
+      if (bad || span % p.rows == 0) continue;
+      bad = &entries_[i].specs[j].name;
+      line_ = entry_lines_[i];
+    }
+    if (!bad) return enters_whole();
+    const std::string fix = whole > kTrkMaxRows
+                                ? "no span within 65536 rows is whole loops of them all, so change a layer's length"
+                                : "make it " + std::to_string(whole) + " rows or a multiple, the shortest that is whole loops of " + (free.size() > 1 ? "all" : "it");
+    return err(*bad, (free.size() > 1 ? "free-running layers " : "free-running layer ") + names +
+                         " would jump phase at the loop: the span from '|:' to the end is " + std::to_string(span) + " rows; " + fix),
+           false;
+  }
+
+  // Whether `~N` layer `l` of entry `i` runs through the loop end to end.
+  bool carries(size_t i, const Layer& l) const {
+    const Layer *a = entering(static_cast<size_t>(loop_entry_), l.id), *z = entering(entries_.size() - 1, l.id);
+    return a && z && i == static_cast<size_t>(loop_entry_) && a->phase == z->phase;
+  }
+
+  // A `~N` layer that rests in the loop: the step at '|:' must play it from
+  // the row it is due on when the song comes round.
+  bool enters_whole() {
+    const TrkSong& song = out_.song;
+    const Entry& e = entries_[static_cast<size_t>(loop_entry_)];
+    for (size_t j = 0; j < e.layers.size(); ++j) {
+      const Layer& l = e.layers[j];
+      if (l.enter < 0) continue;
+      const Pattern& p = pats_[static_cast<size_t>(l.id)];
+      const Layer* last = entering(entries_.size() - 1, l.id);
+      const int due = last ? (song.length() + last->phase) % p.rows : l.enter;
+      const int now = (song.step_start[static_cast<size_t>(song.loop)] + l.phase) % p.rows;
+      if (due == now) continue;
+      line_ = entry_lines_[static_cast<size_t>(loop_entry_)];
+      return err(e.specs[j].name, "free-running layer '" + p.name + "' would jump at the loop: when the song comes round it is due on its row " +
+                                      std::to_string(due) + ", but the step at '|:' plays it from row " + std::to_string(now) +
+                                      "; leave it out of the step before '|:' or of the last step, or change their lengths"),
+             false;
+    }
     return true;
   }
 
   // Finds what each track plays on one step's rows (the entry's repeat
   // `rep`) from song row `row`; returns the next step's row.
-  int play(const Entry& e, int rep, int row, std::vector<Cue>& cue) const {
-    const int len = pats_[static_cast<size_t>(e.layers[0].id)].rows;
-    for (int r = 0; r < len; ++r, ++row)
-      for (const Layer& l : e.layers) cues(l, rep, l.at == kFree ? row : r, &cue[cell_at(row, 0)]);
-    return row;
+  int play(const Entry& e, int rep, int row, std::vector<Cue>& cue) {
+    const int step = row, end = row + pats_[static_cast<size_t>(e.layers[0].id)].rows;
+    for (; row < end; ++row)
+      for (const Layer& l : e.layers)
+        if (l.at < 0) cues(l, rep, l.at == kFree ? row + l.phase : row - step, &cue[cell_at(row, 0)]);
+    for (const Layer& l : e.layers)
+      if (l.at >= 0) lay(e, l, rep, step, {0, end}, cue);
+    return end;
   }
 
-  // What layer `l` plays on step row `r` (song row, if free), per track, when
-  // its entry is on repeat `rep`.
-  // An overlay plays only within its span, and only its non-empty events
-  // unless it is solo.
+  // What looping layer `l` plays on step row `r` (row of its run, if free),
+  // per track, when its entry is on repeat `rep`.
   void cues(const Layer& l, int rep, int r, Cue* cue) const {
     const int rows = pats_[static_cast<size_t>(l.id)].rows;
-    const int pass = l.at == kFree ? r / rows : l.at < 0 ? rep * l.loops + r / rows : rep;
-    const int id = playing(l, pass);
+    const int id = playing(l, l.at == kFree ? r / rows : rep * l.loops + r / rows);
     if (id < 0) return;
     const Pattern& p = pats_[static_cast<size_t>(id)];
-    const int pr = l.at < 0 ? r % p.rows : r - l.at;
-    if (pr < 0 || pr >= p.rows) return;
-    const size_t base = static_cast<size_t>(pr) * p.tracks.size();
-    for (size_t c = 0; c < p.tracks.size(); ++c) {
-      const Event& ev = p.ev[base + c];
-      if (l.at < 0 || l.solo || !blank(ev)) cue[p.tracks[c]] = {&ev, &l, p.key, id};
+    const size_t base = static_cast<size_t>(r % rows) * p.tracks.size();
+    for (size_t c = 0; c < p.tracks.size(); ++c) cue[p.tracks[c]] = {&p.ev[base + c], &l, p.key, id};
+  }
+
+  // Lays overlay `l` of entry `e`, whose step starts on song row `step`, on
+  // the song rows of `span`: only its non-empty events, unless it is solo.
+  void lay(const Entry& e, const Layer& l, int rep, int step, std::pair<int, int> span, const std::vector<Cue>& cue) {
+    const int id = playing(l, rep), start = step + l.at - l.lead;
+    if (id < 0) return;
+    const Pattern& p = pats_[static_cast<size_t>(id)];
+    Pattern& named = pats_[static_cast<size_t>(l.id)];
+    (start < span.first ? named.cut : named.led) = true;
+    const int end = std::min(start + p.rows, span.second);
+    for (int row = std::max(start, span.first); row < end; ++row) {
+      const Event* ev = &p.ev[static_cast<size_t>(row - start) * p.tracks.size()];
+      for (const int tr : p.tracks) {
+        const Event& x = *ev++;
+        const bool under_later = row >= step && cue[cell_at(row, static_cast<size_t>(tr))].l > &l;
+        if (!under_later && (l.solo || !blank(x))) over_[static_cast<size_t>(tr)].push_back({row, end, row == start, {&x, &l, p.key, id}});
+      }
+      for (size_t tr = 0; tr < tracks_.size() && l.solo; ++tr)
+        if (!plays(p, tr) && (row < step || below(e, l, tr))) over_[tr].push_back({row, end, row == start || row == step, {nullptr, &l}});
     }
+  }
+
+  static bool plays(const Pattern& p, size_t tr) { return std::count(p.tracks.begin(), p.tracks.end(), static_cast<int>(tr)) > 0; }
+
+  // Whether a layer before `l` in its group plays track `tr`.
+  bool below(const Entry& e, const Layer& l, size_t tr) const {
+    return std::any_of(e.layers.data(), &l, [&](const Layer& x) { return plays(pats_[static_cast<size_t>(x.id)], tr); });
+  }
+
+  // Pickups into the loop's first step sound again before the wrap. Then
+  // puts each track's overlay events in row order, a later step's on top.
+  bool pickups(const std::vector<Cue>& cue) {
+    const TrkSong& song = out_.song;
+    if (song.loop >= 0) {
+      const Entry& e = entries_[static_cast<size_t>(loop_entry_)];
+      for (const Layer& l : e.layers)
+        if (l.lead) lay(e, l, 0, song.length(), {song.step_start[static_cast<size_t>(song.loop)], song.length()}, cue);
+    }
+    for (auto& o : over_) std::stable_sort(o.begin(), o.end(), [](const Over& a, const Over& b) { return a.row < b.row; });
+    for (size_t i = 0; i < entries_.size(); ++i)
+      for (size_t j = 0; j < entries_[i].layers.size(); ++j) {
+        const Layer& l = entries_[i].layers[j];
+        const Pattern& p = pats_[static_cast<size_t>(l.id)];
+        if (!l.lead || !p.cut || p.led) continue;
+        line_ = entry_lines_[i];
+        return err(entries_[i].specs[j].name, "pickup '" + p.name + "' starts " + std::to_string(l.lead) +
+                                                  " rows before its step, but the song has fewer rows before it; put a step in front, or play '" +
+                                                  p.name + "' as a step of its own"),
+               false;
+      }
+    return true;
   }
 
   // How late track `tr` plays what `c` holds, in rows.
@@ -1637,33 +1802,136 @@ class Parser {
     v.tail.erase(v.tail.begin(), v.tail.begin() + static_cast<std::ptrdiff_t>(n));
   }
 
+  // Track `tr`'s values as the lower layers alone write them, ramps and all:
+  // what an overlay's values go back to.
+  void under(size_t tr, const std::vector<Cue>& cue) {
+    Voice v;
+    for (int row = 0; row < out_.song.length(); ++row) {
+      const Cue& c = cue[cell_at(row, tr)];
+      if (c.e) apply(c, tones(tr, row), v.s);
+      out_.song.rows[cell_at(row, tr)] = v.s;
+      if (c.e) glide(tr, *c.e, row, v);
+    }
+    land(tr, v, true);
+  }
+
+  // The overlay events on `row`, and whether they replace what is under them:
+  // a note does, a solo's empty cell does, a value alone merges.
+  Stack stack(size_t tr, const Cue& c, int row, size_t from) const {
+    const std::vector<Over>& all = over_[tr];
+    Stack st{from, from};
+    bool noted = c.e && c.e->kind != Kind::None;
+    for (; st.end < all.size() && all[st.end].row == row; ++st.end) {
+      const Cue& o = all[st.end].c;
+      const bool note = o.e && o.e->kind != Kind::None;
+      if (o.e ? note || o.l->solo : noted) {
+        st = {st.end, st.end, true};
+        noted = false;
+      }
+      noted = noted || note;
+      if (o.e) st.set = static_cast<Bits>(st.set | o.e->set);
+    }
+    return st;
+  }
+
+  // The one event of `st` over `c` that is a note, slur or off, if any.
+  Cue striking(size_t tr, const Cue& c, const Stack& st) const {
+    const auto notes = [](const Cue& x) { return x.e && x.e->kind != Kind::None; };
+    if (!st.drop && notes(c)) return c;
+    for (size_t i = st.live; i < st.end; ++i)
+      if (notes(over_[tr][i].c)) return over_[tr][i].c;
+    return {};
+  }
+  // The same for any song row.
+  Cue struck(size_t tr, const std::vector<Cue>& cue, int row) const {
+    const auto from = std::lower_bound(over_[tr].begin(), over_[tr].end(), row, [](const Over& o, int r) { return o.row < r; });
+    const Cue& c = cue[cell_at(row, tr)];
+    return striking(tr, c, stack(tr, c, row, static_cast<size_t>(from - over_[tr].begin())));
+  }
+
+  // Gives each field no overlay holds the lower layers' value (`rows` still
+  // has it). An overlay's hold ends where those write the field, or play a
+  // note once the overlay is over: an `x` under it still takes its pitch. A
+  // dropped event's own values stay unheard.
+  void values(size_t tr, const Cue& c, int row, const Stack& st, Voice& v) {
+    for (int f = kNote; f < kFieldCount; ++f) {
+      const auto bit = static_cast<Bits>(1u << f);
+      const bool wrote = c.e && (c.e->set & bit);
+      if (st.drop && wrote) v.held |= bit;
+      else if (!st.drop && !(st.set & bit) && (wrote || (c.e && sounds(*c.e) && row >= v.until[f]))) v.held &= static_cast<Bits>(~bit);
+      // A pitch moves with its note, maybe later than this row.
+      if ((v.held & bit) || (f == kNote && (st.drop || !c.e || c.e->kind == Kind::None))) continue;
+      const float to = field_of(out_.song.rows[cell_at(row, tr)], f);
+      if (v.glide[f].e) slope(tr, f, v.glide[f].row, row, to);
+      v.glide[f] = {};
+      field_of(v.s, f) = to;
+    }
+  }
+
+  // Track `tr` plays the event of `c`.
+  void sound(size_t tr, const Cue& c, int row, Voice& v) {
+    const TrkRow was = v.s;
+    v.pat = c.pat;
+    apply(c, tones(tr, row), v.s);
+    kept(tr, *c.e, was, v);
+    if (c.e->kind != Kind::None) v.pitched = c.e->kind != Kind::Hit;
+  }
+
+  void overlaid(size_t tr, const Over& o, int row, Voice& v) {
+    if (!o.c.e) return;
+    sound(tr, o.c, row, v);
+    glide(tr, *o.c.e, row, v);
+    v.held = static_cast<Bits>(v.held | o.c.e->set);
+    for (int f = kNote; f < kFieldCount; ++f)
+      if ((o.c.e->set >> f) & 1u) v.until[f] = o.end;
+  }
+
+  // Whether a solo overlay of `st` starts on this row.
+  bool cuts(size_t tr, const Stack& st) const {
+    const std::vector<Over>& all = over_[tr];
+    return std::any_of(all.begin() + static_cast<std::ptrdiff_t>(st.live), all.begin() + static_cast<std::ptrdiff_t>(st.end),
+                       [](const Over& o) { return o.first && o.c.l->solo; });
+  }
+
+  static bool same_values(TrkRow a, TrkRow b) {
+    for (int f = kVel; f < kFieldCount; ++f)
+      if (field_of(a, f) != field_of(b, f)) return false;
+    return true;
+  }
+
   // Track `tr` on song row `row`: what an earlier note still does up to here
   // (all of it before this row's own note, which cuts the rest short), then
-  // the row's event applies, never before the event ahead of it.
+  // the row's event and the overlays on it, never before the event ahead.
   void tick(size_t tr, const Cue& c, int row, Voice& v) {
     v.s.retrig = false;
     v.s.delay = 0.0f;
     v.s.ratchet = 1;
     v.s.chance = 1.0f;
-    const bool strikes = c.e && c.e->kind != Kind::None;
-    const float at = std::max(late(tr, c), static_cast<float>(v.last - row));
-    drain(v, row, strikes ? row + static_cast<double>(at) : std::nextafter(row, row + 1.0));
-    if (strikes) v.tail.clear();
-    const bool changes = (c.e && !blank(*c.e)) || std::any_of(std::begin(v.glide), std::end(v.glide), [](const Glide& g) { return g.e; });
-    const TrkRow was = v.s;
-    if (c.e) {
+    static const Event kCut{.kind = Kind::Off};
+    const Stack st = stack(tr, c, row, v.at);
+    Cue n = striking(tr, c, st);
+    if (!n.e && cuts(tr, st)) n.e = &kCut;
+    const float at = std::max(late(tr, n), static_cast<float>(v.last - row));
+    drain(v, row, n.e ? row + static_cast<double>(at) : std::nextafter(row, row + 1.0));
+    if (n.e) v.tail.clear();
+    if (n.e == &kCut) v.s.on = false;
+    const float low = out_.song.rows[cell_at(row, tr)].voct;
+    TrkRow was = v.s;
+    if (c.e || st.end > v.at) {
       leave(tr, v, false);
-      v.pat = c.pat;
-      const TrkRow was = v.s;
-      apply(c, tones(tr, row), v.s);
-      kept(tr, *c.e, was, v);
-      glide(tr, *c.e, row, v);
-      if (strikes) v.pitched = c.e->kind != Kind::Hit;
+      if (c.e && !st.drop) sound(tr, c, row, v);
     } else if (v.s.on && v.tail.empty() && v.pitched) {
       ++v.rings;
     }
-    if (strikes && !c.e->tuplet.empty()) spread(c, tones(tr, row), was, row, at, v);
-    else if (changes) strike(strikes ? c.e : nullptr, row, at, v);
+    values(tr, c, row, st, v);
+    for (size_t i = st.live; i < st.end; ++i) overlaid(tr, over_[tr][i], row, v);
+    const bool changes = (c.e && !blank(*c.e)) || st.end > v.at || !same_values(was, v.s) ||
+                         std::any_of(std::begin(v.glide), std::end(v.glide), [](const Glide& g) { return g.e; });
+    if (n.e == c.e && !(v.held & 1u)) was.voct = v.low;  // the lower layers' own pitch
+    if (n.e && !n.e->tuplet.empty()) spread(n, tones(tr, row), was, row, at, v);
+    else if (n.e || changes) strike(n.e, row, at, v);
+    v.at = st.end;
+    v.low = low;
     out_.song.rows[cell_at(row, tr)] = v.s;
   }
 
@@ -1732,7 +2000,7 @@ class Parser {
   }
 
   // Reports what track `tr` left hanging when a pattern takes it up again,
-  // and at the song's end (`last`) a ramp that never found its next value.
+  // and at the song's end (`last`) lands the ramps still open.
   void leave(size_t tr, Voice& v, bool last) {
     if (v.rings >= kRingRows && !pats_[static_cast<size_t>(v.pat)].rang) {
       Pattern& p = pats_[static_cast<size_t>(v.pat)];
@@ -1741,11 +2009,39 @@ class Parser {
                        std::to_string(v.rings) + " rows after the pattern stops (end it with 'off' or a length: C4:4, 'len 4')");
     }
     v.rings = 0;
-    for (int f = kVel; f < kFieldCount && last; ++f)
-      if (const Event* e = v.glide[f].e) {
-        line_ = e->line;
-        err(e->col, std::string("a ramp '>' glides to the next number or note written in its ") + kFields[f] + " field; none follows");
+    if (last) land(tr, v, false);
+  }
+
+  // Ends the ramps still open at the song's end: on the next value an overlay
+  // writes (`low`: the lower layers' ramps, which know nothing of those yet),
+  // which then holds, or on the value the loop returns to.
+  void land(size_t tr, Voice& v, bool low) {
+    const TrkSong& song = out_.song;
+    const int end = song.length(), back = song.loop < 0 ? end : song.step_start[static_cast<size_t>(song.loop)];
+    for (int f = kVel; f < kFieldCount; ++f) {
+      const Glide g = v.glide[f];
+      if (!g.e) continue;
+      const auto o = std::find_if(over_[tr].begin(), over_[tr].end(), [&](const Over& x) { return low && x.row > g.row && x.c.e && written(*x.c.e, f); });
+      if (o != over_[tr].end()) {
+        TrkRow s;
+        apply(o->c, tones(tr, o->row), s);
+        slope(tr, f, g.row, o->row, field_of(s, f));
+        for (int r = o->row; r < end; ++r) field_of(out_.song.rows[cell_at(r, tr)], f) = field_of(s, f);
+      } else if (g.row > back) {
+        slope(tr, f, g.row, end, field_of(out_.song.rows[cell_at(back, tr)], f));
+      } else {
+        line_ = g.e->line;
+        err(g.e->col, std::string("a ramp '>' glides to the next number or note written in its ") + kFields[f] + " field; none follows");
       }
+    }
+  }
+
+  // Field `f` of track `tr` in a line from its value on row `from` to `to` on
+  // row `end`, on the rows between.
+  void slope(size_t tr, int f, int from, int end, float to) {
+    const float a = field_of(out_.song.rows[cell_at(from, tr)], f);
+    for (int r = from + 1; r < end; ++r)
+      field_of(out_.song.rows[cell_at(r, tr)], f) = a + (to - a) * static_cast<float>(r - from) / static_cast<float>(end - from);
   }
 
   // Reports (once a track) a new chord, spelled in some of cva, cvb and cvd,
@@ -1764,16 +2060,15 @@ class Parser {
   }
 
   // Closes track `tr`'s open ramps on the values event `e` writes on `row`,
-  // and opens those it starts.
+  // and opens those it starts. A ramp that comes round to its own start (its
+  // pattern loops) carries on, one climb over all the repeats.
   void glide(size_t tr, const Event& e, int row, Voice& v) {
     for (int f = kVel; f < kFieldCount; ++f) {
       if (!written(e, f)) continue;
       Glide& g = v.glide[f];
       const float to = field_of(v.s, f);
-      for (int r = g.row + 1; g.e && r < row; ++r) {
-        const float from = field_of(out_.song.rows[cell_at(g.row, tr)], f);
-        field_of(out_.song.rows[cell_at(r, tr)], f) = from + (to - from) * static_cast<float>(r - g.row) / static_cast<float>(row - g.row);
-      }
+      if (g.e == &e && field_of(out_.song.rows[cell_at(g.row, tr)], f) == to) continue;
+      if (g.e) slope(tr, f, g.row, row, to);
       g = {(e.ramp >> f) & 1u ? &e : nullptr, row};
     }
   }
@@ -1812,8 +2107,8 @@ class Parser {
     };
     if (e.kind == Kind::Note || e.kind == Kind::Slur) s.voct = val(kNote);
     if (sounds(e)) s.slide = e.kind == Kind::Slur;
-    s.retrig = e.kind == Kind::Note || e.kind == Kind::Hit;
     if (e.kind != Kind::None) {
+      s.retrig = e.kind == Kind::Note || e.kind == Kind::Hit;
       s.on = e.kind != Kind::Off;
       s.delay = e.delay;
       s.ratchet = e.ratchet;
@@ -1845,6 +2140,7 @@ class Parser {
   Bits filled_ = 0;      // the columns this cell's note token wrote as a chord
   unsigned mixed_ = 0;   // tracks reported by mixed()
   std::vector<std::vector<int>> ahead_;  // ahead() of the current track's sources
+  std::vector<std::vector<Over>> over_;  // per track, the overlays' events
 };
 
 }  // namespace
