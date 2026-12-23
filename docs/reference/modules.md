@@ -353,12 +353,15 @@ state-migratable. Use `out` to excite a resonator or filter for crackle; use
 ## `math`
 
 `math { op: add }` — inputs `a` 0, `b` 0; output `out`. Ops: `add`, `sub`,
-`mult`, `min`, `max`, `abs`, `clip`, `wrap`, `exp2`. `abs` and `exp2` ignore b;
+`mult`, `min`, `max`, `abs`, `clip`, `wrap`, `exp2`, `db`. `abs`, `exp2` and `db` ignore b;
 clip/wrap use `abs(b)` as the symmetric range. `mult` is ring modulation;
 set `b` or patch it explicitly. `exp2` computes `2^a` (a clamped to ±126;
 non-finite a gives zero). For absolute pitch-to-Hz conversion, feed note CV
 into `exp2.a`, then cable its output at depth 220 into a destination with Hz
 base zero. Prefer a filter's `v_oct` input for direct key tracking.
+`db` computes `10^(a/20)`, decibels to gain: 0 gives 1, -6 gives 0.5, -40 gives
+0.01 (a clamped to ±240; non-finite a gives zero). See
+[A crescendo in decibels](../how-to/recipes.md#a-crescendo-in-decibels-math--op-db-).
 
 ## `xfade`
 
