@@ -16,7 +16,7 @@ constexpr InputInfo kIns[] = {
     {"in_r", 0.0f},
     {"threshold", -1.0f}, // dBFS
     {"drive", 0.0f},      // dB
-    {"mix", 1.0f}         // 0..1
+    in_full("mix")         // 0..1
 };
 constexpr const char* kModes[] = {"hard", "soft", nullptr};
 constexpr ConfigInfo kCfg[] = {

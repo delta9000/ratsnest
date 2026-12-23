@@ -62,7 +62,8 @@ The parameters that make a voice feel alive are almost never the amplitude:
 
 - `fm.lvl1..lvl6` are **inputs** — operator levels are modulatable, so timbre is
   an automation target.
-- `modal.structure` / `string.structure` move a voice from drum to bell to bar.
+- `modal.structure` moves a voice from drum to bell to bar; `string.structure`
+  roughens a string (sitar below 0.24, clangy above 0.26) and keeps its pitch.
 - `fold.fold` under a slow LFO brightens without touching a filter.
 - `grains.position` and `size` reshape a texture from the inside.
 - `delay.tone` and `reverb.decay` change what the space *is*.

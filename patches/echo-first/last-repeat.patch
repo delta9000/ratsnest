@@ -95,7 +95,7 @@ hook = sub { file: "tine.sub", decay: 3 }
 song.voct5 -> hook.voct
 song.gate5 -> hook.gate
 song.vel5  -> hook.vel
-hook_s = sub { file: "../lib/strip.sub", gain: 0.36, send_gain: 0.9 }
+hook_s = sub { file: "../lib/strip.sub", gain: 0.48, send_gain: 0.9 }
 hook -> hook_s.in
 hook_lvl -> hook_s.level
 hook_s.fx -> room.verb
@@ -104,7 +104,7 @@ step1 = sub { file: "tine.sub", decay: 3, top: 2600 }
 song.voct6 -> step1.voct
 song.gate6 -> step1.gate
 song.vel6  -> step1.vel
-step1_s = sub { file: "../lib/strip.sub", gain: 0.4, pos: 0.55, send_gain: 0.9 }
+step1_s = sub { file: "../lib/strip.sub", gain: 0.85, pos: 0.55, send_gain: 0.9 }
 step1 -> step1_s.in
 hook_lvl -> step1_s.level
 step1_s.fx -> room.verb
@@ -113,7 +113,7 @@ step2 = sub { file: "tine.sub", decay: 3, top: 2000 }
 song.voct7 -> step2.voct
 song.gate7 -> step2.gate
 song.vel7  -> step2.vel
-step2_s = sub { file: "../lib/strip.sub", gain: 0.4, pos: -0.6, send_gain: 0.9 }
+step2_s = sub { file: "../lib/strip.sub", gain: 1.24, pos: -0.6, send_gain: 0.9 }
 step2 -> step2_s.in
 hook_lvl -> step2_s.level
 step2_s.fx -> room.verb
@@ -122,7 +122,7 @@ step3 = sub { file: "tine.sub", decay: 3, top: 1500 }
 song.voct8 -> step3.voct
 song.gate8 -> step3.gate
 song.vel8  -> step3.vel
-step3_s = sub { file: "../lib/strip.sub", gain: 0.4, pos: 0.75, send_gain: 0.9 }
+step3_s = sub { file: "../lib/strip.sub", gain: 1.73, pos: 0.75, send_gain: 0.9 }
 step3 -> step3_s.in
 hook_lvl -> step3_s.level
 step3_s.fx -> room.verb

@@ -79,15 +79,16 @@ f.lp -> out.in : 0.5
 }
 
 TEST_CASE("string plucks keep their level and tuning across rates") {
-  // Many strikes over three octaves average out the pluck burst's noise.
+  // Many strikes over three octaves, each at a pitch that arrives with it,
+  // average out the pluck burst's noise.
   for (const char* damping : {"0.3", "0.6", "0.9"}) {
     CAPTURE(std::string(damping));
     const std::string p = std::string(R"(
 c = clock { bpm: 480 }
-r = random { seed: 3 }
-4 -> r.rate
-s = string { freq: 82hz, damping: )") + damping + R"( }
-r -> s.v_oct : 1.5
+r = bern { seed: 3 }
+c -> r.gate
+s = string { freq: 41hz, damping: )") + damping + R"( }
+r.value -> s.v_oct : 3
 c -> s.strike
 s -> out.in : 0.5
 )";

@@ -129,6 +129,22 @@ TEST_CASE("modal out is the sum of odd and even outputs") {
   }
 }
 
+TEST_CASE("modal strike does not depend on the control block") {
+  // The same two hits, the second at a new pitch and accent, slid across the
+  // 32-sample grid.
+  auto level = [](int offset) {
+    ModalRig m;
+    m.ins[5] = 0.3f;
+    for (int i = 0; i < 640 + offset; ++i) m.tick();
+    m.pluck_and_collect(6050);
+    m.ins[1] = 330.0f;
+    m.ins[5] = 0.5f;
+    return 20.0 * std::log10(rms(m.pluck_and_collect(4800), 0, 4800));
+  };
+  const double ref = level(0);
+  for (int offset = 1; offset < 32; ++offset) CHECK(std::abs(level(offset) - ref) < 0.3);
+}
+
 TEST_CASE("modal survives hostile inputs and recovers") {
   ModalRig m;
   m.ins[3] = 1.0f;

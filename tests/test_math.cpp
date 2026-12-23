@@ -1,3 +1,4 @@
+#include <cmath>
 #include <doctest/doctest.h>
 #include "dsp/modules.h"
 
@@ -28,6 +29,17 @@ TEST_CASE("math ops compute per-sample results") {
   CHECK(run_op("abs", -0.7f, 0.0f) == doctest::Approx(0.7f));  // full-wave rectifier
   CHECK(run_op("exp2", -2.0f, 0.0f) == doctest::Approx(0.25f));
   CHECK(run_op("exp2", 0.0f, 0.0f) == doctest::Approx(1.0f));
+}
+
+TEST_CASE("math db turns decibels into gain") {
+  CHECK(run_op("db", 0.0f, 0.0f) == 1.0f);
+  CHECK(run_op("db", -6.0f, 0.0f) == doctest::Approx(0.501187f));
+  CHECK(run_op("db", -40.0f, 9.0f) == doctest::Approx(0.01f));  // b is ignored
+  CHECK(run_op("db", 20.0f, 0.0f) == doctest::Approx(10.0f));
+  // Clamped to +/-240 dB; non-finite gives zero, as exp2 does.
+  CHECK(run_op("db", -1e30f, 0.0f) == doctest::Approx(1e-12f).epsilon(1e-4).scale(1e-12));
+  CHECK(run_op("db", 1e30f, 0.0f) == doctest::Approx(1e12f));
+  for (float bad : {NAN, INFINITY, -INFINITY}) CHECK(run_op("db", bad, 0.0f) == 0.0f);
 }
 
 TEST_CASE("math clip clamps to plus-minus b") {

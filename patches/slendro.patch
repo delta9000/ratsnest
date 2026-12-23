@@ -1,0 +1,38 @@
+# slendro -- a five-step uneven scale through `retune`.
+#
+# The sequences count scale steps, one per semitone from A3: As3v is step 1,
+# D4v is step 5, the octave. `retune` turns the count into the scale's cents.
+# Moving the count moves the tune along the scale, so the low line is the
+# same melody seven steps down, at a third of the pace. The cents are an
+# illustrative slendro-like set; every gamelan has its own.
+
+t = transport { bpm: 96, division: 2 }
+third = div { by: 3 }
+t.clock -> third.in
+
+tune = stepseq { steps: [A3v, B3v, C4v, As3v, D4v, C4v, Cs4v, B3v],
+                 gates: [1, 1, 1, 0, 1, 1, 1, 1] }
+t.clock -> tune.clock
+low = stepseq { steps: [A3v, B3v, C4v, As3v, D4v, C4v, Cs4v, B3v], transpose: -0.583333 }  # -7 steps
+third -> low.clock
+
+tune_v = retune { cents: [0, 231, 474, 717, 955] }
+low_v = retune { cents: [0, 231, 474, 717, 955] }
+tune.cv -> tune_v.in
+low.cv -> low_v.in
+
+# Struck bars: the free bar's mode ratios.
+bar = modal { ratios: [1, 2.756, 5.404], freq: 440hz, damping: 0.75, brightness: 0.35 }
+gong = modal { ratios: [1, 2.756, 5.404], freq: 440hz, damping: 0.85, brightness: 0.25 }
+tune_v -> bar.v_oct
+tune.trig -> bar.strike
+low_v -> gong.v_oct
+low.trig -> gong.strike
+
+verb = reverb { decay: 0.6, mix: 0.25 }
+bar.out -> verb.in_l : 0.18
+bar.out -> verb.in_r : 0.24
+gong.out -> verb.in_l : 0.3
+gong.out -> verb.in_r : 0.24
+verb.out_l -> out.left
+verb.out_r -> out.right

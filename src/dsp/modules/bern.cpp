@@ -24,24 +24,23 @@ public:
     config_seed_ = seed_ = state_;
   }
   void process(const float *ins, float *outs) override {
-    const bool reset = ins[2] > .5f, reroll = ins[4] > .5f;
+    const auto now = sync_(ins[0], ins[2]);
+    const bool reroll = ins[4] > .5f;
     if (reroll && !prev_reroll_) {
       state_ = seed_;
       xorshift32(state_);
       seed_ = state_;
       position_ = 0;
     }
-    if (reset && !prev_reset_) {
+    if (now.reset) {
       state_ = seed_;
       position_ = 0;
     }
-    prev_reset_ = reset;
     prev_reroll_ = reroll;
-    if (gate_edge_(ins[0]))
+    if (now.tick)
       choose(ins[1], round_clamp(ins[3], 0, 65536, 0));
-    const bool high = ins[0] > 0.5f;
-    outs[0] = as_gate(high && selected_a_);
-    outs[1] = as_gate(high && !selected_a_);
+    outs[0] = as_gate(now.high && selected_a_);
+    outs[1] = as_gate(now.high && !selected_a_);
     outs[2] = value_;
   }
   void copy_state_from(const Module &other) override {
@@ -52,10 +51,9 @@ public:
       position_ = o.position_;
     }
     value_ = o.value_;
-    prev_reset_ = o.prev_reset_;
     prev_reroll_ = o.prev_reroll_;
     selected_a_ = o.selected_a_;
-    gate_edge_ = o.gate_edge_;
+    sync_ = o.sync_;
   }
 
 private:
@@ -78,9 +76,9 @@ private:
   std::uint32_t config_seed_ = 0x9E3779B9u;  // `seed:` as written
   int position_ = 0;
   float value_ = 0;
-  bool prev_reset_ = false, prev_reroll_ = false;
+  bool prev_reroll_ = false;
   bool selected_a_ = false;
-  RisingEdge gate_edge_;
+  ClockReset sync_;
 };
 std::unique_ptr<Module> make() { return std::make_unique<Bern>(); }
 } // namespace

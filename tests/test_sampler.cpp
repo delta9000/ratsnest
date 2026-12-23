@@ -18,7 +18,8 @@ std::filesystem::path write_fixture(const char* name, const std::vector<float>& 
 }
 
 std::unique_ptr<Module> make_sampler(const std::string& file, const char* loop = "off",
-                                     double rate = 48000.0, double slices = 1.0) {
+                                     double rate = 48000.0, double slices = 1.0,
+                                     const char* play = "trig") {
   const ModuleInfo* info = find_module("sampler");
   REQUIRE(info != nullptr);
   auto m = info->create();
@@ -26,6 +27,7 @@ std::unique_ptr<Module> make_sampler(const std::string& file, const char* loop =
   cfg.push_back({"file", ConfigValue{file, 0.0, {}, false}});
   cfg.push_back({"loop", ConfigValue{std::string(loop), 0.0, {}, false}});
   cfg.push_back({"slices", ConfigValue{{}, slices, {}, true}});
+  cfg.push_back({"play", ConfigValue{std::string(play), 0.0, {}, false}});
   m->init(rate, cfg);
   return m;
 }
@@ -34,25 +36,29 @@ std::unique_ptr<Module> make_sampler(const std::string& file, const char* loop =
 TEST_CASE("sampler: metadata") {
   const ModuleInfo* info = find_module("sampler");
   REQUIRE(info != nullptr);
-  REQUIRE(info->inputs.size() == 4);
+  REQUIRE(info->inputs.size() == 5);
   CHECK(std::string(info->inputs[0].name) == "trig");
   CHECK(std::string(info->inputs[1].name) == "pitch");
   CHECK(std::string(info->inputs[2].name) == "level");
   CHECK(std::string(info->inputs[3].name) == "start");
-  REQUIRE(info->configs.size() == 3);
+  CHECK(std::string(info->inputs[4].name) == "reverse");
+  REQUIRE(info->configs.size() == 4);
   CHECK(std::string(info->configs[0].name) == "file");
   CHECK(std::string(info->configs[1].name) == "loop");
   CHECK(std::string(info->configs[2].name) == "slices");
-  REQUIRE(info->outputs.size() == 2);
+  CHECK(std::string(info->configs[3].name) == "play");
+  REQUIRE(info->outputs.size() == 4);
   CHECK(std::string(info->outputs[0].name) == "out");
   CHECK(std::string(info->outputs[1].name) == "eos");
+  CHECK(std::string(info->outputs[2].name) == "out_l");
+  CHECK(std::string(info->outputs[3].name) == "out_r");
 }
 
 TEST_CASE("sampler: plays a mono buffer once and emits eos at the end") {
   auto path = write_fixture("ratsnest_ramp.wav", {0.1f, 0.2f, 0.3f, 0.4f}, 48000);
   auto m = make_sampler(path.string(), "off");
-  float ins[4] = {0.0f, 0.0f, 1.0f};  // trig, pitch, level
-  float outs[2];
+  float ins[5] = {0.0f, 0.0f, 1.0f};  // trig, pitch, level
+  float outs[4];
   float got[300], eos[300];
   for (size_t i = 0; i < 300; ++i) {
     m->process(ins, outs);
@@ -78,8 +84,8 @@ TEST_CASE("sampler: loop wraps around") {
   for (size_t i = 0; i < ramp.size(); ++i) ramp[i] = 0.1f + 0.0003f * static_cast<float>(i);
   auto path = write_fixture("ratsnest_loop.wav", ramp, 48000);
   auto m = make_sampler(path.string(), "on");
-  float ins[4] = {0.0f, 0.0f, 1.0f};
-  float outs[2];
+  float ins[5] = {0.0f, 0.0f, 1.0f};
+  float outs[4];
   std::vector<float> got(1600);
   for (float& g : got) {
     m->process(ins, outs);
@@ -98,8 +104,8 @@ TEST_CASE("sampler: loop wraps around") {
 TEST_CASE("sampler: +1 v/oct pitch doubles playback rate") {
   auto path = write_fixture("ratsnest_pitch.wav", {0.1f, 0.2f, 0.3f, 0.4f}, 48000);
   auto m = make_sampler(path.string(), "off");
-  float ins[4] = {0.0f, 1.0f, 1.0f};  // pitch +1 octave
-  float outs[2];
+  float ins[5] = {0.0f, 1.0f, 1.0f};  // pitch +1 octave
+  float outs[4];
   float got[300], eos[3];
   for (size_t i = 0; i < 300; ++i) {
     m->process(ins, outs);
@@ -116,8 +122,8 @@ TEST_CASE("sampler: +1 v/oct pitch doubles playback rate") {
 TEST_CASE("sampler: level scales output") {
   auto path = write_fixture("ratsnest_level.wav", {0.8f, 0.8f}, 48000);
   auto m = make_sampler(path.string(), "off");
-  float ins[4] = {0.0f, 0.0f, 0.5f};  // half level
-  float outs[2];
+  float ins[5] = {0.0f, 0.0f, 0.5f};  // half level
+  float outs[4];
   m->process(ins, outs);
   std::filesystem::remove(path);
   CHECK(outs[0] == doctest::Approx(0.4f));
@@ -126,8 +132,8 @@ TEST_CASE("sampler: level scales output") {
 TEST_CASE("sampler: trig rising edge restarts from the beginning") {
   auto path = write_fixture("ratsnest_trig.wav", {0.1f, 0.2f, 0.3f, 0.4f}, 48000);
   auto m = make_sampler(path.string(), "off");
-  float ins[4] = {0.0f, 0.0f, 1.0f};
-  float outs[2];
+  float ins[5] = {0.0f, 0.0f, 1.0f};
+  float outs[4];
   m->process(ins, outs);  // 0.1
   m->process(ins, outs);  // 0.2
   ins[0] = 1.0f;          // trig high -> rising edge
@@ -139,8 +145,8 @@ TEST_CASE("sampler: trig rising edge restarts from the beginning") {
 
 TEST_CASE("sampler: missing file is silent, not a crash") {
   auto m = make_sampler("/nonexistent/nope.wav", "off");
-  float ins[4] = {1.0f, 0.0f, 1.0f};
-  float outs[2] = {9.0f, 9.0f};
+  float ins[5] = {1.0f, 0.0f, 1.0f};
+  float outs[4] = {9.0f, 9.0f};
   for (size_t i = 0; i < 10; ++i) m->process(ins, outs);
   CHECK(outs[0] == doctest::Approx(0.0f));
   CHECK(outs[1] == doctest::Approx(0.0f));
@@ -152,8 +158,8 @@ TEST_CASE("sampler: retrigger crossfades the old voice out instead of cutting") 
     tone[i] = std::sin(2.0f * 3.14159265f * 220.0f * static_cast<float>(i) / 48000.0f);
   auto path = write_fixture("ratsnest_retrig.wav", tone, 48000);
   auto m = make_sampler(path.string(), "off");
-  float ins[4] = {0.0f, 0.0f, 1.0f};
-  float outs[2], prev = 0.0f, steady = 0.0f, event = 0.0f;
+  float ins[5] = {0.0f, 0.0f, 1.0f};
+  float outs[4], prev = 0.0f, steady = 0.0f, event = 0.0f;
   for (size_t i = 0; i < 4800; ++i) {
     ins[0] = i >= 2455 ? 1.0f : 0.0f;  // retrigger near a crest
     m->process(ins, outs);
@@ -187,7 +193,7 @@ double tone(const std::vector<float>& x, double f, double rate) {
 std::vector<float> play(const std::string& file, float pitch, size_t skip, size_t n,
                         double rate = 48000.0) {
   auto m = make_sampler(file, "on", rate);
-  float ins[4] = {0.0f, pitch, 1.0f}, outs[2];
+  float ins[5] = {0.0f, pitch, 1.0f}, outs[4];
   std::vector<float> got;
   for (size_t i = 0; i < skip + n; ++i) {
     m->process(ins, outs);
@@ -233,11 +239,11 @@ TEST_CASE("sampler: pitching up does not fold partials back below Nyquist") {
 TEST_CASE("sampler: an edit that makes it playable starts it without a trig") {
   auto path = write_fixture("ratsnest_edit.wav", std::vector<float>(1000, 0.5f), 48000);
   auto shorter = write_fixture("ratsnest_edit_short.wav", std::vector<float>(100, 0.5f), 48000);
-  const float ins[4] = {0.0f, 0.0f, 1.0f};
+  const float ins[5] = {0.0f, 0.0f, 1.0f};
   auto after = [&](const std::string& f0, const char* loop0, const std::string& f1,
                    const char* loop1) {
     auto a = make_sampler(f0, loop0), b = make_sampler(f1, loop1);
-    float outs[2];
+    float outs[4];
     for (int i = 0; i < 2500; ++i) a->process(ins, outs);
     b->copy_state_from(*a);
     for (int i = 0; i < 500; ++i) b->process(ins, outs);
@@ -261,7 +267,7 @@ std::filesystem::path ramp_file() {
 }
 // Triggers `m` at `start`, then runs `n` samples.
 std::vector<float> hit(Module& m, float start, int n) {
-  float ins[4] = {0.0f, 0.0f, 1.0f, start}, outs[2];
+  float ins[5] = {0.0f, 0.0f, 1.0f, start}, outs[4];
   std::vector<float> y;
   for (int i = 0; i < n; ++i) {
     m.process(ins, outs);
@@ -287,7 +293,7 @@ TEST_CASE("sampler: start picks a slice, on its exact frame, and stops at its en
 
 TEST_CASE("sampler: slices played in order are the file") {
   auto m = make_sampler(ramp_file().string(), "off", 48000.0, 32);
-  float ins[4] = {0.0f, 0.0f, 1.0f, 0.0f}, outs[2];
+  float ins[5] = {0.0f, 0.0f, 1.0f, 0.0f}, outs[4];
   m->process(ins, outs);
   for (int i = 0; i < 9600; ++i) {
     ins[0] = i % 300 == 0 ? 1.0f : 0.0f;
@@ -299,10 +305,159 @@ TEST_CASE("sampler: slices played in order are the file") {
 
 TEST_CASE("sampler: start on a whole file is a fraction of it, read at load too") {
   auto m = make_sampler(ramp_file().string());
-  float ins[4] = {0.0f, 0.0f, 1.0f, 0.5f}, outs[2];
+  float ins[5] = {0.0f, 0.0f, 1.0f, 0.5f}, outs[4];
   for (int i = 0; i < 1000; ++i) m->process(ins, outs);
   CHECK(outs[0] == doctest::Approx(0.4800f + 0.0999f));
   auto l = make_sampler(ramp_file().string(), "on", 48000.0, 4);
   const auto y = hit(*l, 1.0f, 1 + 2 * 2400 + 500);  // loops inside slice 1
   CHECK(y.back() == doctest::Approx(0.24f + 0.0499f));
+}
+
+TEST_CASE("sampler: play: gate sounds only under a high trig, looped or not") {
+  auto path = write_fixture("ratsnest_gate.wav", std::vector<float>(1000, 0.5f), 48000);
+  float ins[5] = {0.0f, 0.0f, 1.0f}, outs[4];
+  auto run = [&](Module& m, float trig, int n) {
+    ins[0] = trig;
+    float eos = 0.0f;
+    for (int i = 0; i < n; ++i) m.process(ins, outs), eos += outs[1];
+    return eos;
+  };
+  auto m = make_sampler(path.string(), "on", 48000.0, 1.0, "gate");
+  run(*m, 0.0f, 100);
+  CHECK(outs[0] == 0.0f);  // waits at load
+  run(*m, 1.0f, 4500);
+  CHECK(outs[0] == doctest::Approx(0.5f));  // held: loops on
+  run(*m, 0.0f, 120);
+  CHECK(outs[0] == doctest::Approx(0.25f));  // half way through the 5 ms fade
+  // A new note in the fade starts at full level over what is left of the old.
+  run(*m, 1.0f, 1);
+  CHECK(outs[0] == doctest::Approx(0.75f));
+  run(*m, 1.0f, 200);
+  CHECK(outs[0] == doctest::Approx(0.5f));
+  CHECK(run(*m, 0.0f, 240) == 0.0f);  // a release is not an end of file
+  CHECK(outs[0] == 0.0f);
+  // A reload mid-fade carries the fade on.
+  run(*m, 1.0f, 500);
+  run(*m, 0.0f, 120);
+  auto n = make_sampler(path.string(), "on", 48000.0, 1.0, "gate");
+  n->copy_state_from(*m);
+  run(*n, 0.0f, 1);
+  CHECK(outs[0] == doctest::Approx(0.5f * 119.0f / 240.0f));
+  run(*n, 0.0f, 200);
+  CHECK(outs[0] == 0.0f);
+  // Fixing the file name starts it only while the gate is held.
+  for (float trig : {0.0f, 1.0f}) {
+    auto a = make_sampler("missing.wav", "on", 48000.0, 1.0, "gate");
+    auto b = make_sampler(path.string(), "on", 48000.0, 1.0, "gate");
+    run(*a, trig, 10);
+    b->copy_state_from(*a);
+    run(*b, trig, 300);
+    CHECK(outs[0] == doctest::Approx(0.5f * trig));
+  }
+  // A one-shot that reaches its end under the gate still says so.
+  auto one = make_sampler(path.string(), "off", 48000.0, 1.0, "gate");
+  CHECK(run(*one, 1.0f, 2000) == 1.0f);
+  std::filesystem::remove(path);
+}
+
+TEST_CASE("sampler: reverse is the file, or its slice, from the end") {
+  const std::string file = ramp_file().string();
+  float outs[4];
+  auto whole = make_sampler(file);
+  float ins[5] = {0.0f, 0.0f, 1.0f, 0.0f, 1.0f};
+  for (int i = 0; i < 9600; ++i) {
+    whole->process(ins, outs);
+    REQUIRE(outs[0] == doctest::Approx(static_cast<float>(9599 - i) * 1e-4f));
+    REQUIRE(outs[1] == (i == 9599 ? 1.0f : 0.0f));
+    ins[4] = 0.0f;  // read when the note starts, not after
+  }
+  // Slice 10 of 32, frames 3299 down to 3000, looping within it.
+  auto m = make_sampler(file, "on", 48000.0, 32);
+  float hit[5] = {1.0f, 0.0f, 1.0f, 10.0f, 1.0f};
+  std::vector<float> y;
+  for (int i = 0; i < 700; ++i) {
+    m->process(hit, outs);
+    y.push_back(outs[0]);
+    if (i == 280) {  // a reload keeps the direction
+      auto n = make_sampler(file, "on", 48000.0, 32);
+      n->copy_state_from(*m);
+      m = std::move(n);
+    }
+  }
+  CHECK(y[250] == doctest::Approx(0.3299f - 0.0250f));
+  CHECK(y[299] == doctest::Approx(0.3000f));
+  CHECK(y[300 + 250] == doctest::Approx(0.3299f - 0.0250f));
+  CHECK(std::abs(y[300] - y[299]) < 3e-4f);  // the seam is slewed
+  // Fractional steps, below frame 0 and past unity, mirror the forward read.
+  for (float pitch : {-0.3f, 0.7f, 2.2f}) {
+    CAPTURE(pitch);
+    std::vector<float> tone(9600), turned(9600);
+    for (size_t i = 0; i < tone.size(); ++i)
+      turned[9599 - i] = tone[i] = std::sin(static_cast<float>(i * i) * 5e-6f);
+    auto pa = write_fixture("ratsnest_rev_a.wav", tone, 48000);
+    auto pb = write_fixture("ratsnest_rev_b.wav", turned, 48000);
+    auto a = make_sampler(pa.string()), b = make_sampler(pb.string());
+    float ra[5] = {0.0f, pitch, 1.0f, 0.0f, 1.0f}, fb[5] = {0.0f, pitch, 1.0f, 0.0f, 0.0f}, ob[4];
+    float worst = 0.0f;
+    for (int i = 0; i < 12000; ++i) {
+      a->process(ra, outs);
+      b->process(fb, ob);
+      // Decimated levels sit on even frames and hold the last one, so above
+      // unity the first few samples differ more, and the rest a little.
+      if (pitch < 0.0f || i >= 8) worst = std::max(worst, std::abs(outs[0] - ob[0]));
+    }
+    CHECK(worst < (pitch > 0.0f ? 0.02f : 1e-5f));
+    std::filesystem::remove(pa);
+    std::filesystem::remove(pb);
+  }
+}
+
+TEST_CASE("sampler: a retrigger the other way crossfades from where the voice was") {
+  auto m = make_sampler(ramp_file().string());
+  float ins[5] = {0.0f, 0.0f, 1.0f, 0.0f, 0.0f}, outs[4];
+  for (int i = 0; i < 1000; ++i) m->process(ins, outs);
+  ins[0] = ins[4] = 1.0f;
+  m->process(ins, outs);
+  CHECK(outs[0] == doctest::Approx(0.9599f + 0.1000f));
+  m->process(ins, outs);
+  CHECK(outs[0] == doctest::Approx(0.9598f + 0.1001f * 239.0f / 240.0f));
+}
+
+TEST_CASE("sampler: out_l and out_r are the file's sides, out their mono mix") {
+  std::vector<float> lr(2 * 2000);
+  for (size_t i = 0; i < 2000; ++i) {
+    lr[2 * i] = 0.3f * std::sin(static_cast<float>(i) * 0.05f);
+    lr[2 * i + 1] = 0.6f * std::sin(static_cast<float>(i) * 0.031f + 1.0f);
+  }
+  const auto path = (std::filesystem::temp_directory_path() / "ratsnest_stereo.wav").string();
+  REQUIRE(ms::io::write_wav_f32(path, lr.data(), 2000, 2, 48000));
+  auto m = make_sampler(path);
+  float ins[5] = {0.0f, 0.0f, 0.5f}, outs[4];
+  for (size_t i = 0; i < 2000; ++i) {
+    if (i == 700) {
+      auto n = make_sampler(path);
+      n->copy_state_from(*m);
+      m = std::move(n);
+    }
+    m->process(ins, outs);
+    REQUIRE(outs[0] == (lr[2 * i] + lr[2 * i + 1]) / 2.0f * 0.5f);
+    REQUIRE(outs[2] == doctest::Approx(0.5f * lr[2 * i]).epsilon(1e-4));
+    REQUIRE(outs[3] == doctest::Approx(0.5f * lr[2 * i + 1]).epsilon(1e-4));
+  }
+  float prev_l = outs[2], prev_r = outs[3];  // the end slews out on both sides
+  for (int i = 0; i < 250; ++i) {
+    m->process(ins, outs);
+    CHECK(std::abs(outs[2] - prev_l) < 0.01f);
+    CHECK(std::abs(outs[3] - prev_r) < 0.01f);
+    prev_l = outs[2], prev_r = outs[3];
+  }
+  CHECK(outs[2] == 0.0f);
+  CHECK(outs[3] == 0.0f);
+  std::filesystem::remove(path);
+
+  auto mono = make_sampler(ramp_file().string());
+  for (int i = 0; i < 100; ++i) mono->process(ins, outs);
+  CHECK(outs[0] > 0.0f);
+  CHECK(outs[2] == outs[0]);
+  CHECK(outs[3] == outs[0]);
 }

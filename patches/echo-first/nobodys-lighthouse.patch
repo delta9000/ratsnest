@@ -175,7 +175,7 @@ hook = sub { file: "tine.sub", ratio: 2, index: 0.2, decay: 2.2, ring: 0.8, top:
 song.voct9 -> hook.voct
 song.gate9 -> hook.gate
 song.vel9  -> hook.vel
-hook_s = sub { file: "../lib/strip.sub", gain: 0.36, send_gain: 0.7 }
+hook_s = sub { file: "../lib/strip.sub", gain: 0.48, send_gain: 0.7 }
 hook -> hook_s.in
 hook_lvl -> hook_s.level
 pump -> hook_s.duck
@@ -185,7 +185,7 @@ second = sub { file: "tine.sub", ratio: 3, index: 0.12, decay: 2.2, ring: 0.6, t
 song.voct10 -> second.voct
 song.gate10 -> second.gate
 song.vel10  -> second.vel
-second_s = sub { file: "../lib/strip.sub", gain: 0.32, pos: 0.6, send_gain: 0.8 }
+second_s = sub { file: "../lib/strip.sub", gain: 0.59, pos: 0.6, send_gain: 0.8 }
 second -> second_s.in
 canon_lvl -> second_s.level
 pump -> second_s.duck

@@ -83,7 +83,7 @@ song.cva5  -> ec.p2
 song.cvb5  -> ec.p3
 song.cvd5  -> ec.p4
 ep = voice { notes: ec }
-ep.v = fm { algo: dual, ratios: [1, 1, 7, 1, 14, 1], levels: [.5, .3, .1, .45, .1, .15],
+ep.v = fm { algo: dual, vel: 0, ratios: [1, 1, 7, 1, 14, 1], levels: [.5, .3, .1, .45, .1, .15],
             t2: [.5, .07, .06, .45, .06, .09], l2: [.55, .25, .2, .5, .2, .25],
             l3: [.18, 0, 0, .15, 0, 0], fb: [0, 0, 0, 0, .23, 0], t4: [.25, .2, .2, .25, .2, .2],
             vel_sens: [.6, .8, .9, .6, .9, .8], curve: log }
@@ -94,7 +94,7 @@ trem = lfo { freq: 4.7hz }
 ep_ch = chorus {}
 ep.v -> ep_ch.in_l : 0.3
 ep.v -> ep_ch.in_r : 0.3
-ep_s = sub { file: "../lib/strip.sub", gain: 0.8, send_gain: 0.3 }
+ep_s = sub { file: "../lib/strip.sub", gain: 1.15, send_gain: 0.3 }
 ep_ch.out_l -> ep_s.in_l
 ep_ch.out_r -> ep_s.in_r
 trem -> ep_s.pan : 0.25

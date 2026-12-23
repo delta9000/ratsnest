@@ -1,5 +1,6 @@
 #include "dsp/mastering.h"
 #include "dsp/modules.h"
+#include "dsp/util.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -31,21 +32,22 @@ public:
     values_ = memory_;
   }
   void process(const float *in, float *out) override {
-    const bool clock = in[1] > .5f, reset = in[3] > .5f;
-    const bool edge = clock && !clock_;
-    if (reset && !reset_)
+    const auto now = sync_(in[1], in[3]);
+    if (now.late) // the clock wrote at the position the reset leaves
+      memory_[static_cast<size_t>(position_)] = replaced_;
+    if (now.reset)
       position_ = -1;
-    clock_ = clock;
-    reset_ = reset;
     const int length =
         static_cast<int>(std::round(sanitize_clamp(in[4], 1, 256, 16)));
     bool eoc = false;
-    if (edge) {
+    if (now.tick) {
       const int old = position_;
       position_ = (position_ + 1) % length;
       eoc = old >= 0 && position_ == 0;
+      float &slot = memory_[static_cast<size_t>(position_)];
+      replaced_ = slot;
       if (in[2] <= .5f)
-        memory_[static_cast<size_t>(position_)] = sanitize(in[0]);
+        slot = sanitize(in[0]);
     }
     const int rotate =
         static_cast<int>(std::round(sanitize_clamp(in[5], -256, 256)));
@@ -54,7 +56,7 @@ public:
           ((std::max(position_, 0) + rotate - tap) % length + length) % length;
       out[tap] = memory_[static_cast<size_t>(index)] + sanitize(in[6]);
     }
-    out[4] = edge ? 1.f : 0.f;
+    out[4] = as_gate(now.tick);
     out[5] = eoc ? 1.f : 0.f;
     out[6] = static_cast<float>(std::max(position_, 0));
   }
@@ -66,14 +68,15 @@ public:
       if (values_[i] == o.values_[i])
         memory_[i] = o.memory_[i];
     position_ = o.position_;
-    clock_ = o.clock_;
-    reset_ = o.reset_;
+    replaced_ = o.replaced_;
+    sync_ = o.sync_;
   }
 
 private:
   std::array<float, 256> memory_{}, values_{};  // values_: as configured
   int position_ = -1;
-  bool clock_ = false, reset_ = false;
+  float replaced_ = 0; // what the last clock's write displaced
+  ClockReset sync_;
 };
 std::unique_ptr<Module> make() { return std::make_unique<Phrase>(); }
 } // namespace

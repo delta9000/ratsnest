@@ -1,6 +1,9 @@
 #include <doctest/doctest.h>
+#include <algorithm>
 #include <cmath>
+#include <complex>
 #include <limits>
+#include <numbers>
 #include <utility>
 #include <vector>
 #include "dsp/modules.h"
@@ -23,12 +26,12 @@ struct StringRig {
   float ins[8] = {0.f, 220.f, 0.f, 0.f, 0.25f, 0.7f, 0.6f, 0.25f};
   float outs[2] = {};
 
-  explicit StringRig(double seed = 1.0) {
+  explicit StringRig(double seed = 1.0, double rate = 48000.0) {
     const ModuleInfo* info = find_module("string");
     REQUIRE(info != nullptr);
     REQUIRE(info->output_index("aux") == 1);
     module = info->create();
-    module->init(48000.0, seed_cfg(seed));
+    module->init(rate, seed_cfg(seed));
   }
 
   float tick() {
@@ -53,20 +56,41 @@ double rms(const std::vector<float>& x, std::size_t from, std::size_t to) {
   return std::sqrt(s / static_cast<double>(to - from));
 }
 
-// Lag of the strongest normalized autocorrelation peak in [lo, hi].
-int autocorr_peak(const std::vector<float>& x, int lo, int hi) {
-  int best = lo;
-  double best_v = -1.0;
-  for (int lag = lo; lag <= hi; ++lag) {
-    double s = 0.0;
-    for (std::size_t i = static_cast<std::size_t>(lag); i < x.size(); ++i)
-      s += static_cast<double>(x[i]) * x[i - static_cast<std::size_t>(lag)];
-    if (s > best_v) {
-      best_v = s;
-      best = lag;
-    }
+// Hann-windowed spectrum of n samples of x from `at`, at w radians per sample.
+std::complex<double> bin(const std::vector<float>& x, std::size_t at, std::size_t n, double w) {
+  std::complex<double> s = 0.0;
+  for (std::size_t i = 0; i < n; ++i) {
+    const double t = 2.0 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(n);
+    s += (0.5 - 0.5 * std::cos(t)) * x[at + i] * std::polar(1.0, -w * static_cast<double>(i));
   }
-  return best;
+  return s;
+}
+
+// Cents the partial nearest `hz` lies above it (within about 60): the phase
+// it turns through between two windows, refined until it settles.
+double cents_off(const std::vector<float>& x, double hz, double rate) {
+  const auto n = static_cast<std::size_t>(12.0 * rate / hz);
+  const std::size_t hop = n / 8, at = x.size() - n - hop;
+  const double w0 = 2.0 * std::numbers::pi * hz / rate;
+  double w = w0;
+  for (int k = 0; k < 6; ++k) {
+    const auto h = static_cast<double>(hop);
+    w += std::arg(bin(x, at + hop, n, w) / bin(x, at, n, w) * std::polar(1.0, -w * h)) / h;
+  }
+  return 1200.0 * std::log2(w / w0);
+}
+
+// How far a plucked fundamental lands from the pitch asked for. The bare loop
+// (out + aux), ten periods in, once the burst has settled.
+double pluck_error(StringRig& s, double hz, double rate) {
+  std::vector<float> x(static_cast<std::size_t>(rate * 24.0 / hz));
+  s.ins[3] = 1.0f;
+  for (auto& v : x) {
+    s.tick();
+    s.ins[3] = 0.0f;
+    v = s.outs[0] + s.outs[1];
+  }
+  return cents_off(x, hz, rate);
 }
 }  // namespace
 
@@ -75,24 +99,66 @@ TEST_CASE("string is exactly silent without excitation") {
   for (int i = 0; i < 4800; ++i) CHECK(s.tick() == 0.0f);
 }
 
-TEST_CASE("string pluck rings at the requested pitch") {
-  StringRig s;
-  auto x = s.pluck_and_collect(10192);
-  x.erase(x.begin(), x.begin() + 2000);  // drop the attack transient
-  // 48000 / 220 = 218.2 samples.
-  const int lag = autocorr_peak(x, 150, 300);
-  CHECK(lag >= 216);
-  CHECK(lag <= 221);
+TEST_CASE("string plays the pitch asked for") {
+  for (const double rate : {44100.0, 48000.0, 96000.0})
+    for (const float hz : {40.0f, 220.0f, 880.0f, 2000.0f})
+      for (const float brightness : {0.0f, 0.5f, 1.0f})
+        for (const float damping : {0.3f, 0.6f, 1.0f})
+          for (const float structure : {0.245f, 0.25f, 0.3f, 0.5f, 0.75f}) {
+            CAPTURE(rate);
+            CAPTURE(hz);
+            CAPTURE(brightness);
+            CAPTURE(damping);
+            CAPTURE(structure);
+            StringRig s(1.0, rate);
+            s.ins[1] = hz;
+            s.ins[4] = structure;
+            s.ins[5] = brightness;
+            s.ins[6] = damping;
+            CHECK(std::abs(pluck_error(s, hz, rate)) < 1.0);
+          }
 }
 
-TEST_CASE("string v_oct halves the period") {
+TEST_CASE("string v_oct doubles the pitch") {
   StringRig s;
   s.ins[2] = 1.0f;
-  auto x = s.pluck_and_collect(10192);
-  x.erase(x.begin(), x.begin() + 2000);
-  const int lag = autocorr_peak(x, 80, 160);
-  CHECK(lag >= 107);
-  CHECK(lag <= 111);
+  CHECK(std::abs(pluck_error(s, 440.0, 48000.0)) < 1.0);
+}
+
+TEST_CASE("string pitch has no steps as structure sweeps") {
+  // Each step of structure here is well under a sample of allpass tap.
+  double worst = 0.0;
+  for (int i = 0; i <= 200; ++i) {
+    StringRig s;
+    s.ins[4] = 0.26f + 0.0025f * static_cast<float>(i);
+    worst = std::max(worst, std::abs(pluck_error(s, 220.0, 48000.0)));
+  }
+  CHECK(worst < 0.1);
+}
+
+TEST_CASE("string pickup at the middle cancels the second partial") {
+  StringRig s;
+  s.ins[1] = 880.0f;
+  s.ins[6] = 0.8f;
+  s.ins[7] = 0.5f;
+  const auto x = s.pluck_and_collect(14400);
+  const double w = 2.0 * std::numbers::pi * 880.0 / 48000.0;
+  CHECK(std::abs(bin(x, 4800, 9600, 2.0 * w)) < 0.01 * std::abs(bin(x, 4800, 9600, w)));
+}
+
+TEST_CASE("string strike does not depend on the control block") {
+  // The same two notes, the second at a new pitch, slid across the 32-sample grid.
+  auto level = [](int offset) {
+    StringRig s;
+    s.ins[1] = 110.0f;
+    for (int i = 0; i < 640 + offset; ++i) s.tick();
+    s.pluck_and_collect(6050);
+    s.ins[1] = 494.0f;
+    s.ins[5] = 0.4f;
+    return 20.0 * std::log10(rms(s.pluck_and_collect(4800), 0, 4800));
+  };
+  const double ref = level(0);
+  for (int offset = 1; offset < 32; ++offset) CHECK(std::abs(level(offset) - ref) < 0.3);
 }
 
 TEST_CASE("string damping orders decay time; damping 1 sustains") {

@@ -86,6 +86,9 @@ class Ladder final : public Module {
     const float y4b = G * y3 + zf * s4_;
     s4_ = sanitize(2.0f * y4b - s4_);
     y_ = sanitize(y4b);
+    // Digital silence is an unstable rest: an analog filter's own noise tips
+    // it into oscillation, so a dead-still one gets a -120 dB push.
+    if (k > 4.0f && s1_ == 0.0f && s4_ == 0.0f) s1_ = 1e-6f;
 
     outs[0] = y4b;
   }

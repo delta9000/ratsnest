@@ -14,7 +14,7 @@ clk -> poly.gate
 key -> poly.voct
 
 ep = voice { notes: poly }
-ep.fm = fm { algo: dual,
+ep.fm = fm { algo: dual, vel: 0,
              ratios: [1, 1, 7, 1.002, 14, 1],
              levels: [.5, .28, .12, .45, .1, .16],
              fb: [0, 0, 0, 0, .23, 0],

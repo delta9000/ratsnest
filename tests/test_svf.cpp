@@ -168,3 +168,20 @@ TEST_CASE("svf stays bounded under fast cutoff modulation at full res") {
     for (float v : out) REQUIRE(std::abs(v) < 6.0f);
   }
 }
+
+TEST_CASE("svf starts to self-oscillate from silence, and only above the edge") {
+  const auto peak_bp = [](float cutoff, float res, int samples) {
+    auto m = find_module("svf")->create();
+    m->init(48000.0, {});
+    const float ins[4] = {0.0f, cutoff, res, 0.0f};
+    float outs[3] = {}, peak = 0.0f;
+    for (int i = 0; i < samples; ++i) {
+      m->process(ins, outs);
+      if (i >= samples - 4800) peak = std::max(peak, std::abs(outs[1]));
+    }
+    return peak;
+  };
+  CHECK(peak_bp(1000.0f, 1.0f, 7200) == doctest::Approx(1.0f).epsilon(0.1));
+  CHECK(peak_bp(55.0f, 1.0f, 96000) == doctest::Approx(1.0f).epsilon(0.1));
+  CHECK(peak_bp(1000.0f, 0.95f, 48000) == 0.0f);
+}

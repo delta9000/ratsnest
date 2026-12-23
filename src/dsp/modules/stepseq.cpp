@@ -40,18 +40,17 @@ class StepSeq final : public Module {
   }
   void process(const float* ins, float* outs) override {
     const int len = live_len(ins[2]);
-    const bool reset = reset_edge_(ins[1]);
-    const bool rising = clock_edge_(ins[0]);
-    if (reset) { index_ = -1; direction_ = 1; active_ = false; tick_ = 0; }
+    const auto now = sync_(ins[0], ins[1]);
+    if (now.reset) { index_ = -1; direction_ = 1; active_ = false; tick_ = 0; }
     clamp_index(len);
     bool trig = false, eoc = false;
     // A step longer than one tick simply counts ticks before advancing.
-    if (rising && index_ >= 0 && tick_ + 1 < step_len(index_)) ++tick_;
-    else if (rising) advance(len, trig, eoc);
+    if (now.tick && index_ >= 0 && tick_ + 1 < step_len(index_)) ++tick_;
+    else if (now.tick) advance(len, trig, eoc);
     const int current = index_ < 0 ? 0 : index_;
     outs[0] = static_cast<float>(steps_[static_cast<size_t>(current)]) + ins[3];
     outs[1] = as_gate(trig);
-    outs[2] = as_gate(active_ && (ins[0] > 0.5f || sustain(current, len)));
+    outs[2] = as_gate(active_ && (now.high || sustain(current, len)));
     outs[3] = as_gate(eoc);
     outs[4] = static_cast<float>(
         current < static_cast<int>(vels_.size()) ? vels_[static_cast<size_t>(current)] : 1.0);
@@ -59,7 +58,7 @@ class StepSeq final : public Module {
   void copy_state_from(const Module& other) override {
     const auto& o = static_cast<const StepSeq&>(other);
     rng_.carry(o.rng_); index_ = o.index_; direction_ = o.direction_; tick_ = o.tick_;
-    active_ = o.active_; clock_edge_ = o.clock_edge_; reset_edge_ = o.reset_edge_;
+    active_ = o.active_; sync_ = o.sync_;
   }
  private:
   // A live len change or a shorter note list on reload can remove our step.
@@ -127,7 +126,7 @@ class StepSeq final : public Module {
   SeededRng rng_;
   int dir_ = 0, index_ = -1, direction_ = 1, tick_ = 0;
   bool active_ = false;
-  RisingEdge clock_edge_, reset_edge_;
+  ClockReset sync_;
 };
 std::unique_ptr<Module> make() { return std::make_unique<StepSeq>(); }
 }  // namespace

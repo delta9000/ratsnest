@@ -7,7 +7,7 @@ namespace {
 
 constexpr InputInfo kIns[] = {{"a", 0.f}, {"b", 0.f}};
 constexpr const char* kOps[] = {"add", "sub", "mult", "min", "max",
-                                "abs", "clip", "wrap", "exp2", nullptr};
+                                "abs", "clip", "wrap", "exp2", "db", nullptr};
 constexpr ConfigInfo kCfg[] = {{"op", kOps}};
 constexpr OutputInfo kOuts[] = {{"out"}};
 
@@ -41,6 +41,7 @@ class MathModule final : public Module {
         break;
       }
       case 8: outs[0] = std::isfinite(a) ? std::exp2(std::clamp(a, -126.0f, 126.0f)) : 0.0f; break;
+      case 9: outs[0] = std::isfinite(a) ? db_to_linear(std::clamp(a, -240.0f, 240.0f)) : 0.0f; break;
     }
   }
 

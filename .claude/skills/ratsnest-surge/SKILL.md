@@ -49,7 +49,7 @@ apt-get install -y ./surge-xt.deb      # the CLAP lands in /usr/lib/clap
 - **Velocity is flat above about 0.2.** At the default `A Velocity > VCA Gain`
   (0 dB) velocity does nothing; at -48 dB a note rises about 8 dB from vel
   0.05 to 0.2 and no further. For accents:
-  `"A Velocity > VCA Gain=-48 dB"` in `set:` and `song.vel2 -> synth.vel : 0.2`.
+  `"A Velocity > VCA Gain=-48 dB"` in `set:`, `vel: 0` and `song.vel2 -> synth.vel : 0.2`.
   Velocity 0 releases the note. Twist engines react to velocity on their
   own (a Particle Noise held at vel 0.8 came out 10 dB under vel 0.2).
 - **Twist params are renamed per engine, so bind them by id.** Ids stay put:

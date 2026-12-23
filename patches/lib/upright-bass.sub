@@ -31,10 +31,8 @@
 # Measured, defaults, main -> out.in at unity, one held note, vel 1:
 #              E1     A1     E2     A2     D3     G3
 #   peak dBFS  -2.9   -1.9   -1.4   -1.7   -2.1   -2.7
-#   RMS, 1 s   -16.4  -15.6  -15.2  -15.0  -15.3  -16.3
-#   cents      -1.5   -1.9   -2.9   -3.7   -4.9   -6.2
-# The cents are `string`'s own flatness (a bare `string` gives the same to
-# 0.2 cents) and are not corrected here. At E1 the fundamental is the
+#   RMS, 1 s   -16.4  -15.6  -15.2  -15.0  -15.3  -16.4
+# Every note is within 0.1 cent of the pitch asked for. At E1 the fundamental is the
 # strongest partial, with the 2nd 2 dB under it and the 4th 5 dB under.
 #   - decay: -20 dB about 1.1 s after the pluck (T60 3 s); `ring` 0.35 gives
 #     a T60 of 1.6 s, 0.55 gives 5 s, 0.65 gives 7.7 s.

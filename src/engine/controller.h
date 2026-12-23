@@ -20,7 +20,7 @@ class Controller {
     bool ok = false;
     bool topology = false;
     bool deferred = false;  // valid topology edit held until a fade finishes
-    Diags errors;
+    Diags errors, warnings;
     std::vector<std::string> files;
   };
 

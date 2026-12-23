@@ -162,7 +162,7 @@ bar2_v -> bar2_s.in
 bars_lvl -> bar2_s.level
 
 # ---- bell: native FM, the album's figure ----
-bell = fm { algo: dual, ratios: [1, 3.5, 1, 1, 1, 1], levels: [0.8, 0.3, 0, 0, 0, 0],
+bell = fm { algo: dual, vel: 0, ratios: [1, 3.5, 1, 1, 1, 1], levels: [0.8, 0.3, 0, 0, 0, 0],
             t1: [0.002, 0.002], t2: [4, 1.2], l1: [1, 1], l2: [0, 0], l3: [0, 0],
             t4: [3, 1], curve: exp }
 song.gate6 -> bell.gate

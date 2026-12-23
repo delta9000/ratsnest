@@ -17,6 +17,8 @@
 //   * on_midi / on_audio_in payloads are not swept: `midi` decodes bytes into
 //     discrete state (no float arithmetic), and `extin` is a pure pass-through
 //     ring whose contents drain within one ring length.
+#include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -89,7 +91,7 @@ void sweep(const ModuleInfo& info, const Config& cfg, const std::string& label,
   const float hostile[] = {std::numeric_limits<float>::quiet_NaN(),
                            std::numeric_limits<float>::infinity(),
                            -std::numeric_limits<float>::infinity(),
-                           1e30f, -1e30f, 1e-40f /* denormal */};
+                           1e30f, -1e30f, FLT_MAX, -FLT_MAX, 1e-40f /* denormal */};
   for (size_t i = 0; i < info.inputs.size(); ++i) {
     for (float v : hostile) {
       Rig a(info, cfg);
@@ -122,22 +124,130 @@ void sweep(const ModuleInfo& info, const Config& cfg, const std::string& label,
   CHECK_MESSAGE(b.run(recover) < 0, what << ": copy_state_from (clean)");
 }
 
-}  // namespace
+// The second sweep: finite output is not enough, the module has to work again.
+// Two instances get the same musical input; one of them is fed a runaway for
+// a while. Afterwards each output's level must return to the twin's.
+constexpr int kWindow = 24000;    // 0.5 s: a whole number of test-signal periods
+constexpr int kMaxWindows = 24;   // give up 12 s after the runaway: meters and reverbs fall
+                                  // from +120 dB at their own rate, the rest take under 2 s
 
-TEST_CASE("every module recovers from hostile input") {
+bool is_audio(const std::string& n) {
+  return n == "in" || n == "in_l" || n == "in_r" || n == "side_l" || n == "side_r" ||
+         n == "a" || n == "b" || n == "left" || n == "right" ||
+         (n.size() == 3 && n.starts_with("in"));
+}
+bool is_gate(const std::string& n) {
+  return n == "gate" || n == "trig" || n == "strike" || n == "clock";
+}
+
+// Sample t of the ordinary signal on input i: sines, a 4 Hz gate, open levels.
+float ordinary(const InputInfo& in, size_t i, int t) {
+  const std::string n = in.name;
+  if (is_gate(n)) return t % 12000 < 6000 ? 1.0f : 0.0f;
+  if (n == "cv" || n.starts_with("lvl")) return 0.7f;
+  if (!is_audio(n)) return in.def;
+  const int hz = 200 + 60 * static_cast<int>(i);
+  return 0.3f * std::sin(static_cast<float>((static_cast<long>(t) * hz) % 48000) *
+                         (6.2831853f / 48000.0f));
+}
+
+enum class Runaway { Up, Down, Alternate, Grow };
+constexpr const char* kRunaway[] = {"+max", "-max", "+-max", "growing"};
+// Sample t of a runaway: pinned at either end of the finite range, flipping
+// sign every sample, or a gain-1.05 loop on its way there.
+float runaway(Runaway r, int t) {
+  const float sign = r == Runaway::Down || (r == Runaway::Alternate && t % 2) ? -1.0f : 1.0f;
+  if (r == Runaway::Grow) return static_cast<float>(std::min(std::pow(1.05, t), 3.4e38));
+  return sign * FLT_MAX;
+}
+
+// One instance on the test signal; `hit(i)` marks the inputs that run away
+// over samples [kWarm, kWarm + burst).
+struct Player {
+  const ModuleInfo& info;
+  Rig rig;
+  int t = 0;
+  Player(const ModuleInfo& i, const Config& cfg) : info(i), rig(i, cfg) {}
+  // RMS of every output over the next n samples.
+  template <typename Hit>
+  std::vector<double> play(int n, Runaway r, int burst, Hit&& hit) {
+    std::vector<double> sum(rig.outs.size(), 0.0);
+    for (int s = 0; s < n; ++s, ++t) {
+      const bool hot = t >= kWarm && t < kWarm + burst;
+      for (size_t i = 0; i < info.inputs.size(); ++i)
+        rig.ins[i] = hot && hit(i) ? runaway(r, t - kWarm) : ordinary(info.inputs[i], i, t);
+      rig.m->process(rig.ins.data(), rig.outs.data());
+      for (size_t o = 0; o < sum.size(); ++o)
+        sum[o] += static_cast<double>(rig.outs[o]) * static_cast<double>(rig.outs[o]);
+    }
+    for (double& x : sum) x = std::sqrt(x / n);
+    return sum;
+  }
+};
+
+bool same_level(double a, double b) {  // within 0.5 dB, or both under -80 dB
+  return (a < 1e-4 && b < 1e-4) || (a < b * 1.0593 && b < a * 1.0593);
+}
+
+// Not asked of a module without an audio input, nor of a `rate` or a gate:
+// oscillators, envelopes and sequencers hit with a wild clock, reset or
+// frequency carry on from another position (or random draw), which is correct
+// and changes their level. `div` and `phrase` are such sequencers: `in` is a
+// clock, and a CV they store. The finite sweep above covers them all.
+void recovers(const ModuleInfo& info, const Config& cfg, const std::string& label, bool variant) {
+  const std::string type = info.type;
+  if (type == "div" || type == "phrase" || info.outputs.empty() ||
+      std::none_of(info.inputs.begin(), info.inputs.end(),
+                   [](const InputInfo& in) { return is_audio(in.name); }))
+    return;
+  Player twin(info, cfg);
+  std::vector<std::vector<double>> want;  // the twin's levels, window by window
+  const auto none = [](size_t) { return false; };
+  const auto attempt = [&](Runaway r, int burst, const std::string& what, auto&& hit) {
+    Player p(info, cfg);
+    std::string off;
+    for (size_t w = 0; w < static_cast<size_t>(kMaxWindows); ++w) {
+      if (want.size() <= w) want.push_back(twin.play(kWindow, r, 0, none));
+      const auto got = p.play(kWindow, r, burst, hit);
+      if (w == 0) continue;  // the runaway itself
+      off.clear();
+      for (size_t o = 0; o < info.outputs.size(); ++o)
+        if (!same_level(got[o], want[w][o]))
+          off += std::string(" ") + info.outputs[o].name + "=" + std::to_string(got[o]) + "/" +
+                 std::to_string(want[w][o]);
+      if (off.empty()) return;
+    }
+    FAIL_CHECK(type << label << "." << what << " " << std::string(kRunaway[static_cast<int>(r)])
+                         << ": level never came back (got/twin):" << off);
+  };
+  for (const Runaway r : {Runaway::Up, Runaway::Down, Runaway::Alternate, Runaway::Grow})
+    attempt(r, 12000, "all audio", [&](size_t i) { return is_audio(info.inputs[i].name); });
+  if (variant) return;  // the controls once, on the default setup
+  for (const Runaway r : {Runaway::Down, Runaway::Alternate})
+    for (size_t k = 0; k < info.inputs.size(); ++k) {
+      const std::string name = info.inputs[k].name;
+      if (name != "rate" && !is_gate(name))
+        attempt(r, 2000, name, [k](size_t i) { return i == k; });
+    }
+}
+
+// Calls fn(info, config, label, is_variant) for every module: bare, with its
+// file or song, and once per value of each enum config.
+template <typename Fn>
+void for_each_setup(Fn&& fn) {
   const std::string wav = short_wav();
   for (const ModuleInfo* info : all_modules()) {
-    sweep(*info, {}, "");
+    fn(*info, Config{}, std::string(), false);
     Config base;
     if (info->config("file") != nullptr && std::string(info->type) != "rec") {
       base.emplace_back("file", ConfigValue{wav, 0.0, {}, false});
-      sweep(*info, base, "[file]");
+      fn(*info, base, std::string("[file]"), false);
     }
     // The tracker's song arrives as `text` (the loader embeds the .trk).
     if (info->config("text") != nullptr) {
       Config song;
       song.emplace_back("text", ConfigValue{kTrkFixture, 0.0, {}, false});
-      sweep(*info, song, "[text]");
+      fn(*info, song, std::string("[text]"), false);
     }
     // Each enum value selects a different code path (wave, model, mode...).
     for (const ConfigInfo& c : info->configs) {
@@ -145,10 +255,23 @@ TEST_CASE("every module recovers from hostile input") {
       for (const char* const* e = c.enum_vals; *e != nullptr; ++e) {
         Config cfg = base;
         cfg.emplace_back(c.name, ConfigValue{*e, 0.0, {}, false});
-        sweep(*info, cfg, std::string("[") + c.name + "=" + *e + "]",
-              kRecoverShort);
+        fn(*info, cfg, std::string("[") + c.name + "=" + *e + "]", true);
       }
     }
   }
   std::filesystem::remove(wav);
+}
+
+}  // namespace
+
+TEST_CASE("every module recovers from hostile input") {
+  for_each_setup([](const ModuleInfo& info, const Config& cfg, const std::string& label,
+                    bool variant) {
+    sweep(info, cfg, label, variant ? kRecoverShort : kRecover);
+  });
+}
+
+TEST_CASE("every module works again after a feedback runaway") {
+  for_each_setup([](const ModuleInfo& info, const Config& cfg, const std::string& label,
+                    bool variant) { recovers(info, cfg, label, variant); });
 }

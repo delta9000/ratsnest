@@ -50,9 +50,8 @@ class Tracker final : public Module {
     due_.fill(kNotDue);
   }
   void process(const float* in, float* out) override {
-    const bool reset = reset_edge_(in[1]);
-    const bool tick = clock_edge_(in[0]);
-    measure(tick);
+    const auto [tick, reset, late, high] = sync_(in[0], in[1]);
+    measure(tick && !late);
     if (song_.length() == 0) return std::fill(out, out + kSongOut + 6, 0.0f);
     if (reset) rewind(in[2]);
     bool step_trig = false, wrapped = false;
@@ -72,8 +71,7 @@ class Tracker final : public Module {
   // shows the edited row at once; what is still ahead in the row plays.
   void copy_state_from(const Module& other) override {
     const auto& o = static_cast<const Tracker&>(other);
-    clock_edge_ = o.clock_edge_;
-    reset_edge_ = o.reset_edge_;
+    sync_ = o.sync_;
     gate_ = o.gate_;
     mute_ = o.mute_;
     ended_ = o.ended_;
@@ -272,7 +270,7 @@ class Tracker final : public Module {
   std::array<int, io::kTrkTracks> due_{};  // the sample of the row each next hits on
   int soon_ = kNotDue;  // no later than the first of due_
   std::array<bool, io::kTrkTracks> gate_{}, mute_{};
-  RisingEdge clock_edge_, reset_edge_;
+  ClockReset sync_;
 };
 std::unique_ptr<Module> make() { return std::make_unique<Tracker>(); }
 }  // namespace
