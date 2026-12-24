@@ -30,6 +30,9 @@ working patch that matches a file in `patches/tutorial/`.
 - [Arrange and mix a song](how-to/arrange-and-mix-a-song.md): a form
   tracker for section levels, channel strips, kick ducking, sends, a keyed
   master.
+- [Place sounds around you](how-to/place-sounds-around-you.md): 3D sound on
+  headphones, close to the ear, a whole mix on a stage, your own ears, any
+  set of speakers.
 - [Perform a piece in scenes](how-to/perform-with-scenes.md): sections you
   jump between live, on the bar.
 - [Write a subpatch](how-to/write-a-subpatch.md): turn a voice into a
@@ -70,6 +73,8 @@ working patch that matches a file in `patches/tutorial/`.
   expansion, the graph, hot-reload, the audio thread.
 - [Sound quality](explanation/audio-quality.md): headroom, true peak,
   aliasing, sample-rate independence, the render baseline.
+- [Spatial sound](explanation/spatial.md): how a direction and a distance
+  become two ear signals, and what the model leaves out.
 - [The tracker](explanation/tracker.md): why songs live in a `.trk` file.
 - [Patch craft](explanation/patch-craft.md): hard-won lessons about patches
   that measure well and sound wrong.

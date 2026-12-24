@@ -1,0 +1,27 @@
+# surround -- the same stage on speakers instead of headphones: a square of
+# four, front left, front right, rear left, rear right. `render` writes a
+# four-channel WAV and `play` opens four outputs. Any other set works the same
+# way: list where your speakers stand in `speakers` and cable that many
+# channels (docs/how-to/place-sounds-around-you.md, "Play it on speakers").
+
+clk = clock { bpm: 96 }
+pulse = noise { color: pink, seed: 2 }
+env = func { rise: 0.003, fall: 0.16, curve: exp }
+clk -> env.trig
+knock = vca { gain: 0 }
+pulse -> knock.in
+env -> knock.cv
+orbit = lfo { freq: 10s, wave: saw }
+
+low = vco { freq: 55hz, wave: tri }
+high = vco { freq: 165hz, wave: tri }
+turn = lfo { freq: 47s }
+
+room = stage { speakers: [-45, 45, -135, 135], decay: 0.6,
+               dist1: 1.5, az2: -30, dist2: 2, az3: 150, dist3: 2, el3: 30 }
+knock -> room.in1 : 0.7
+orbit -> room.az1 : 180
+low -> room.in2 : 0.25
+high -> room.in3 : 0.15
+turn -> room.turn : 40
+room.ch[1, 2, 3, 4] -> out.ch[1, 2, 3, 4]

@@ -357,6 +357,16 @@ class Compiler {
 
 }  // namespace
 
+size_t channel_count(const Graph& g) {
+  const auto n = static_cast<size_t>(g.out_node);
+  size_t count = 2;
+  for (const Cable& c : g.in_cables[n])
+    count = std::max(count, std::max(static_cast<size_t>(c.dst_in) + 1, dsp::kFirstChannel) - dsp::kFirstChannel);
+  for (size_t c = count; c < dsp::kMaxChannels; ++c)
+    if (g.nodes[n].input_base[dsp::kFirstChannel + c] != 0.0f) count = c + 1;
+  return count;
+}
+
 std::vector<std::string> module_types() {
   std::vector<std::string> v;
   for (const auto* m : dsp::all_modules()) v.emplace_back(m->type);

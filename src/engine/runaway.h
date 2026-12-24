@@ -13,7 +13,11 @@ class Runaway {
   static constexpr float kLimit = 100.0f;
 
   // Engine::process, watching the result until it first passes the limit.
-  void process(Engine& e, float* left, float* right, size_t frames);
+  void process(Engine& e, float* const* out, size_t channels, size_t frames);
+  void process(Engine& e, float* left, float* right, size_t frames) {
+    float* const out[] = {left, right};
+    process(e, out, 2, frames);
+  }
   // What happened, when and through which nodes; "" if nothing did.
   const std::string& message() const { return message_; }
 

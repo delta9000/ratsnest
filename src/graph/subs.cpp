@@ -771,7 +771,7 @@ void expand_in(Ctx& ctx, dsl::PatchAst& ast, const std::string& dir,
 // name, or under ~/, and a `rec` writes its own from the working directory.
 bool loads_path(const dsl::ModuleDecl& m, const std::string& s) {
   if (m.type == "plugin") return s.find('/') != std::string::npos && !s.starts_with("~/");
-  return (m.type == "sampler" || m.type == "grains") && !s.empty();
+  return (m.type == "sampler" || m.type == "grains" || m.type == "place" || m.type == "stage") && !s.empty();
 }
 
 // Sample paths in older patches started at the working directory. Prefer

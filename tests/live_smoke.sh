@@ -156,6 +156,15 @@ else
   bad "no line:col error for the bad save"
 fi
 
+printf 'osc = vco { freq: 330hz }\nosc -> out.ch3 : 0.5\nosc -> out.ch4 : 0.5\n' >"$patch"
+if wait_for 5 grep -q "now playing 4 channels" "$work/play.log" && wait_for 5 linked; then
+  pass "a save with four channels reopens the output"
+else
+  bad "four channels never opened"
+fi
+sleep 0.5
+check "rear channels reach a stereo sink, mixed down" 0.1 0.6 330
+
 kill -INT "$play"
 if wait "$play"; then pass "Ctrl-C exits cleanly"; else bad "play exited $? on Ctrl-C"; fi
 

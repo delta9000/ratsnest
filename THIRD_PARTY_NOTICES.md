@@ -428,3 +428,16 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## MIT KEMAR HRTF measurements — free use, citation requested
+
+`src/dsp/hrtf_table.inc` is computed from these measurements by
+`tools/hrtf.py` (what was changed: `docs/attribution.md`).
+
+> This HRTF data is Copyright 1994 by the MIT Media Lab. It is provided
+> without any usage restrictions.
+
+The authors ask to be cited when the data is used for research or commercial
+applications: Bill Gardner and Keith Martin, "HRTF Measurements of a KEMAR
+Dummy-Head Microphone", MIT Media Lab Perceptual Computing Technical Report
+#280, May 1994. Terms: https://sound.media.mit.edu/resources/KEMAR/hrtfdoc.txt

@@ -1,5 +1,6 @@
 #include "engine/runaway.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -37,10 +38,12 @@ std::string trace(const Engine& e) {
 
 // A sample at a time, so the outputs traced are those that passed the limit:
 // a loop overflows, and is zeroed by the engine's guard, soon after.
-void Runaway::process(Engine& e, float* left, float* right, size_t frames) {
+void Runaway::process(Engine& e, float* const* out, size_t channels, size_t frames) {
+  std::array<float*, dsp::kMaxChannels> at{};
   for (size_t i = 0; i < frames; ++i, ++done_) {
-    e.process(left + i, right + i, 1);
-    if (std::max(std::abs(left[i]), std::abs(right[i])) < kLimit || !message_.empty()) continue;
+    for (size_t c = 0; c < channels; ++c) at[c] = out[c] + i;
+    e.process(at.data(), channels, 1);
+    if (!message_.empty() || std::all_of(at.data(), at.data() + channels, [](const float* v) { return std::abs(*v) < kLimit; })) continue;
     char when[64];
     std::snprintf(when, sizeof when, "the mix runs away: past +40 dBFS at %.3f s",
                   static_cast<double>(done_) / e.sample_rate());

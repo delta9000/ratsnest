@@ -189,6 +189,13 @@ bool same_level(double a, double b) {  // within 0.5 dB, or both under -80 dB
   return (a < 1e-4 && b < 1e-4) || (a < b * 1.0593 && b < a * 1.0593);
 }
 
+// `az9`..`az16`: the same code as `az1`..`az8`, which the sweep of one input
+// at a time leaves out to stay quick.
+bool late_in_bank(const std::string& name) {
+  const size_t digits = name.find_last_not_of("0123456789") + 1;
+  return digits < name.size() && std::stoi(name.substr(digits)) > 8;
+}
+
 // Not asked of a module without an audio input, nor of a `rate` or a gate:
 // oscillators, envelopes and sequencers hit with a wild clock, reset or
 // frequency carry on from another position (or random draw), which is correct
@@ -226,7 +233,7 @@ void recovers(const ModuleInfo& info, const Config& cfg, const std::string& labe
   for (const Runaway r : {Runaway::Down, Runaway::Alternate})
     for (size_t k = 0; k < info.inputs.size(); ++k) {
       const std::string name = info.inputs[k].name;
-      if (name != "rate" && !is_gate(name))
+      if (name != "rate" && !is_gate(name) && !late_in_bank(name))
         attempt(r, 2000, name, [k](size_t i) { return i == k; });
     }
 }
@@ -239,7 +246,9 @@ void for_each_setup(Fn&& fn) {
   for (const ModuleInfo* info : all_modules()) {
     fn(*info, Config{}, std::string(), false);
     Config base;
-    if (info->config("file") != nullptr && std::string(info->type) != "rec") {
+    // `place` and `stage` want a head table; this file leaves them as they are.
+    const std::string type = info->type;
+    if (info->config("file") != nullptr && type != "rec" && type != "place" && type != "stage") {
       base.emplace_back("file", ConfigValue{wav, 0.0, {}, false});
       fn(*info, base, std::string("[file]"), false);
     }

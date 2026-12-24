@@ -1,3 +1,4 @@
+#include <vector>
 #include <doctest/doctest.h>
 #include "dsp/modules.h"
 
@@ -49,9 +50,9 @@ TEST_CASE("out module mixes 'in' into both sides and applies level") {
   const ModuleInfo* info = find_module("out");
   auto m = info->create();
   m->init(48000.0, {});
-  float ins[4] = {0.5f, 0.25f, 0.0f, 0.5f};  // in, left, right, level
-  float outs[2];
-  m->process(ins, outs);
+  std::vector<float> ins(info->inputs.size(), 0.0f), outs(info->outputs.size());
+  ins[0] = 0.5f, ins[1] = 0.25f, ins[2] = 0.0f, ins[3] = 0.5f;  // in, left, right, level
+  m->process(ins.data(), outs.data());
   CHECK(outs[0] == doctest::Approx(0.375f));  // (0.25 + 0.5) * 0.5
   CHECK(outs[1] == doctest::Approx(0.25f));   // (0.0  + 0.5) * 0.5
 }

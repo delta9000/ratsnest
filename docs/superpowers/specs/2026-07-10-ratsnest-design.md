@@ -219,6 +219,13 @@ bridge. See `docs/reference/modules.md` for behavior.)
 | `clipper` | oversampled stereo clipper | hard/soft (tanh) oversampled clipping, 4x polyphase allpass IIR half-band oversampling, dry-delay latency alignment |
 | `limiter` | lookahead peak limiter | fixed 2.0 ms lookahead, peak-hold of required gain reduction, release, box-filter attack across the whole lookahead |
 
+### Spatial sound (+2)
+
+| Module | Role | Notes |
+|---|---|---|
+| `place` | one source round the head, for headphones | ins `in` `az` `el` `dist` · outs `l` `r` `room`; measured KEMAR filters, computed interaural time, sphere near field |
+| `stage` | the final mix as a place | 16 sources, one room, `width`/`depth`/`turn`; headphones on `l` `r`, any speaker layout on `ch1..ch16`. `out` takes `ch1..ch16`; see `docs/explanation/spatial.md` |
+
 ### Phase 6 — granular (+1)
 
 | Module | Role | Notes |
