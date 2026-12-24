@@ -10,7 +10,13 @@ namespace ms::engine {
 class Engine {
  public:
   explicit Engine(std::unique_ptr<graph::Graph> g);
-  void process(float* left, float* right, size_t frames);
+  // Fills `channels` buffers; those past the patch's own are silent.
+  void process(float* const* out, size_t channels, size_t frames);
+  void process(float* left, float* right, size_t frames) {
+    float* const out[] = {left, right};
+    process(out, 2, frames);
+  }
+  size_t channels() const { return channels_; }  // the patch's own, at least 2
   bool finish();  // non-RT: flush every recorded take and report failures
   double sample_rate() const { return g_->sample_rate; }
 
@@ -81,7 +87,8 @@ class Engine {
   std::vector<Step> steps_;        // one per node, in schedule order
   std::vector<FlatCable> cables_;  // grouped by destination node
   std::vector<float*> guarded_;    // outputs that are read, grouped by node
-  size_t out_index_ = 0;           // flat outs_ index of the out node's left
+  size_t out_index_ = 0;           // flat outs_ index of the out node's first channel
+  size_t channels_ = 2;
   std::array<Glide, kMaxGlides> glides_{};
   size_t n_glides_ = 0;
 };

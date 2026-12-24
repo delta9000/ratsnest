@@ -102,7 +102,8 @@ plain chord tone is spelled as its source is.
 ratsnest render patches/first.patch -d 10s -o take.wav --stats
 ```
 
-Offline render to a stereo WAV. No audio device needed. Rendering is
+Offline render to a WAV, stereo unless the patch
+cables [more channels](#more-than-two-channels). No audio device needed. Rendering is
 deterministic: the same patch, options and seeds give the same bytes
 (plugins hosted through `plugin` may not).
 
@@ -203,6 +204,25 @@ x.patch: warning: the mix runs away: past +40 dBFS at 0.002 s; the loop v -> v h
 Float output is never clipped. Put a `clipper` or `limiter` in the patch
 when peak control is part of the sound.
 
+### More than two channels
+
+A patch that cables `out.ch3` or higher has as many channels as the highest
+one cabled, up to 16. `render` writes them all to one WAV, and `--stats` measures
+them together: the peak is the loudest channel's, and loudness adds every channel at
+equal weight. `play` opens that many outputs, shows a dB figure for each,
+and reopens the device when a save changes the number.
+
+Two, four, six and eight channels are labelled for the usual layouts, in WAV order.
+Any other number is numbered, not named, and PipeWire is told not to mix it
+down.
+
+| Channels | `ch1`.. in order |
+|---|---|
+| 2 | front left, front right |
+| 4 | front left, front right, rear left, rear right |
+| 6 | front left, front right, centre, LFE, rear left, rear right |
+| 8 | front left, front right, centre, LFE, rear left, rear right, side left, side right |
+
 ## `play`
 
 ```sh
@@ -217,7 +237,7 @@ Live output through PipeWire, with hot-reload.
 | `--rate <hz>` | `48000` | Graph sample rate. A warning prints if the device runs at another rate. |
 | `--watch <mod[.port]>` | | Show that signal's current value in the status line. |
 
-The status line shows a peak meter per side, the xrun count, and the
+The status line shows a peak meter per side (a dB figure per channel past two), the xrun count, and the
 watched value. `play` also opens a PipeWire MIDI input port
 (`ratsnest-midi`) that feeds every `midi` module, and an audio capture
 stream (`ratsnest-capture`) that feeds every `extin`. If either cannot be

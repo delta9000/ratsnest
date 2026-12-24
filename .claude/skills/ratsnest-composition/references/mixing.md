@@ -107,6 +107,12 @@ Techniques that work:
 - **Check `stereo.corr`.** Route the master through a `stereo` and `scope` its
   `corr` output. Below 0 means phase problems in mono.
 
+Beyond left and right: `stage` places up to 16 parts by direction, height and
+distance for headphones or any speakers, `place` does one. Keep kick and bass
+near `az: 0`; let one or two parts come close (`dist` 0.12–0.3) and leave the
+rest at 1.5–4 m, or nothing reads as close. Level does not rise inside 1 m by
+default, so automate `dist` freely. See `docs/how-to/place-sounds-around-you.md`.
+
 ## The mix bus order
 
 ```text

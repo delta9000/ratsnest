@@ -1,10 +1,11 @@
 #pragma once
 #include <cstddef>
 #include <memory>
+#include <vector>
 
 namespace ms::io {
 
-// Programme loudness of a stereo take, measured offline (never RT).
+// Programme loudness of a take, measured offline (never RT).
 // ITU-R BS.1770-4: K-weighting, 400 ms blocks on a 100 ms hop, absolute gate
 // -70 LUFS, relative gate -10 LU. EBU Tech 3342 loudness range: 3 s
 // short-term windows on a 100 ms hop, gates -70 LUFS and -20 LU, the spread
@@ -20,9 +21,11 @@ struct Loudness {
 // Incremental BS.1770 measurement for offline block rendering.
 class LoudnessMeter {
  public:
-  explicit LoudnessMeter(double rate);
+  // Past two channels every one weighs the same: the standard's extra 1.5 dB
+  // for surrounds depends on where a speaker stands, which a file cannot say.
+  explicit LoudnessMeter(double rate, size_t channels = 2);
   ~LoudnessMeter();
-  void add(float left, float right);
+  void add(const float* frame);  // one sample per channel
   Loudness finish();
  private:
   struct State;

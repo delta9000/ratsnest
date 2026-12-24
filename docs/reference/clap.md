@@ -116,6 +116,7 @@ copies `ratsnest.clap` to `~/.clap/`. `-DRATSNEST_CLAP=OFF` skips building it.
   in the same block (no added latency), whatever the block size.
 - **Audio out.** `out.l` / `out.r`, unclipped float, as `render` writes it.
   The DAW mixes in float; keep a limiter in the patch if it can run hot.
+  The plugin is stereo: `out.ch3` and up are not played.
 - **Sample rate.** The patch compiles at the host's rate on activation.
 
 

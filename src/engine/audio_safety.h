@@ -12,11 +12,8 @@ inline float clamp_device_sample(float x) {
   return std::clamp(x, -1.0f, 1.0f);
 }
 
-inline void clamp_device_buffer(float* left, float* right, std::size_t frames) {
-  for (std::size_t i = 0; i < frames; ++i) {
-    left[i] = clamp_device_sample(left[i]);
-    right[i] = clamp_device_sample(right[i]);
-  }
+inline void clamp_device_buffer(float* channel, std::size_t frames) {
+  for (std::size_t i = 0; i < frames; ++i) channel[i] = clamp_device_sample(channel[i]);
 }
 
 }  // namespace ms::engine

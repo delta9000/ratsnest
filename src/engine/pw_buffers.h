@@ -24,22 +24,23 @@
 
 namespace ms::engine::pw {
 
-// --- Playback: two planar float planes --------------------------------------
+// --- Playback: planar float, a plane per channel --------------------------------------
 
 // Frames to render into a playback buffer: what PipeWire asked for (all of
-// it when it asked for 0), bounded by the smaller plane. 0 when either plane
-// is missing.
-inline uint32_t playback_frames(const spa_buffer& buf, uint64_t requested) {
-  if (buf.n_datas < 2 || buf.datas[0].data == nullptr || buf.datas[1].data == nullptr) return 0;
-  const uint32_t cap = std::min(buf.datas[0].maxsize, buf.datas[1].maxsize) /
-                       static_cast<uint32_t>(sizeof(float));
+// it when it asked for 0), bounded by the smallest plane. 0 when a plane is
+// missing.
+inline uint32_t playback_frames(const spa_buffer& buf, uint64_t requested, uint32_t channels = 2) {
+  if (buf.n_datas < channels) return 0;
+  uint32_t cap = UINT32_MAX;
+  for (uint32_t c = 0; c < channels; ++c)
+    cap = std::min(cap, buf.datas[c].data == nullptr ? 0u : buf.datas[c].maxsize / static_cast<uint32_t>(sizeof(float)));
   const uint64_t want = requested != 0 ? requested : cap;
   return static_cast<uint32_t>(std::min<uint64_t>(want, cap));
 }
 
-// Marks both planes as holding `frames` floats from offset 0.
-inline void mark_planes(spa_buffer& buf, uint32_t frames) {
-  for (uint32_t c = 0; c < 2; ++c) {
+// Marks the planes as holding `frames` floats from offset 0.
+inline void mark_planes(spa_buffer& buf, uint32_t frames, uint32_t channels = 2) {
+  for (uint32_t c = 0; c < channels; ++c) {
     buf.datas[c].chunk->offset = 0;
     buf.datas[c].chunk->stride = static_cast<int32_t>(sizeof(float));
     buf.datas[c].chunk->size = frames * static_cast<uint32_t>(sizeof(float));

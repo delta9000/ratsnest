@@ -20,8 +20,9 @@ Engine::Engine(std::unique_ptr<graph::Graph> g) : g_(std::move(g)) {
     if (n.info->wants_audio_in) g_->audio_in_nodes.push_back(static_cast<int>(ni));
   }
   outs_.assign(total, 0.0f);
+  channels_ = graph::channel_count(*g_);
   // Only outputs the graph reads get the per-sample finite guard: cable
-  // sources and the out node's pair. An unread output feeds nothing, and
+  // sources and the channels the patch plays. An unread output feeds nothing, and
   // output_value guards it when someone looks.
   std::vector<bool> read(total, false);
   for (const auto& into : g_->in_cables)
@@ -45,7 +46,7 @@ Engine::Engine(std::unique_ptr<graph::Graph> g) : g_(std::move(g)) {
     st.outs = outs_.data() + out_offset_[ni];
     st.guard_begin = guarded_.size();
     for (size_t o = 0; o < n.info->outputs.size(); ++o)
-      if (read[out_offset_[ni] + o] || static_cast<int>(ni) == g_->out_node)
+      if (read[out_offset_[ni] + o] || (static_cast<int>(ni) == g_->out_node && o < channels_))
         guarded_.push_back(st.outs + o);
     st.guard_end = guarded_.size();
     st.cable_begin = cables_.size();
@@ -65,7 +66,9 @@ Engine::Engine(std::unique_ptr<graph::Graph> g) : g_(std::move(g)) {
   out_index_ = out_offset_[static_cast<size_t>(g_->out_node)];
 }
 
-void Engine::process(float* left, float* right, size_t frames) {
+void Engine::process(float* const* out, size_t channels, size_t frames) {
+  const size_t live = std::min(channels, channels_);
+  for (size_t c = live; c < channels; ++c) std::fill_n(out[c], frames, 0.0f);
   const float* const outs = outs_.data();
   const FlatCable* const cables = cables_.data();
   float* const* const guarded = guarded_.data();
@@ -78,8 +81,7 @@ void Engine::process(float* left, float* right, size_t frames) {
       for (size_t o = st.guard_begin; o < st.guard_end; ++o)
         if (!std::isfinite(*guarded[o])) *guarded[o] = 0.0f;
     }
-    left[f]  = outs[out_index_];
-    right[f] = outs[out_index_ + 1];
+    for (size_t c = 0; c < live; ++c) out[c][f] = outs[out_index_ + c];
   }
 }
 

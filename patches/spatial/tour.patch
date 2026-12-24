@@ -1,0 +1,32 @@
+# tour -- a listening test for headphones: one shaker visits eight places,
+# eight taps each, sixteen seconds round. In order: ahead, right, behind,
+# left, overhead, four metres ahead, at the right ear, at the left ear.
+# If ahead and behind swap for you, that is normal: the built-in head is not
+# yours (docs/how-to/place-sounds-around-you.md, "Use your own ears").
+
+clk = clock { bpm: 240 }
+bar = div { by: 8 }
+clk -> bar.in
+
+shake = noise { color: white, seed: 3 }
+body = svf { cutoff: 2600, res: 0.25 }
+hit = func { rise: 0.002, fall: 0.07, curve: exp }
+tap = vca { gain: 0 }
+shake -> body.in
+clk -> hit.trig
+body.bp -> tap.in
+hit -> tap.cv
+
+az   = stepseq { steps: [0, 90, 180, -90, 0, 0, 90, -90] }
+el   = stepseq { steps: [0, 0, 0, 0, 90, 0, 0, 0] }
+dist = stepseq { steps: [1.2, 1.2, 1.2, 1.2, 1.2, 4, 0.13, 0.13] }
+bar -> az.clock
+bar -> el.clock
+bar -> dist.clock
+
+s = stage { dist1: 0, room: 0.4 }
+tap -> s.in1 : 0.8
+az -> s.az1
+el -> s.el1
+dist -> s.dist1
+s.[l, r] -> out.[left, right]

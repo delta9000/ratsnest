@@ -38,6 +38,9 @@ struct Graph {
   std::vector<int> audio_in_nodes;
 };
 
+// How many channels the patch plays: 2, or up to the highest `out.chN` in use.
+size_t channel_count(const Graph& g);
+
 struct CompileResult {
   std::unique_ptr<Graph> graph;
   Diags errors;

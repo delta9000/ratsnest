@@ -108,6 +108,10 @@ struct ModuleInfo {
   const ConfigInfo* config(std::string_view name) const;
 };
 
+// The `out` module's channels: input `ch1` is number kFirstChannel, and its
+// outputs are the channels in order.
+inline constexpr size_t kMaxChannels = 16, kFirstChannel = 4;
+
 const ModuleInfo* find_module(std::string_view type);
 std::span<const ModuleInfo* const> all_modules();
 

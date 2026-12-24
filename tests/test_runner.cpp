@@ -161,7 +161,7 @@ TEST_CASE("meters report a decaying peak") {
   REQUIRE(run.push(swap_cmd(make_engine(kDcOne))));
   float l[256], r[256];
   run.render(l, r, 256);
-  CHECK(run.peak_l() == doctest::Approx(1.0f).epsilon(0.02));
+  CHECK(run.peak(0) == doctest::Approx(1.0f).epsilon(0.02));
 }
 
 TEST_CASE("threaded stress: commands pushed while rendering (run under san)") {

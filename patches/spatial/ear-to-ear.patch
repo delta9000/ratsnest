@@ -1,0 +1,61 @@
+# ear-to-ear -- close listening on headphones: a soft brush at each ear in
+# turn, small wooden taps wandering round the head at arm's length, a slow
+# low hum far off. Quiet on purpose; play it quietly.
+#
+# Each close source is one `place` (`dist` is metres from the middle of the
+# head, so 0.12 is about 3 cm from the ear). Nothing in it is loud: near is
+# made by the bass split between the ears and by how little room there is.
+
+# ---- the brush: strokes of dark noise, right ear then left ----
+stroke = clock { bpm: 26 }
+side = div { by: 2 }
+stroke -> side.in
+sweep = func { rise: 0.75, fall: 1.1 }
+stroke -> sweep.trig
+bristle = noise { color: pink, seed: 5 }
+flutter = random { rate: 23hz, seed: 8 }
+brush = svf { cutoff: 700, res: 0.1 }
+soft = svf { cutoff: 5200 }
+touch = vca { gain: 0, response: exp }
+bristle -> brush.in
+sweep -> brush.cutoff : 2200          # brighter in the middle of a stroke
+brush.bp -> soft.in
+soft.lp -> touch.in
+sweep -> touch.cv : 0.85
+flutter -> touch.cv : 0.05
+
+flip = stepseq { steps: [1, -1] }     # which ear
+stroke -> flip.clock
+arc = math { op: mult }               # each stroke runs from the cheek back
+sweep -> arc.a
+flip -> arc.b
+near = place { dist: 0.12 }
+touch -> near.in : 1.6
+flip -> near.az : 60
+arc -> near.az : 45
+sweep -> near.el : 25
+
+# ---- taps: dry wood, somewhere else each time ----
+when = dust { rate: 1.6hz, seed: 12 }
+wood = modal { modes: 12, freq: 620hz, structure: 0.42, damping: 0.22, brightness: 0.45 }
+drift = random { rate: 0.6hz, seed: 21 }
+when.trig -> wood.strike
+drift.stepped -> wood.v_oct : 0.35
+where = random { rate: 0.09hz, seed: 33 }
+round = stage { dist1: 0.4, dist2: 5, az2: 160, room: 0.35, size: [3, 4, 2.4], decay: 0.25 }
+wood -> round.in1 : 0.16
+where -> round.az1 : 170
+drift -> round.el1 : 30
+
+# ---- a hum behind, across the room ----
+hum = vco { freq: 82.4hz, wave: tri }
+hum5 = vco { freq: 123.8hz, wave: sine }
+swell = lfo { freq: 19s }
+bed = vca { gain: 0.35 }
+hum -> bed.in : 0.2
+hum5 -> bed.in : 0.12
+swell -> bed.gain : 0.12
+bed -> round.in2 : 0.35
+
+near.[l, r] -> round.[in_l, in_r]     # one level for all of it
+round.[l, r] -> out.[left, right] : 0.8

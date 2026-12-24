@@ -19,7 +19,7 @@ machine-readable interface of any module, run `ratsnest describe <type>`
 | Tone/dynamics | `vca`, `adsr`, `func`, `lpg`, `svf`, `ladder`, `fold`, `drive`, `overdrive`, `crush` |
 | Routing | `math`, `xfade`, `mix`, `logic`, `switch`, `sh`, `quant`, `retune`, `follow` |
 | Sequencing | `transport`, `scene`, `phrase`, `clock`, `div`, `euclid`, `bern`, `turing`, `stepseq`, `tracker`, `tempo`, `alloc`, `chord`, `midi` |
-| Effects/I/O | `channel`, `clipper`, `saturate`, `compressor`, `gate`, `transient`, `crossover`, `dcblock`, `delay`, `echo`, `eq`, `grains`, `limiter`, `reverb`, `chorus`, `phaser`, `soundboard`, `scope`, `stereo`, `rec`, `extin`, `plugin`, `out` |
+| Effects/I/O | `channel`, `clipper`, `saturate`, `compressor`, `gate`, `transient`, `crossover`, `dcblock`, `delay`, `echo`, `eq`, `grains`, `limiter`, `reverb`, `chorus`, `phaser`, `soundboard`, `scope`, `stereo`, `place`, `stage`, `rec`, `extin`, `plugin`, `out` |
 
 ## Clocks and resets
 
@@ -45,7 +45,15 @@ Typical use: `env -> amp.cv` with base gain zero.
 `o = out {}` is just another node, and `check` warns that nothing reaches the
 output). Inputs `in` 0 (both channels), `left` 0, `right` 0, `level` 1; engine outputs
 `l`, `r`. It sums mono into each side and applies level. Example:
-`mix.out_l -> out.left`, `mix.out_r -> out.right`. Graph output and float WAVs
+`mix.out_l -> out.left`, `mix.out_r -> out.right`.
+
+For more than two channels, cable to `ch1`..`ch16` (each 0 unpatched). `ch1`
+and `ch2` are the left and right channels and add to `left` and `right`. The
+highest one cabled sets how many channels `render` writes and `play` opens;
+with none past `ch2` it is stereo. `ch3`..`ch16` are also engine outputs.
+Channel order and names are in the [CLI reference](cli.md#more-than-two-channels).
+
+Graph output and float WAVs
 preserve finite values beyond ±1; use an explicit limiter for peak control.
 Only the live audio-device boundary clips to ±1. Internal sums are not normalized.
 A cable loop with gain over 1 grows to the limit of a float. Modules with
@@ -846,6 +854,97 @@ outputs `out_l`, `out_r`, `mid`, `side`, `corr`. A stereo field utility.
 *   `mid` / `side`: Outputs the mid and side components of the balanced output signal.
 *   `corr`: Output. Real-time stereo correlation value between `-1.0` (fully out
     of phase) and `1.0` (identical in phase), accumulated using a 300 ms exponential window.
+
+## `place`
+
+`place { az: 90, dist: 0.3 }` — puts one mono sound somewhere around the
+listener's head, for headphones. Inputs `in` 0, `az` 0, `el` 0, `dist` 1;
+outputs `l`, `r`, `room`. For a whole mix, speakers or a room, use
+[`stage`](#stage); the guide is
+[Place sounds around you](../how-to/place-sounds-around-you.md).
+
+*   `az`: degrees round the head. 0 is ahead, 90 the right ear, -90 the left,
+    180 behind. It wraps, so a rising ramp circles clockwise for ever.
+*   `el` (clamped `-90..90`): degrees up. 90 is overhead. The built-in
+    measurements stop at -40; below that a source keeps its -40 tone and moves
+    only in time between the ears.
+*   `dist` (clamped `0.1..100`): metres from the middle of the head. The ear is
+    at about 0.08, so 0.12 is a few centimetres from it.
+*   `l`, `r`: what each ear hears. No room: `place` alone sounds dry and close.
+*   `room`: `in` at the level a shared reverb should get. It stays put as a
+    source moves away while `l` and `r` fall, and falls as one comes inside
+    1 m. Cable it to a reverb or to `stage.room_in`.
+*   `rolloff` (config, `0..2`, default 1): level beyond 1 m falls as
+    `dist^-rolloff`. 1 halves it for each doubling, as in the open air; 0 keeps
+    the level fixed.
+*   `approach` (config, `0..2`, default 0): how much of the natural rise inside
+    1 m to keep. At 0 the nearer ear stays as loud as it was at 1 m and the
+    farther ear and the room fall away instead, so close does not mean loud.
+    At 1 it is physical: almost 30 dB louder at 0.12 m than at 1 m.
+*   `doppler` (config, `off`/`on`, default `off`): with `on`, sound takes
+    `dist / 343` seconds to arrive, so moving sources bend in pitch and a jump
+    in `dist` chirps.
+*   `file` (config): a head table made by `tools/hrtf.py`, for ears other than the
+    built-in ones. Relative to the patch. A file that is not such a
+    table prints a warning and the built-in head is used.
+*   `head` (config, cm, default 8): head radius, which sets the time between
+    the ears. Give the one `tools/hrtf.py` prints for your table.
+
+Every input can be modulated at audio rate, but a place is taken up every
+32 samples at 48 kHz (0.67 ms) and glided to in between. A sound directly to
+one side reaches the far ear 0.65 ms late. Delay through the module is 8
+samples plus 0.23 ms.
+
+## `stage`
+
+`stage { az1: -30, dist1: 2, az2: 90, dist2: 0.2 }` — the final mix as a
+place: up to 16 mono sources round the listener in one room, for headphones
+and, if you list some, for any set of loudspeakers. With no settings at all it
+is headphone stereo: `voice -> s.in1`, `s.[l, r] -> out.[left, right]`.
+
+Per source, `N` from 1 to 16:
+
+*   `inN` 0, `azN` 0, `elN` 0, `distN` 1: as on [`place`](#place).
+*   `lvlN` 1 (clamped `0..8`): its level.
+
+The whole stage:
+
+*   `in_l` 0, `in_r` 0: a stereo signal added as it is, for parts that should
+    stay ordinary stereo and for `place` outputs. On speakers these play from
+    30 degrees left and right.
+*   `room_in` 0: extra mono signal for the room, such as `place.room`.
+*   `level` 1 (clamped `0..8`): the final level, room and bed included.
+*   `width` 1 (clamped `0..4`): multiplies every `az`, stopping at the side.
+    0 folds the stage to straight ahead; sources behind stay behind.
+*   `depth` 1 (clamped `0..100`): multiplies every `dist`.
+*   `turn` 0: degrees added to every `az`: the stage revolves round the listener.
+*   `room` 0.3 (clamped `0..8`): level of the room, both echoes and tail. 1 is
+    what a real room of this size and decay would give, 0 is none.
+*   `decay` 0.4 s (clamped `0.05..20`): time for the tail to fall 60 dB.
+*   `damp` 0.4 (clamped `0..1`): how dull the walls are.
+*   `size` (config, `[width, depth, height]` in metres, `1.5..60` each, default
+    `[6, 8, 3]`): the room. The listener is in the middle. A source past a wall echoes as
+    if just inside it.
+*   `rolloff`, `approach`, `doppler`, `file`, `head`: as on `place`, for every
+    source.
+
+Speakers (config):
+
+*   `speakers`: the direction of each loudspeaker in degrees, up to 16, in any
+    order. The first is `ch1`. Without this, `ch1`..`ch16` are silent.
+*   `heights`: how high each one is, in degrees up from ear level (default 0).
+*   `distances`: metres from the listener to each (`0.1..50`). Near ones are
+    delayed and turned down to match the farthest. Leave it out if they are
+    equally far.
+
+Outputs: `l`, `r` are always the headphone mix; `ch1`..`ch16` are the speaker
+feeds, to cable to `out.ch1`... Both are there at once. A source between
+speakers plays from the two or three round it at constant power. Speakers have
+no ear filters and no `approach`: a source inside 1 m sounds no closer than the speaker
+itself, so close work is for headphones.
+
+A slot whose input is silent costs nothing once its echoes are done. Sixteen
+moving sources take about a quarter of one core here, sixteen still ones about 13%.
 
 ## `compressor`
 
