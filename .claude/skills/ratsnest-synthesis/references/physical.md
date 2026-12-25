@@ -21,6 +21,11 @@ acoustics need no body or EQ after them; the electric is a bare pickup signal
 that wants an amp and a cabinet (`patches/guitar/chug.patch`). `mute` is the
 palm. Its `vel` base is 0 too.
 
+For a cello, or any held string line, use `cello`, one module per voice
+(`patches/cello/tideline.patch`). `vel` is the bow, live: ramp it through the
+note, or a long note sounds parked. Slur inside a phrase and give each new
+gate a reason, since a gate is a bow change. It is bone dry: add a reverb.
+
 Excitation → resonance → shaping, with the shaping *inside* the resonance:
 `damping` is the envelope. That is the whole reason these voices sound alive.
 
