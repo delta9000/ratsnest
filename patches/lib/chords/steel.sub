@@ -50,8 +50,8 @@ v.spread -> v.pan.balance : 0.3
 v.pan.out_l -> bl.a
 v.pan.out_r -> br.a
 
-bl -> l.in : 0.551
-br -> r.in : 0.551
+bl -> l.in : 0.538
+br -> r.in : 0.538
 
 # Audition: one minor seventh, struck again and again.
 demo.beat = clock { bpm: 40 }

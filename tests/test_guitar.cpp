@@ -162,6 +162,28 @@ TEST_CASE("guitar: repeated plucks vary, and a seed repeats them") {
   CHECK(a.run(0.5) != first);
 }
 
+TEST_CASE("guitar: strings that share a seed do not share their pluck noise") {
+  // The noise alone: a pluck with it, less the same pluck without.
+  const auto noise = [](int midi) {
+    GuitarRig on, off;
+    off.ins[kNoise] = 0.f;
+    on.pluck(midi);
+    off.pluck(midi);
+    auto y = on.run(0.05);
+    const auto z = off.run(0.05);
+    for (std::size_t i = 0; i < y.size(); ++i) y[i] -= z[i];
+    return y;
+  };
+  const auto a = noise(40), b = noise(64);
+  double ab = 0.0, aa = 0.0, bb = 0.0;
+  for (std::size_t i = 0; i < a.size(); ++i) {
+    ab += static_cast<double>(a[i]) * b[i];
+    aa += static_cast<double>(a[i]) * a[i];
+    bb += static_cast<double>(b[i]) * b[i];
+  }
+  CHECK(std::abs(ab) < 0.3 * std::sqrt(aa * bb));
+}
+
 TEST_CASE("guitar: letting go damps the string within the release time") {
   GuitarRig held, damped, slow;
   slow.ins[kRelease] = 2.f;

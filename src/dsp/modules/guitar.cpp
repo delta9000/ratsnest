@@ -193,8 +193,12 @@ class Guitar final : public Module {
 
     // Real partials scatter round any smooth curve: part belongs to the fret,
     // part to the pluck. Shares and widths are measured.
-    std::uint32_t own = seed_ ^ (static_cast<std::uint32_t>(n.string * 32 + std::lround(n.fret) + 1) * 2654435761u);
+    const std::uint32_t place = static_cast<std::uint32_t>(n.string * 32 + std::lround(n.fret) + 1) * 2654435761u;
+    std::uint32_t own = seed_ ^ place;
     own = own ? own : 1u;
+    // The strings of one chord share a seed, so stir in the place: otherwise
+    // every string of a strum would draw the same scatter and the same noise.
+    if (rng_.state != place) rng_.state ^= place;
     for (std::size_t i = 0; i < kPartials; ++i) {
       const float width = 0.6f * std::min(2.9f + 2.7f * std::log2(static_cast<float>(i + 1)), 10.5f);
       const float fret = normal(own), pluck_draw = normal(rng_.state), phase = kPi * bipolar();

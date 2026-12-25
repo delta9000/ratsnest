@@ -50,16 +50,16 @@ flut -> v.s.voct : 0.002
 
 fx1l = crush { bits: 9, rate: 13000 }
 fx1r = crush { bits: 9, rate: 13000 }
-bl -> fx1l.in : 2.77
-br -> fx1r.in : 2.77
+bl -> fx1l.in : 2.83
+br -> fx1r.in : 2.83
 fx2 = eq { hp_freq: 180hz, mid1_freq: 1100hz, mid1_gain: 3, lp_freq: 3600hz }
 fx1l -> fx2.in_l
 fx1r -> fx2.in_r
 fx3 = saturate { drive: 6, bias: 0.1 }
 fx2.out_l -> fx3.in_l
 fx2.out_r -> fx3.in_r
-fx3.out_l -> l.in : 0.424
-fx3.out_r -> r.in : 0.424
+fx3.out_l -> l.in : 0.395
+fx3.out_r -> r.in : 0.395
 
 # Audition: one minor seventh, struck again and again.
 demo.beat = clock { bpm: 40 }
