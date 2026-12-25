@@ -71,5 +71,6 @@ class Chord final : public Module {
 };
 std::unique_ptr<Module> make() { return std::make_unique<Chord>(); }
 }  // namespace
-const ModuleInfo chord_info{"chord", kIns, kCfg, kVoiceBankOutputs, &make};
+const ModuleInfo chord_info{"chord", kIns, kCfg, kVoiceBankOutputs, &make, false, false,
+                            [](const Config& c) { return count_error(c, "n", 1, 8); }};
 }  // namespace ms::dsp

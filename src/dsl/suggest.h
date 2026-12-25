@@ -13,10 +13,11 @@ namespace ms::dsl {
 std::string closest_name(std::string_view word, const std::vector<std::string>& candidates);
 
 // " (did you mean 'x'?)" for closest_name, or `fallback` when nothing is close.
+// `prefix` is what stands before the name where it is written: 'v.' + 'osc'.
 std::string did_you_mean(std::string_view word, const std::vector<std::string>& candidates,
-                         std::string fallback = {});
+                         std::string fallback = {}, const std::string& prefix = {});
 
-// "a, b, c" -- the name lists diagnostics quote.
+// "a, b, gate1..gate16" -- the name lists diagnostics quote.
 std::string join(const std::vector<std::string>& names);
 
 // "module type 'vco' has no parameter 'frq' (did you mean ...) (parameters: ...)"

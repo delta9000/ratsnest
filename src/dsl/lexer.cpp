@@ -84,6 +84,38 @@ bool unit_factor(std::string_view u, double& factor, Unit& kind) {
   return false;
 }
 
+// What a unit no input takes was probably meant to be.
+std::string unit_hint(const std::string& unit, double v) {
+  double factor = 1.0;
+  Unit kind = Unit::None;
+  if (unit_factor(lower(unit), factor, kind)) return " (units are lowercase: " + lower(unit) + ")";
+  char buf[96];
+  if (lower(unit) == "db") {
+    std::snprintf(buf, sizeof buf, " (gains are plain factors: %gdb is %.3g)", v, std::pow(10.0, v / 20.0));
+    return buf;
+  }
+  return " (hz, khz, ms, s, bpm)";
+}
+
+// What an unexpected byte was probably meant to do.
+struct Stray { char c; const char* hint; };
+constexpr Stray kStrays[] = {
+    {'-', " (cables use '->'; names use '_', not '-')"},
+    {'>', " (cables use '->')"},
+    {'<', " (cables run source -> destination)"},
+    {'(', " (settings go in { })"},
+    {';', " (statements end at the end of the line)"},
+    {'%', " (write 50% as 0.5)"},
+    {'\'', " (strings use double quotes)"},
+    {'*', " (there is no arithmetic: write the result; a cable's gain is ': 0.5')"},
+    {'+', " (there is no arithmetic: write the result)"},
+    {'/', " (comments start with '#'; there is no arithmetic: write the result)"},
+    {'\xc2', " (part of a non-breaking space or a symbol: type the plain character)"},
+    {'\xe2', " (part of a curly quote, a dash or an arrow: type the plain \", - or ->)"},
+    {'\xef', " (a byte order mark: save the file as plain UTF-8)"},
+    {'\0', ""},  // the rest
+};
+
 // Single-character tokens; `nest` tracks {} and [] depth, inside which
 // newlines are not statement breaks.
 struct Punct { char c; Tok kind; int nest; };
@@ -91,6 +123,7 @@ constexpr Punct kPunct[] = {
     {'{', Tok::LBrace, 1},   {'}', Tok::RBrace, -1}, {'[', Tok::LBracket, 1},
     {']', Tok::RBracket, -1}, {':', Tok::Colon, 0},  {',', Tok::Comma, 0},
     {'=', Tok::Equals, 0},   {'.', Tok::Dot, 0},
+    {'(', Tok::LBrace, 1},   {')', Tok::RBrace, -1},  // reported, then read as { }
 };
 
 class Lexer {
@@ -155,8 +188,8 @@ class Lexer {
     if (c == '#') {
       take_while([](char ch) { return ch != '\n'; });
     } else if (c == '\n') {
-      advance(1);
       if (depth_ == 0) push(Tok::Newline, "\n", 0, line_, col_);
+      advance(1);
     } else if (is_space(c)) {
       advance(1);
     } else {
@@ -173,11 +206,10 @@ class Lexer {
     const std::string unit(take_while(word_char));
     double factor = 1.0;
     Unit kind = Unit::None;
+    if (neg) v = -v;
     if (!unit.empty() && !unit_factor(unit, factor, kind))
-      err(tl, tc, "unknown unit '" + unit + "'" +
-                      (unit_factor(lower(unit), factor, kind) ? " (units are lowercase: " + lower(unit) + ")"
-                                                               : " (hz, khz, ms, s, bpm)"));
-    push(Tok::Number, "", (neg ? -v : v) * factor, tl, tc, kind);
+      err(tl, tc, "unknown unit '" + unit + "'" + unit_hint(unit, v));
+    push(Tok::Number, "", v * factor, tl, tc, kind);
   }
 
   // Note-name literal (A4, Cs4, Bb2). Uppercase letters are otherwise unused,
@@ -193,21 +225,24 @@ class Lexer {
     double val = 0.0;
     if (!hash && note_num(tok, val))
       return push(Tok::Number, "", val, tl, tc, tok.back() == 'v' ? Unit::Pitch : Unit::Freq);
-    err(tl, tc, "'" + std::string(tok) + "' is not a note name (A4; Cs4 for sharp -- '#' starts"
-                " a comment; Bb2 for flat; A4v for v/oct) nor a name (names are lowercase)");
-    // Recover as the name it probably meant, so one typo reports once.
-    push(Tok::Ident, std::string(tok), 0, tl, tc);
+    // An octave, there or left out, within two of the letter: meant as a note.
+    const std::string word(tok);
+    const bool is_note = (word + "0").find_first_of("0123456789") <= 2;
+    err(tl, tc, "'" + word + "' is not a " + (is_note ? "note name (A4; Cs4 for sharp -- '#' starts a comment; Bb2 for flat; A4v for v/oct)"
+                                                      : "name: names are lowercase: write '" + lower(word) + "'"));
+    // Recover as a name, so one typo reports once.
+    push(Tok::Ident, word, 0, tl, tc);
   }
 
   void quoted(int tl, int tc) {
     advance(1);
-    const std::string_view body = take_while([](char ch) { return ch != '"' && ch != '\n'; });
-    if (at() != '"') {
-      err(tl, tc, "unterminated string");
-      return;
-    }
+    const bool closed = src_.find('"', i_) < src_.find('\n', i_);
+    if (!closed) err(tl, tc, "unterminated string (no closing '\"' on the line)");
+    // An open one ends at the next ',' or '}', so the block still closes.
+    const std::string_view ends = closed ? "\"" : "\n,}";
+    const std::string_view body = take_while([ends](char ch) { return ends.find(ch) == std::string_view::npos; });
     push(Tok::Str, std::string(body), 0, tl, tc);
-    advance(1);
+    advance(closed);
   }
 
   void punct(char c, int tl, int tc) {
@@ -219,14 +254,19 @@ class Lexer {
     }
     const auto* p = std::find_if(std::begin(kPunct), std::end(kPunct),
                                  [c](const Punct& q) { return q.c == c; });
-    if (p == std::end(kPunct)) {
-      err(tl, tc, "unexpected character '" + printable(c) + "'" +
-                      (c == '-' ? " (cables use '->'; names use '_', not '-')" : ""));
-    } else {
+    if (p == std::end(kPunct) || c == '(') stray(c, tl, tc);
+    if (p != std::end(kPunct)) {
       depth_ = std::max(0, depth_ + p->nest);
       push(p->kind, std::string(1, c), 0, tl, tc);
     }
     advance(1);
+  }
+
+  // One report a line: `- >` or a two-byte symbol is one mistake.
+  void stray(char c, int tl, int tc) {
+    if (!r_.errors.empty() && r_.errors.back().line == tl) return;
+    const auto* s = std::find_if(std::begin(kStrays), std::end(kStrays), [c](const Stray& x) { return x.c == c || !x.c; });
+    err(tl, tc, "unexpected character '" + printable(c) + "'" + s->hint);
   }
 
   std::string_view src_;

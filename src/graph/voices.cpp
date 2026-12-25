@@ -139,8 +139,8 @@ class Expander {
     const dsl::ParamDecl* notes = find_param(voice, "notes");
     if (const dsl::ParamDecl* n = find_param(voice, "n"); n && !notes) {  // plain copies, no bank
       g.n = count_of(*n);
-      if (g.n < 1 || g.n > dsp::kBankWidth)
-        err(n->line, n->col, "voice '" + voice.name + "' n must be 1.." + std::to_string(dsp::kBankWidth), voice.file);
+      if (g.n < 1 || g.n > dsp::kBankWidth || g.n != n->value.num)
+        err(n->line, n->col, "voice '" + voice.name + "' n must be a whole number 1.." + std::to_string(dsp::kBankWidth), voice.file);
       g.n = std::clamp(g.n, 1, dsp::kBankWidth);
       return;
     }
@@ -152,7 +152,10 @@ class Expander {
     g.bound = notes->value.str;
     auto bound_it = by_name_.find(g.bound);
     if (bound_it == by_name_.end()) {
-      err(notes->line, notes->col, "voice '" + voice.name + "' notes: unknown module '" + g.bound + "'",
+      std::vector<std::string> names;
+      for (const auto& m : ast_.modules) names.push_back(m.name);
+      err(notes->line, notes->col, "voice '" + voice.name + "' notes: unknown module '" + g.bound + "'" +
+                                       dsl::did_you_mean(g.bound, names),
           voice.file);
       return;
     }
@@ -160,7 +163,7 @@ class Expander {
     const dsp::ModuleInfo* info = dsp::find_module(b.type);
     if (!info || info->output_index("gate1") < 0) {
       err(notes->line, notes->col, "voice '" + voice.name + "' notes module '" + g.bound +
-                                       "' has no voice banks (gate1..)", voice.file);
+                                       "' has no voice banks (gate1..); bind an alloc, chord or midi", voice.file);
       return;
     }
     const int n = inherited_count(b, *info);
@@ -205,7 +208,7 @@ class Expander {
     }
     for (const auto& gn : group_order_)
       if (!groups_[gn].has_member)
-        err(groups_[gn].line, groups_[gn].col, "voice group '" + gn + "' has no members",
+        err(groups_[gn].line, groups_[gn].col, "voice group '" + gn + "' has no members; declare one as '" + gn + ".osc = ...'",
             groups_[gn].file);
   }
 

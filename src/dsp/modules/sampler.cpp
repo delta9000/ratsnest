@@ -27,8 +27,7 @@ constexpr ConfigInfo kCfg[] = {
     {"play", kPlay},
 };
 std::string validate(const Config& cfg) {
-  const double n = cfg_num(cfg, "slices", 1.0);
-  return n >= 1.0 && n <= 1024.0 && n == std::floor(n) ? "" : "slices must be an integer in 1..1024";
+  return count_error(cfg, "slices", 1, 1024);
 }
 // Retrigger crossfade, gate release and loop-seam / end-of-file slew, seconds.
 constexpr float kFade = 0.005f;

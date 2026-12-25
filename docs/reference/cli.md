@@ -29,14 +29,19 @@ ratsnest check patches/first.patch
 Parses, expands subpatches and voice groups, and type-checks the patch
 without running it. Errors print as `file:line:col: error: ...`; a
 misspelled module, port, parameter, enum value or subpatch port comes with
-its closest valid name. A mistake in a `.trk` file reports against that file.
+its closest valid name. A slip in the text is one report for its line, so fix
+it and check again. A mistake in a `.trk` file reports against that file.
 Warns (without failing) when nothing is cabled into `out` (not for a file
 that declares `output`s), when a cable only
 adds to an input already resting at its maximum (`vel` on `fm`, `alloc` and
-`chord`; `mix` on the dynamics modules: write `vel: 0`), and about patterns
+`chord`; `mix` on the dynamics modules: write `vel: 0`), about patterns
 never played or notes left ringing in a tracker song
-([Warnings](tracker-format.md#warnings)). `render` prints the same
-warnings, and `play` all but the one about `out`. Exits 1 on any
+([Warnings](tracker-format.md#warnings)), and about these slips in the patch's
+own lines: an audio module or sub that nothing reads, an effect with nothing
+cabled in and no settings, a `sampler`, `tracker` or `plugin` with no `file:`,
+the same cable written twice, and `steps` or `values` in the wrong kind of note
+(`C4`, in Hz, where `v_oct` wants `C4v`). `render` and `play` print the same
+warnings. Exits 1 on any
 error. A clean check establishes that the patch is valid, not that it sounds
 right.
 
