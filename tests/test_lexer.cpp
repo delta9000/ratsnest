@@ -63,8 +63,10 @@ TEST_CASE("unknown unit is an error with position") {
 
 TEST_CASE("tracks line and column") {
   auto r = lex("a = vca\nbb = vca");
-  CHECK(r.tokens[3].line == 2);
-  CHECK(r.tokens[3].col == 1);
+  CHECK(r.tokens[3].line == 1);  // the newline ends the line it is on
+  CHECK(r.tokens[3].col == 8);
+  CHECK(r.tokens[4].line == 2);
+  CHECK(r.tokens[4].col == 1);
 }
 
 TEST_CASE("note names lower to Hz; the 'v' suffix lowers to v/oct") {

@@ -114,5 +114,6 @@ class Chorus final : public Module {
 std::unique_ptr<Module> make() { return std::make_unique<Chorus>(); }
 }  // namespace
 
-const ModuleInfo chorus_info{"chorus", kIns, kCfg, kOuts, &make};
+const ModuleInfo chorus_info{"chorus", kIns, kCfg, kOuts, &make, false, false,
+                             [](const Config& c) { return count_error(c, "voices", 1, kMaxVoices); }};
 }  // namespace ms::dsp

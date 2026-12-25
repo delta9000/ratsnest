@@ -151,7 +151,7 @@ wrote. Voice count `n` is inherited from the module bound by
 `gate1`); an
 explicit `n:` on the `voice` block must match or it is a compile error.
 Without `notes:`, `bed = voice { n: 8 }` is eight copies of its members and
-nothing else: no bank, no gate to hold open.
+nothing else: no bank, no gate to hold open. `n` is a whole number, `1..16`.
 
 The copies are identical and run in step until a cable tells them apart.
 `<group>.spread`, read inside the group, is a constant per voice, evenly spaced
@@ -270,7 +270,8 @@ Where a config takes a word (`mode: soft`), its own words win over a param of
 the same name.
 Instantiation overrides replace the default before the body compiles; a
 `param` is a compile-time value, not a signal. `file` and `def` cannot be
-param names: in a `sub`'s braces they name the subpatch itself.
+param names: in a `sub`'s braces they name the subpatch itself. Where the
+default carries a unit, an override is a number, and any unit on it must fit.
 
 A param may hold a path, for the `file:` of a `sub`, `tracker`, `sampler`,
 `grains` or `plugin` in the body. **A path starts at the file it was typed
