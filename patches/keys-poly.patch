@@ -1,10 +1,10 @@
-# keys-poly -- 4-voice MIDI subtractive keys, midi.cpp's sibling to strum's
-# sequencer-driven strum polyphony (docs/reference/patch-syntax.md "Voice groups").
+# keys-poly -- 4-voice MIDI subtractive keys: strum's polyphony, played from a
+# keyboard (docs/reference/patch-syntax.md "Voice groups").
 #
-# `mid` claims up to 4 simultaneous notes round-robin, one CC mapped to
-# filter brightness (mod wheel style), velocity to level. Release is long
-# (0.6s) so sustain-pedal work -- which the midi module already defers
-# note-offs for -- has room to ring out naturally instead of choking.
+# `mid` claims up to 4 simultaneous notes round-robin. CC 74 opens the filter
+# (CC 1, the mod wheel, is read as `cc2` but not cabled); velocity sets level.
+# The long release (3 s) lets notes ring out when the sustain pedal, for which
+# the midi module defers note-offs, comes up.
 #
 # Offline, a `midi` module is a keyboard nobody is playing, so a plain
 # `render` is digital silence. Give it a performance with

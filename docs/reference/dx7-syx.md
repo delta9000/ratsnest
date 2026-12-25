@@ -22,7 +22,7 @@ and control characters in a name become spaces.
 | Feedback 0–7 | `fb` = 2π·2^(n−7)/2.5 (a phase push of up to 2π × the op's output) |
 | Algorithms 4 and 6 | `fb_from`: the loop runs through ops 6→4 (algo 4) or 6→5 (algo 6) |
 | Coarse / fine / detune (ratio) | `ratios` (coarse 0 = 0.5; detune ≈ 0.9 cents per step) |
-| Fixed mode | `fixed` Hz = 10^(coarse mod 4 + fine/100) |
+| Fixed mode | `fixed` Hz = 10^(coarse mod 4 + fine/100); detune above centre adds ≈ 1 cent per step, below it does nothing |
 | Output level + EG levels L1–L4 | `l1..l4` amplitudes (0.75 dB per level step), `levels` all 1 |
 | EG rates R1–R4 | `curve: db`, `t1..t4` = seconds per 96 dB at that rate |
 | Rate scaling 0–7 | `key_rate` = RS/8 octaves per octave, neutral at C4 (`key_break: 0.25`) |

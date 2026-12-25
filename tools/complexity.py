@@ -18,6 +18,7 @@ grows past the recorded budget. Raising the budget is a deliberate edit to
 that file, in the same commit as the change that needs it. `--update`
 rewrites the baseline from the current tree.
 """
+import argparse
 import json
 import pathlib
 import re
@@ -126,19 +127,26 @@ def measure():
 
 
 def main(argv):
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--hotspots", action="store_true", help="list the hotspots, worst first")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="fail when the score is past the budget")
+    mode.add_argument("--update", action="store_true", help="rewrite docs/complexity.json")
+    args = ap.parse_args(argv)
     m, hot = measure()
     print(f"complexity score {m['score']}  "
           f"(decisions {m['decisions']}, hotspots {m['hotspots']}, "
           f"loc {m['loc']}, modules {m['modules']}, "
           f"functions {m['functions']})")
-    if "--hotspots" in argv:
+    if args.hotspots:
         for cc, lines, where in hot:
             print(f"  cc {cc:4d}  lines {lines:4d}  {where}")
-    if "--update" in argv:
+    if args.update:
         BASELINE.write_text(json.dumps(m, indent=2) + "\n")
         print(f"wrote {BASELINE.relative_to(ROOT)}")
         return 0
-    if "--check" in argv:
+    if args.check:
         base = json.loads(BASELINE.read_text())
         budget = int(base["score"] * (1 + SLACK))
         delta = m["score"] - base["score"]

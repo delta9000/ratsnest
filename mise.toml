@@ -40,7 +40,7 @@ ctest --test-dir build-render --output-on-failure
 depends = ["test-san"]
 
 [tasks.check]
-description = "Parse/validate a patch file. Usage: mise run check -- patches/first.patch"
+description = "Validate a .patch, .sub or .trk file. Usage: mise run check -- patches/first.patch"
 depends = ["build"]
 run = "./build/ratsnest check"
 

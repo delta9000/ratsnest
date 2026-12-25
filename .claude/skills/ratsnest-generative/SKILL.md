@@ -39,6 +39,8 @@ d3 = lfo { wave: sine, freq: 0.0071hz }    # 141 s
 d4 = lfo { wave: tri,  freq: 0.0033hz }    # 303 s
 ```
 
+`freq` also takes the period itself: `lfo { freq: 53s }`.
+
 **Waveform choice sets the shape of the arc**, and the start phase is not
 obvious: at `phase: 0` a `saw` starts at −1, `tri` and `square` at +1, `sine`
 at 0. So one `saw` at 0.0033 Hz is a clean monotonic −1 → +1 ramp across five
@@ -50,7 +52,7 @@ Route each to a *different* destination — filter cutoff, `fm` operator level,
 two to the same destination; that just makes a slower LFO.
 
 **Rhythm.** Coprime `euclid` step counts on one clock. Two layers at 5 and 7
-steps realign every 35 bars; at 4 and 8 they realign every bar and sound like a
+steps realign every 35 clocks; at 4 and 8 they realign every 8 and sound like a
 loop.
 
 ```text
@@ -105,6 +107,10 @@ coin.a -> bell.strike        # ~35% of clocks become a bell
 coin.b -> chime.strike
 ```
 
+In a `.trk`, the same axis is `x?.6` (a hit 60 % of the time, redrawn each pass)
+and `riff%4:back` (another pattern every 4th pass); see "Composing features" in
+`docs/reference/tracker-format.md`.
+
 `random { smooth: 1 }` is a wandering CV; `random.stepped` is its sample-and-hold
 twin. `sh` sampling a `random` on a clock gives you the classic
 random-melody-per-step, and `sh { mode: track }` gives you a gated smear.
@@ -135,7 +141,7 @@ coin.a -> bell.strike
 `lpg` is the vactrol version — `strike` gives the soft attack and non-linear
 decay that a `vca` + envelope cannot. `string` with high `damping` crosses toward
 infinite sustain and becomes a drone rather than a pluck — but the crossfade
-only *begins* at 0.95; at 0.99 an A1 still loses ~0.8 dB/s, and only
+only *begins* at 0.95; at 0.99 an A1 still loses ~1 dB/s, and only
 `damping: 1.0` is genuinely lossless (measured flat over 20 s). Both `modal` and
 `string` also accept audio on `in`: a slow `noise -> vca -> m.in` is a bowed or
 blown texture instead of a struck one.

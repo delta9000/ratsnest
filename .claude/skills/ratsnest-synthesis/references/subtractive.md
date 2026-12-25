@@ -22,7 +22,8 @@ clk = clock { bpm: 200 }
 mel = stepseq { steps: [A2v, C3v, E3v, G3v, A3v, G3v, E3v, C3v] }
 clk -> mel.clock
 
-# portamento: func with nothing on trig slews toward its `in`
+# portamento: func with nothing on trig slews toward its `in`, here at
+# 120 ms per octave (add `slew: time` for the same time at any interval)
 gl = func { rise: 0.12, fall: 0.12 }
 mel.cv -> gl.in
 
@@ -91,7 +92,7 @@ pad = vco { freq: 110hz, wave: pulse, pw: 0.5 }
 sweep = lfo { freq: 0.13hz, wave: tri }
 sweep -> pad.pwm : 0.42
 dcb = dcblock { cutoff: 20 }
-pad -> dcb.in_l          # measured DC +0.055 without this
+pad -> dcb.in_l          # without this, DC swings with the sweep
 ```
 
 The `dcblock` is not optional. Off-centre pulse carries a DC offset of about
@@ -110,8 +111,8 @@ clk -> sweep.trig
 sweep -> slv.v_oct : 2.2
 ```
 
-Sync truncates the slave waveform mid-cycle, so it carries DC too (measured
-−0.018) — `dcblock` it. The master must swing through 0.5, so use `pulse` or
+Sync truncates the slave waveform mid-cycle, so it carries DC too (a few
+hundredths) — `dcblock` it. The master must swing through 0.5, so use `pulse` or
 `saw`, never a quiet sine.
 
 **Filter FM.** An audio-rate oscillator into `ladder.cutoff` in Hz, not into
@@ -126,7 +127,7 @@ fmo -> vcf.cutoff : 900
 
 Depth is in Hz and does *not* track pitch, so the timbre changes across the
 keyboard. Patch the same pitch CV into `fmo.v_oct` if you want it to track.
-Expect DC (measured −0.028) and clean it up downstream.
+Expect DC (−0.2 with a full-scale saw in) and clean it up downstream.
 
 **Acid.** One saw, `res` near 0.9, a short `func` on both cutoff and amp,
 plus `drive` inside the filter.
@@ -148,12 +149,13 @@ burst = func { rise: 0.0002, fall: 0.002 }
 ex = vca { gain: 0 }
 hiss -> ex.in
 burst -> ex.cv
-bell = ladder { cutoff: 660, res: 0.97 }
+bell = ladder { cutoff: 660, res: 0.92 }
 ex -> bell.in : 1.0
 ```
 
-Ring time is set entirely by `res`: 0.97 decays ~90 dB/s (measured at 220 Hz);
-1.0 never decays at all (see Gotchas). See `percussion.md` for drum use.
+Ring time is set by `res` and pitch: 0.92 decays 190 dB/s at 660 Hz and in
+proportion lower down, 0.9 three times as fast. Above about 0.93 it never
+stops (see Gotchas). See `percussion.md` for drum use.
 
 ## The knob that matters
 
@@ -197,8 +199,8 @@ sweep sounds like rather than how much.
   Use `v_oct` for anything that must track.
 - `func`'s `rise`/`fall` are seconds per **1.0 unit**, so as a portamento
   slew, `rise: 0.12` glides a whole octave in 120 ms and a semitone in 10 ms.
-  Bigger leaps take proportionally longer — that is correct portamento
-  behaviour, not a bug.
+  Bigger leaps take proportionally longer. For a slide that takes as long
+  whatever the interval, as on an acid line, set `slew: time` (try 60 ms).
 - Never patch anything to that glide `func`'s `trig`. One rising edge and it
   stops being a slew limiter and becomes an envelope, permanently.
 - `vca { response: exp }` squares the gain, so an envelope peaking at 0.9
@@ -208,8 +210,8 @@ sweep sounds like rather than how much.
 
 ## Where it shows up
 
-Everything from 1970s onward: Moog/Roland bass and leads, trance supersaws,
-acid 303 lines, string machines, film-score brass pads. In this repo:
+Everything from 1970s onward: analog mono bass and leads, trance supersaws,
+acid lines, string machines, film-score brass pads. In this repo:
 `patches/keys.patch` is the reference two-envelope voice, `patches/berlin.patch`
 runs PWM and relative FM with no filter at all (Phase 1a constraint, still
 instructive), `patches/pluck.patch` uses a plucked `ladder` for its bass, and

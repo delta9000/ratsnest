@@ -5,14 +5,16 @@ informed by the software below and remain subject to their original notices.
 Paper and algorithm acknowledgements that do not involve copied software are
 listed in `docs/attribution.md`.
 
-## Mutable Instruments Rings and stmlib — MIT
+## Mutable Instruments Rings, Clouds and stmlib — MIT
 
-Applies to `src/dsp/resonate.h`, `src/dsp/modules/modal.cpp`, and
-`src/dsp/modules/string.cpp`.
+Rings and stmlib apply to `src/dsp/resonate.h`, `src/dsp/modules/modal.cpp`,
+and `src/dsp/modules/string.cpp`; Clouds applies to
+`src/dsp/modules/grains.cpp`.
 
-### Rings
+### Rings and Clouds
 
-Copyright 2015 Emilie Gillet.
+Copyright 2015 Emilie Gillet (Rings).
+Copyright 2014 Emilie Gillet (Clouds).
 
 Author: Emilie Gillet (emilie.o.gillet@gmail.com)
 
@@ -428,6 +430,36 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Emscripten and musl — MIT
+
+Applies only to the browser compiler (`web/`), whose published JavaScript and
+WebAssembly include Emscripten 4.0.23's runtime and parts of the musl C
+library. They also include parts of LLVM's libc++ and compiler-rt, under the
+Apache License 2.0 with LLVM Exceptions
+(<https://llvm.org/LICENSE.txt>). None of these is vendored.
+
+Copyright (c) 2010-2014 Emscripten authors
+(<https://github.com/emscripten-core/emscripten/blob/4.0.23/AUTHORS>).
+Copyright © 2005-2020 Rich Felker, et al. (musl)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 
 ## MIT KEMAR HRTF measurements — free use, citation requested
 

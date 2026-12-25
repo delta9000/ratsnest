@@ -75,8 +75,9 @@ that is the price of a clean low end, not a reason for more drive.
 
 ## The lib chains: `master-chain.sub` and `club-master.sub`
 
-`patches/lib/master-chain.sub` is the chain above as one instance; its
-`width` and `makeup` are inputs, so form lanes can ride them. Measured on two
+`patches/lib/master-chain.sub` is the chain above as one instance, with
+`makeup` 3, `clip_drive` 6.5 and `ceiling` −0.4 by default; `width` and
+`makeup` are inputs (`5 -> mast.makeup`), so form lanes can ride them. Measured on two
 full songs (glasshouse, synth-pop; undertow, melodic techno), four things it
 does that you have to plan around:
 
@@ -107,18 +108,17 @@ by kick plus 35 % bus, serial soft clip at `drive` 12.5 dB, makeup 10.5 dB
 bus it measured **−8.2 LUFS in the groove, −6.8 in the drop**, true peak
 −1.0 dBTP, drop −8.1 dBFS RMS (crest ~7 dB: loud, as club masters are).
 
-Makeup plus drive is 23 dB into a soft clipper, which flattens a dense bed
-even when it is mixed far down, while the kick pulls the full band down on
-every beat. `hold_back` is what keeps the order right. Undertow's kick-less
-break, 8.5 LU under the groove going in, comes out 1.6 LU over it at
-`hold_back: 0`, 2.8 under at the default 6 and 6.3 under at 10; the groove
-and the drop stay within 0.1. After the last kick the gain takes a few seconds
-to fall. If the kick is quiet or not cabled to `side_l`/`side_r`, the glue may
-never reach 6 dB of reduction and the whole song loses some of that gain:
-tap
-`gr=mast.mc.glue.gr` (its value is dB, so 6 dB of reduction shows as a peak of
-+15.6 dBFS). Compare sections in LUFS, not RMS, which
-hid this inversion on undertow (the break read 0.6 dB under in RMS).
+Makeup plus drive is 23 dB into a soft clipper, which flattens a dense bed even
+when it is mixed far down, while the kick pulls the full band down on every
+beat. `hold_back` is what keeps the order right. Undertow's kick-less break,
+8.5 LU under the groove going in, comes out 1.6 LU over it at `hold_back: 0`,
+2.8 under at the default 6 and 6.3 under at 10; the groove and the drop stay
+within 0.1. After the last kick the gain takes a few seconds to fall. If the
+kick is quiet or not cabled to `side_l`/`side_r`, the glue may never reach 6 dB
+of reduction and the whole song loses some of that gain: render with
+`--values gr=mast.mc.glue.gr`, which prints the reduction in dB. Compare sections in
+LUFS, not RMS, which hid this inversion on undertow (the break read 0.6 dB
+under in RMS).
 
 ## Colour before the clipper
 

@@ -20,3 +20,7 @@ silent.
 
 A four-note motif, scale degrees 1 b3 2 5 (D F E A), appears in every
 track in that track's key.
+
+```sh
+mise run render -- patches/headless/init-saw.patch -d 175s -o init-saw.wav
+```

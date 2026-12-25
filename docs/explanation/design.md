@@ -113,8 +113,8 @@ buffer sizes without dropouts. See [How a patch becomes sound](architecture.md).
 
 ## Few dependencies
 
-The engine depends on PipeWire, doctest (tests only), and the header-only
-CLAP ABI. Everything else, from the filters to the loudness meter to the WAV
+The engine depends on PipeWire (live play only; a render-only build does
+without it), doctest (tests only), and the header-only CLAP ABI. Everything else, from the filters to the loudness meter to the WAV
 writer, is in the tree. Adding a dependency is a design decision, not a
 convenience. Borrowed algorithms are recorded with their source and license in
 [`docs/attribution.md`](../attribution.md).
@@ -133,8 +133,9 @@ code. See [CLAP reference](../reference/clap.md).
 
 The patch language has two statements, declarations and cables, and has not
 needed a third. New capability arrives as modules and configs, not syntax.
-That lesson comes from DROID, the closest prior art: seven firmware
-generations with no syntax changes. There are no inline expressions. A
+That lesson comes from the closest prior art, a hardware module programmed in
+a text language that went through seven firmware generations with no syntax
+changes ([notes](../research/2026-07-10-droid-prior-art.md)). There are no inline expressions. A
 cable's depth is the only arithmetic, and `math` does the rest. Voice groups
 and subpatches are compile-time expansions over dotted names, not new runtime
 machinery.

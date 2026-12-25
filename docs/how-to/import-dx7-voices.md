@@ -10,7 +10,7 @@ hardware: [DX7 SysEx mapping](../reference/dx7-syx.md).
 ## Convert a bank
 
 ```sh
-mise run syx -- my-bank.syx -o patches/dx/my-bank                # all 32 voices
+mise run syx -- my-bank.syx -o patches/mine/my-bank              # all 32 voices
 python3 tools/syx2patch.py my-bank.syx -o out --voice 11       # just one
 ```
 
@@ -19,11 +19,15 @@ block some librarians save, and single-voice edit-buffer dumps (163 bytes).
 A file can hold several messages. Checksum mismatches produce a warning, and
 the voices are still converted.
 
+Use a folder under `patches/mine/`, which git ignores. Anywhere else in
+`patches/`, the bank's `play.patch` fails the `render_baseline` test until you
+add it with `mise run baseline`.
+
 ## Audition and play
 
 ```sh
-mise run play -- patches/dx/my-bank/03-some-voice.sub   # its demo riff
-mise run play -- patches/dx/my-bank/play.patch          # MIDI keyboard
+mise run play -- patches/mine/my-bank/03-some-voice.sub   # its demo riff
+mise run play -- patches/mine/my-bank/play.patch          # MIDI keyboard
 ```
 
 ## Use a voice in your own patch
@@ -35,9 +39,10 @@ plays itself. `play.patch` is an 8-voice MIDI wrapper with ±2 semitone bend;
 change its `file:` to pick a voice.
 
 ```text
-v = sub { file: "patches/dx/my-bank/03-some-voice.sub", level: 0.3 }
+v = sub { file: "my-bank/03-some-voice.sub", level: 0.3 }
 ```
 
+The path is relative to your patch, here one in `patches/mine/`.
 
 To play one from the tracker, feed it a track's ports
 (`song.lead.[voct, gate, vel] -> v.[voct, gate, vel]` for `track lead`) and

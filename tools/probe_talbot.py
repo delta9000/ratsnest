@@ -1,8 +1,10 @@
 """Measure the Talbot pieces from the engine's WAV taps, before effects.
 
-Run from the repo root with python3 tools/probe_talbot.py [path/to/ratsnest].
+Run with python3 tools/probe_talbot.py [path/to/ratsnest]; it takes about
+half a minute. The default binary is build/ratsnest.
 """
 
+import argparse
 import math
 import pathlib
 import subprocess
@@ -10,6 +12,7 @@ import sys
 import tempfile
 
 RATE = 48000
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
 def tap(folder, name, seconds):
@@ -38,7 +41,7 @@ def render(binary, patch, seconds, *taps):
     with tempfile.TemporaryDirectory() as temp:
         folder = pathlib.Path(temp)
         args = [arg for spec in taps for arg in ("--tap", spec)]
-        subprocess.run([binary, "render", patch,
+        subprocess.run([binary, "render", ROOT / patch,
                         "-d", f"{seconds}s", "--rate", str(RATE), "-o", folder / "take.wav",
                         *args],
                        stdout=subprocess.DEVNULL, check=True)
@@ -119,7 +122,15 @@ def mirror(binary):
 
 
 if __name__ == "__main__":
-    executable = sys.argv[1] if len(sys.argv) > 1 else "./build/ratsnest"
-    downbeat(executable)
-    staircase(executable)
-    mirror(executable)
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("ratsnest", nargs="?", type=pathlib.Path, default=ROOT / "build/ratsnest",
+                    help="the binary to measure (default: build/ratsnest)")
+    executable = ap.parse_args().ratsnest.resolve()
+    try:
+        downbeat(executable)
+        staircase(executable)
+        mirror(executable)
+    except OSError as e:
+        sys.exit(f"probe_talbot: cannot run {executable}: {e.strerror}")
+    except subprocess.CalledProcessError as e:
+        sys.exit(f"probe_talbot: {executable} render failed with exit code {e.returncode}")

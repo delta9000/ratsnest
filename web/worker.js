@@ -1,8 +1,13 @@
 importScripts('compiler.js');
 
 onmessage = async ({data: {files, seconds}}) => {
+  let engine;
   try {
-    const engine = await createCompiler();
+    engine = await createCompiler();
+  } catch {
+    return postMessage({error:'Could not load the compiler. Check your connection and compile again.'});
+  }
+  try {
     engine.FS.mkdir('lib');
     for (const [path, text] of Object.entries(files)) engine.FS.writeFile(path, text);
     const error = engine.ccall('render', 'string', ['number'], [seconds]);

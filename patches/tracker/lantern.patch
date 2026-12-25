@@ -5,6 +5,8 @@
 #   lantern-form.trk  eight level/filter columns, one row per bar
 # Generative sparkle: euclid -> turing -> quant (chord mask) -> mallet.
 # One transport clocks everything: sixteenths for the notes, bars for the form.
+#
+# Render: mise run render -- patches/tracker/lantern.patch -d song --tail 4s -o lantern.wav
 
 t    = transport { bpm: 64, division: 4 }
 song = tracker { file: "lantern.trk" }

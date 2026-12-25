@@ -1,0 +1,54 @@
+# cab-4x10.sub -- an open-back combo with four 10-inch speakers, close-miked.
+# Mono in, mono out, last in the chain after the amp.
+#
+#   cab = sub { file: "lib/cab-4x10.sub" }
+#   amp -> cab.in
+#   cab -> gtr_s.in
+#
+# Next to `cab-4x12.sub`: lighter lows, a dip around 1.6 kHz, and sparkle that
+# reaches 5 kHz. The natural partner of `clean-amp.sub`.
+#
+# Fitted to one open-back 4x10 combo, with a small dynamic mic close to the
+# grille (docs/attribution.md). The fit is 0.9 dB rms from 60 Hz to 6 kHz. It
+# is linear: no speaker breakup, no room. For another mic, add
+# `mic-ribbon.sub`, `mic-condenser.sub` or `mic-warm.sub` after it.
+#
+# Params, in dB around the real cabinet, as in `cab-4x12.sub`:
+#   thump   the 106 Hz resonance
+#   edge    the 2.9 kHz bite
+
+thump = param { default: 0 }
+edge  = param { default: 0 }
+
+in   = input {}
+main = output {}
+
+cone = eq { hp_freq: 118hz, lp_freq: 4.46khz,
+            mid1_freq: 106hz, mid1_gain: 9.2, mid1_q: 1.20,
+            mid2_freq: 2928hz, mid2_gain: 6.2, mid2_q: 2.12 }
+box = eq { hp_freq: 80hz, lp_freq: 10.7khz,
+           mid1_freq: 277hz, mid1_gain: 10.3, mid1_q: 0.89,
+           mid2_freq: 226hz, mid2_gain: -8.0, mid2_q: 3.09 }
+breakup = eq { lp_freq: 10.7khz,
+               mid1_freq: 4950hz, mid1_gain: 11.6, mid1_q: 2.62,
+               mid2_freq: 9500hz, mid2_gain: 15.7, mid2_q: 1.85 }
+thump -> cone.mid1_gain
+edge  -> cone.mid2_gain
+
+in -> cone.in_l
+cone.out_l -> box.in_l
+box.out_l -> breakup.in_l
+breakup.out_l -> main.in : 0.48
+
+# Audition: an arpeggio through its partner amp.
+# `mise run play -- patches/lib/cab-4x10.sub`
+demo.clk = clock { bpm: 300 }
+demo.riff = stepseq { steps: [E3v, B3v, E4v, G4v, B4v, G4v, E4v, B3v] }
+demo.clk -> demo.riff.clock
+demo.gtr = guitar { strings: electric, vel: 0.7 }
+demo.riff.cv -> demo.gtr.voct
+demo.riff.gate -> demo.gtr.gate
+demo.amp = sub { file: "clean-amp.sub" }
+demo.gtr -> demo.amp.in
+demo.amp -> in
+main -> demo.out.in : 1.5

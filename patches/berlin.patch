@@ -1,9 +1,9 @@
-# berlin -- evolving sequencer piece for the Phase 1a module set
-# (vco/lfo/vca/out only: no filter, envelope, or real sequencer yet)
+# berlin -- evolving sequencer piece from lfos, vcos and vcas alone: no
+# sequencer, envelope or filter, only a dcblock on the way out.
 #
 # The "sequencer" is three octave-related square LFOs binary-weighted onto
 # v_oct -> a stable 8-step staircase melody that loops every second. Timbre,
-# detune, PWM, FM-brightness and level evolve underneath over 20-90s cycles.
+# detune, PWM, FM-brightness and level evolve underneath over 17-59 s cycles.
 
 # ---- step clock: 4/2/1 Hz squares, weights 1:2:4 -> 8 even pitch steps ----
 seq_a = lfo { wave: square, freq: 4hz }
@@ -16,14 +16,14 @@ pluck = lfo { wave: saw, freq: 8hz }
 # ---- subtle vibrato ----
 vib = lfo { wave: sine, freq: 5.03hz }
 
-# ---- slow evolution LFOs (sub-Hz: 20s .. 90s) ----
+# ---- slow evolution LFOs (17 s .. 59 s) ----
 evo_detune = lfo { wave: sine, freq: 0.05hz }
 evo_pwm    = lfo { wave: tri,  freq: 0.037hz }
 evo_bright = lfo { wave: sine, freq: 0.023hz }
 evo_level  = lfo { wave: sine, freq: 0.017hz }
 pad_oct    = lfo { wave: square, freq: 0.06hz }
 
-# ---- voices: two detuned saws (the sequence) ----
+# ---- voices: a saw and a triangle, detuned (the sequence) ----
 osc1 = vco { freq: 110hz, wave: saw }
 osc2 = vco { freq: 109hz, wave: tri }
 
@@ -41,7 +41,7 @@ pad_amp = vca { gain: 0.18 }
 
 # ================= patching =================
 
-# -- 8-step pitch staircase onto both saws and the FM osc (tracked) --
+# -- 8-step pitch staircase onto both voices and the FM osc (tracked) --
 seq_a -> osc1.v_oct : 0.0417
 seq_b -> osc1.v_oct : 0.0833
 seq_c -> osc1.v_oct : 0.1667
@@ -67,7 +67,7 @@ fmamt -> osc2.fm : 0.15
 pad_oct -> pad.v_oct : 0.5
 evo_pwm -> pad.pwm : 0.35
 
-# -- pluck the two saws (base 0.5 gain, saw ramps it 1.0 -> 0.0) --
+# -- pluck the two voices (base 0.5 gain, saw ramps it 1.0 -> 0.0) --
 pluck -> amp1.gain : -0.5
 pluck -> amp2.gain : -0.5
 osc1 -> amp1.in
@@ -76,7 +76,7 @@ osc2 -> amp2.in
 # -- pad through its amp --
 pad -> pad_amp.in
 
-# ---- master: saws panned L/R, pad centered, slow level swell ----
+# ---- master: saw left, triangle right, pad centered, slow level swell ----
 # The PWM pad's pulse carries DC (-0.055 at the output); block it.
 dc = dcblock
 amp1    -> dc.in_l : 0.5

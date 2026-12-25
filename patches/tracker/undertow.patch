@@ -6,6 +6,8 @@
 # Pump: kick gate -> one duck.sub per depth -> each strip's duck (relative:
 # the depth holds whatever the lane sets), plus the bus comp's kick key.
 # Voices are synth-voice.sub, channels strip.sub (post-fader sends).
+#
+# Render: mise run render -- patches/tracker/undertow.patch -d song -o undertow.wav
 
 clk  = clock { bpm: 504 }        # sixteenths at 126
 bar  = div { by: 16 }

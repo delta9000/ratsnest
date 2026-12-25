@@ -23,10 +23,8 @@ std::string validate(const Config &cfg) {
   for (const auto &[key, v] : cfg) {
     if (key == "follow")
       continue;
-    const double max = key == "bars" ? 256 : 32;
-    if (v.num < 1 || v.num > max || std::floor(v.num) != v.num)
-      return "'" + key + "' must be an integer in 1.." +
-             std::to_string(static_cast<int>(max));
+    const std::string e = count_error(cfg, key, 1, key == "bars" ? 256 : 32);
+    if (!e.empty()) return e;
   }
   return {};
 }

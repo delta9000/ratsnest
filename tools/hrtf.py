@@ -27,7 +27,10 @@ import pathlib
 import struct
 import sys
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:
+    sys.exit("error: hrtf.py needs numpy and h5py (pip install numpy h5py)")
 
 RATE, NFFT = 48000, 2048
 ELS, AZS = np.arange(-40, 91, 10), np.arange(0, 360, 10)
@@ -72,7 +75,10 @@ def unit(az, el):
 
 
 def load(path):
-    import h5py
+    try:
+        import h5py
+    except ImportError:
+        sys.exit("error: reading a SOFA file needs h5py (pip install h5py)")
     with h5py.File(path) as h:
         ir = h["Data.IR"][:]
         pos = h["SourcePosition"][:]
@@ -237,14 +243,17 @@ def write_wav(path, h):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("sofa")
-    ap.add_argument("-o", "--out", default="ears.wav")
+    ap.add_argument("sofa", help="the measurement, a .sofa file")
+    ap.add_argument("-o", "--out", default="ears.wav", help="the WAV to write (default: ears.wav)")
     ap.add_argument("--taps", type=int, default=64, help="filter length at 48 kHz, a multiple of 8 up to 256")
     ap.add_argument("--builtin", action="store_true", help="rewrite the table compiled into ratsnest")
     args = ap.parse_args()
     if args.taps % 8 or not 8 <= args.taps <= 256:
         sys.exit("error: --taps takes a multiple of 8 up to 256")
-    ir, dirs, distance, rate = load(args.sofa)
+    try:
+        ir, dirs, distance, rate = load(args.sofa)
+    except (OSError, KeyError) as e:
+        sys.exit(f"error: cannot read {args.sofa} as a SOFA file: {e}")
     h = table(ir, dirs, distance, rate, args.taps, args.builtin)
     radius, err = fit_radius(h, ir, dirs, rate, distance)
     print(f"{len(ir)} directions at {distance} m, {rate:.0f} Hz")
@@ -254,7 +263,10 @@ def main():
         write_builtin(path, h, radius, distance / 0.0875)
     else:
         path = args.out
-        write_wav(path, h)
+        try:
+            write_wav(path, h)
+        except OSError as e:
+            sys.exit(f"error: {e}")
     print(f"wrote {path}")
 
 

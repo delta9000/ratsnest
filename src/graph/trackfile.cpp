@@ -2,8 +2,9 @@
 // See docs/superpowers/specs/2026-10-21-tracker-design.md §5.
 #include <algorithm>
 #include <cstdlib>
+#include <map>
+#include <set>
 #include <string_view>
-#include <unordered_map>
 #include <unordered_set>
 #include "dsl/suggest.h"
 #include "dsp/module.h"
@@ -37,8 +38,10 @@ int track_of(const std::string& port) {
   return contains(kCols, port.substr(0, d)) && n <= io::kTrkTracks && std::to_string(n) == num ? n : 0;
 }
 
-struct Song { std::string path; io::TrkParse trk; };
-using Songs = std::unordered_map<std::string, Song>;  // by tracker module
+// `file` is `path`, as the patch writes it, from the patch's directory;
+// `read` the ports cabled from its tracker.
+struct Song { std::string path, file; io::TrkParse trk; std::set<std::string> read = {}; };
+using Songs = std::map<std::string, Song>;  // by tracker module
 
 // Why `song.<port>`, one name, cannot be read ("" if it can, or if compile
 // says it better): an undeclared track's number, or a track with no column.
@@ -100,7 +103,7 @@ std::string owner(const std::unordered_set<std::string>& declared, const std::st
 
 // Every cable read from a tracker, after expansion and before anything looks
 // a port up: names become numbers here, so the rest sees numbered ports only.
-void number_cables(dsl::PatchAst& ast, const Songs& songs, Diags& errors) {
+void number_cables(dsl::PatchAst& ast, Songs& songs, Diags& errors) {
   std::unordered_set<std::string> declared;
   for (const auto& m : ast.modules) declared.insert(m.name);
   for (auto& c : ast.cables) {
@@ -110,8 +113,26 @@ void number_cables(dsl::PatchAst& ast, const Songs& songs, Diags& errors) {
     if (it == songs.end()) continue;
     std::string port = c.src.module.substr(tracker.size() + 1);
     std::string why = number_port(it->second, tracker, port);
-    if (why.empty()) c.src.module = tracker + "." + port;
+    if (why.empty()) it->second.read.insert(port), c.src.module = tracker + "." + port;
     else errors.push_back({c.src.line, c.src.col, std::move(why), c.src_file()});
+  }
+}
+
+// Whether any tracker that plays the file of `s` has `port` cabled.
+bool is_read(const Songs& songs, const Song& s, const std::string& port) {
+  return std::any_of(songs.begin(), songs.end(), [&](const auto& x) { return x.second.file == s.file && x.second.read.count(port); });
+}
+
+// Warns of the value columns a song declares that no cable reads, by number
+// or as a bank: what is written there is never heard. A track others read
+// chord tones from is heard through them.
+void unread_columns(const Songs& songs, const Song& s, Diags& warnings) {
+  for (size_t i = 0; i < s.trk.track_names.size(); ++i) {
+    const std::string& track = s.trk.track_names[i];
+    for (const auto& f : s.trk.track_fields[i])
+      if (f != "note" && !(s.trk.sources.count(track) && f <= "cvd") &&
+          !is_read(songs, s, f + std::to_string(i + 1)) && !is_read(songs, s, f))
+        add_once(warnings, {s.trk.track_lines[i], 1, "track '" + track + "' has a " + f + " field that the patch never reads (cable '<tracker>." + track + "." + f + "', or drop the field and its values)", s.file});
   }
 }
 
@@ -135,7 +156,7 @@ void embed(Songs& songs, dsl::ModuleDecl& m, const dsl::ParamDecl& pf,
     d.file = path;
     add_once(warnings, std::move(d));
   }
-  songs[m.name] = {pf.value.str, std::move(song)};
+  songs[m.name] = {pf.value.str, path, std::move(song)};
   set_text(m, pf, std::move(text));
 }
 
@@ -154,6 +175,7 @@ void embed_tracker_files(dsl::PatchAst& ast, const std::string& patch_dir,
     embed(songs, m, file, patch_dir, read, files, errors, warnings);
   }
   if (!songs.empty()) number_cables(ast, songs, errors);
+  for (const auto& [name, s] : songs) unread_columns(songs, s, warnings);
 }
 
 }  // namespace ms::graph

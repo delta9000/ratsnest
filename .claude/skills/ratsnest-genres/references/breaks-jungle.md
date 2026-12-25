@@ -34,12 +34,12 @@ into a voice for ratchets — see move 4.
 
 | Element | Modules | Starting values |
 |---|---|---|
-| break | `sampler` + `stepseq` or `tracker` | `slices: 16`, `start` picks the slice, `pitch` repitches it |
+| break | `sampler` + `tracker` or `stepseq` | `slices: 16`, `start` picks the slice, `pitch` repitches it |
 | kit resynth | `lib/kit/*.sub` | kick `tune: 44hz`, snare `snap: 0.7`, hat `decay: 0.1` |
 | smear | `grains` | `size: 0.09`, `density: 26`, `jitter: 0.25` |
 | reese | 3× `vco{saw}` + `svf.bp` subtract | detune ±0.006 v/oct, notch 420 Hz `res: 0.72` |
 | sub | `vco{sine}` + `func` | 55 Hz, `fall: 0.66`, `curve: exp` |
-| grit | `overdrive` | `model: klon, drive: 0.35, mix: 0.5` on the reese only |
+| grit | `overdrive` | `model: transparent, drive: 0.35, mix: 0.5` on the reese only |
 | glue | `compressor` | `ratio: 3, attack: 8ms, release: 120ms, mix: 0.6` |
 
 ## Signature moves
@@ -72,9 +72,10 @@ that `start` names on each `trig`. A tracker lane writes both, a character per
 row (`0`–`9`, then `a`–`z` for 10..35):
 
 ```text
+# this brk replaces the one above; `track brk note cva` in the .trk
 brk = sampler { file: "samples/amen.wav", slices: 16 }
-song.gate1 -> brk.trig       # lane brk     x.xx x..x x.x. xx.x
-song.cva1  -> brk.start      # lane brk.cva 0.23 4..7 0.a. c4.4
+song.brk.gate -> brk.trig    # lane brk     x.xx x..x x.x. xx.x
+song.brk.cva  -> brk.start   # lane brk.cva 0.23 4..7 0.a. c4.4
 ```
 
 If the break itself swings, do not also swing the transport under sixteenth
@@ -120,7 +121,7 @@ to 0, so the bandpass cable into `b` owns the subtraction outright.
 r1 = vco { wave: saw, freq: 55hz }
 r2 = vco { wave: saw, freq: 55hz }
 r3 = vco { wave: saw, freq: 55hz }
- 0.006 -> r2.v_oct            # ~10 cents each way; detune sets the beat rate
+ 0.006 -> r2.v_oct            # ~7 cents each way; detune sets the beat rate
 -0.006 -> r3.v_oct
 rbus = vca { gain: 0.33 }
 r1 -> rbus.in
@@ -134,11 +135,14 @@ sweep -> rbp.cutoff : 260
 notch = math { op: sub, b: 0 }
 rbus    -> notch.a
 rbp.bp  -> notch.b : 0.9      # depth of the notch, not its width
-rgrind = overdrive { model: klon, drive: 0.35, mix: 0.5 }
+rgrind = overdrive { model: transparent, drive: 0.35, mix: 0.5 }
 notch -> rgrind.in
 ```
 
-The cheap version is `phaser { stages: 8, spread: 0.4, rate: 0.09hz,
+`patches/lib/reese.sub` packages a different one: a detuned saw pair through a
+moving low-pass over a sine sub that never moves (`docs/how-to/recipes.md`).
+
+The cheap version of the notch is `phaser { stages: 8, spread: 0.4, rate: 0.09hz,
 feedback: 0.55, mix: 0.5 }` across the saw sum — several notches instead of
 one, more Photek than Noisia. Verified working; use it when the sweep matters
 more than the exact frequency.
@@ -156,6 +160,10 @@ rgate -> snare.trig                      # bursts only inside the window
 ```
 
 Move `rot` with a glacial `lfo` and the fills relocate themselves forever.
+
+In a tracker song a ratchet is a suffix: `x*4` is four hits in one row, `x*4:.5`
+the same roll cut short, `x*3?.5` one that turns up half the time. No second
+clock needed.
 
 ### 5. Sub discipline
 
@@ -181,7 +189,7 @@ sub_env -> sub_vca.cv
 #   4-11  DROP 1   full chop + reese + sub; notch sweeping slowly
 #   12-13 switch   drums drop to half-time only, reese carries
 #   14-19 DROP 2   chop resolution doubles, ratchet windows open
-#   20-21 break    everything but the plate gone; break reversed by grains
+#   20-21 break    everything but the plate gone; break reversed
 #   22-29 DROP 3   as drop 2 + kit layer under the chop
 #   30-31 fade     guard
 ```
@@ -217,9 +225,9 @@ Full block-table mechanics: `ratsnest-composition/references/form.md`.
 1. **Repitch the break per bar, not per slice.** Put a bar-clocked `stepseq`
    of ±2 semitones on `sampler.pitch` and let a whole phrase sit sharp. The
    S1000 did it by accident; do it on purpose.
-2. **Send the break through `grains` with `reverse` latched high** for one
-   block. Not a fill — an entire section of the break running backwards at
-   `size: 0.09`.
+2. **Hold `brk.reverse` high** for one block. Not a fill: an entire section
+   with every slice playing backwards. `grains.reverse` at `size: 0.09` does it
+   to a smear instead.
 3. **Un-tune the sub from the reese.** Hold the sub on a pedal tone while the
    reese moves through the progression. Half of liquid DnB is a bass that
    refuses to follow the harmony.

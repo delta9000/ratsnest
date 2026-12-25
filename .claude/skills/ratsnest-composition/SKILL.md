@@ -26,13 +26,13 @@ is the brief; the patch is its realization.
 
 ## Two structural strategies
 
-| | Tracker grid | Infinite scene |
+| | Arrangement grid | Infinite scene |
 |---|---|---|
 | Use for | songs with drops, builds, an ending | drones, generative beds, DJ tools |
-| Time base | bar-clocked `stepseq` lanes → `func` → `vca.cv` | incommensurate glacial `lfo`s |
+| Time base | a `.trk` order list with level columns, or bar-clocked `stepseq` lanes → `func` → `vca.cv` | incommensurate glacial `lfo`s |
 | Change comes from | authored lane values | period ratios that never realign |
-| Ending | a fade lane on `out.level` | in post (`ffmpeg afade`) |
-| Failure mode | grid wraps and the intro returns | nothing ever *happens* |
+| Ending | the `.trk` ends by itself; else a fade lane on `out.level` | in post (`ffmpeg afade`) |
+| Failure mode | a `stepseq` grid wraps and the intro returns | nothing ever *happens* |
 
 Both are legitimate. Most good tracks in this repo are the grid; most good
 drones are the scene. A hybrid — grid for the drums, scene for the pads — is
@@ -40,8 +40,9 @@ usually better than either.
 
 ## The moves that read as "composed"
 
-- **Re-voice from three numbers.** Root/third/fifth chord lanes feed bass, pad,
-  arp and lead. Change the arrays, the whole track re-harmonizes.
+- **Re-voice from three numbers.** Root/third/fifth chord lanes (or one `.trk`
+  chord track read with `from harm`) feed bass, pad, arp and lead. Change the
+  chords, the whole track re-harmonizes.
 - **Make one parameter the protagonist.** A filter cutoff that opens over four
   minutes, a `euclid.hits` that thickens, a reverb decay that swallows the
   piece. Name it in the comment. Everything else supports it.
@@ -79,4 +80,4 @@ life.
 | Muddy | two elements in the same slot at the same time; nothing high-passed |
 | Pump sounds like a demo | one duck layer instead of three (channel, FX return, bus) |
 | Quiet master | `out.level` scaled below 1 after the limiter |
-| Ends abruptly, or the intro comes back | render duration vs. grid wrap not computed |
+| Ends abruptly, or the intro comes back | render length: use `-d song --tail 4s` with a tracker, compute the wrap with lanes |

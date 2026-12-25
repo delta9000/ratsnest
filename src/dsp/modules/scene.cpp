@@ -23,7 +23,7 @@ std::string validate(const Config &cfg) {
     return "bars needs 1..64 scene lengths";
   for (double x : v)
     if (!std::isfinite(x) || x < 1 || x > 65536 || std::floor(x) != x)
-      return "scene lengths must be integer bar counts in 1..65536";
+      return "bars must be integer bar counts in 1..65536";
   return {};
 }
 class Scene final : public Module {

@@ -7,10 +7,26 @@ the reference documents. Read [Patch syntax](../reference/patch-syntax.md)
 and [Modules](../reference/modules.md) first; read this
 before writing a song-length or mastered patch.
 
+- **Checking a render:** [measure and audition](#measure-the-render-audition-the-music),
+  [timbre](#verify-timbre-not-just-level)
+- **Signals:** [input bases sum](#input-bases-sum--zero-them-first),
+  [pitch and transposition](#absolute-pitch-and-transposition),
+  [ghost notes](#free-ringing-voices-ghost-adsr-voices-dont),
+  [`exp` times](#curve-exp-times-are-60-db-times), [small gotchas](#small-gotchas)
+- **Mix:** [mastering](#mastering-choices),
+  [voices, strips and ducking](#a-songs-voices-and-mix-synth-voice-strip-duck),
+  [chord pads](#chord-pads-one-tone-stamped-per-note)
+- **Form:** [songs with the tracker](#writing-a-song-with-tracker),
+  [idioms](#composition-idioms-that-read-as-composed),
+  [infinite scenes](#infinite-scenes),
+  [stepseq grids](#arrangement-grid-semantics-probed-not-documented),
+  [stepseq form lanes](#score-length-patches-the-form-lane-and-the-switch-trap)
+
 ## Measure the render; audition the music
 
-`ratsnest render patch -d Ns -o out.wav --stats 4s` produces a per-window
-peak/RMS timeline. It catches technical faults and helps locate arrangement
+`ratsnest render patch -d Ns -o out.wav --stats 4s` prints overall
+peak, true peak and LUFS, and a timeline of RMS, peak, LUFS and brightness per
+window. It catches technical faults and helps locate arrangement
 changes. It cannot establish whether the balance, groove or transition works
 for a listener. A limited kick can still overwhelm the music.
 
@@ -65,10 +81,13 @@ Split the render into bands and compare head against tail:
     band () { ffmpeg -hide_banner -ss "$2" -t 30 -i "$W" \
                 -af "$1,astats=measure_perchannel=none" -f null - 2>&1 \
               | awk '/RMS level dB/{print $NF; exit}'; }
-    for f in "lowpass=f=120" "bandpass=f=400:w=500" \
-             "bandpass=f=2000:w=2000" "highpass=f=6000"; do
-      printf '%-24s %8s %8s\n' "$f" "$(band "$f" 0)" "$(band "$f" 250)"
+    for f in "lowpass=f=120" "bandpass=f=400:t=h:w=500" \
+             "bandpass=f=2000:t=h:w=2000" "highpass=f=6000"; do
+      printf '%-28s %8s %8s\n' "$f" "$(band "$f" 0)" "$(band "$f" 250)"
     done
+
+`t=h` makes `w` a width in Hz. Without it ffmpeg reads `w` as a Q, and `w=500`
+is a needle at 400 Hz.
 
 Read the deltas against what the header comment claims. "It gets darker" means
 the high band must fall relative to the low one; if both fall equally you wrote
@@ -81,14 +100,14 @@ only verification the drone genres have.
 ## Arrangement grid semantics (probed, not documented)
 
 A stepseq clocked by the div chain plays **step 0 at t=0** — there is no
-first-edge skip. (`sausage.patch` and `power-metal.patch` have contradictory
-comments about this; the probe settled it. Trust renders over comments.)
+first-edge skip. (The header of `power-metal.patch` says otherwise; the probe
+settled it. Trust renders over comments.)
 
 The real hazard is **wrap**: the grid loops, and the intro comes back at
 `num_steps × block_seconds`. Always end lanes with silent guard steps and
 choose a render duration that ends after the fade but before the wrap:
 
-    wrap_time = lane_steps × (240 / bpm)     # 4-bar blocks
+    wrap_time = lane_steps × (960 / bpm)     # 4-bar blocks of 4/4
     render    = fade_end + ~3 s cushion < wrap_time
 
 `func` with nothing on `trig` is the section fader (lane CV → `func.in`).
@@ -144,8 +163,9 @@ negative cable onto `lvlN`. The default now:
   into the master's `in_l`/`in_r`: sub inputs sum any number of cables, so
   there is no slot limit. Keep `mix` for a static mono kit.
 - **Pump:** `lib/duck.sub` per depth, `gain` into the strips' `duck`.
-- **Sends:** a `reverb`'s tank reads the *mean* of `in_l`/`in_r`, so a mono
-  send into one side needs depth 2 to match feeding both.
+- **Sends:** a `reverb`'s default `plate` reads the *mean* of `in_l`/`in_r`, so
+  a mono send into one side needs depth 2 to match feeding both. `model: hall`
+  is true stereo: a send into one side leans that way, so feed both.
 
 Rebuilt that way, `patches/tracker/glasshouse.patch` and `undertow.patch`
 match their hand-built originals to 0.1 and 0.4 dB per section.
@@ -179,20 +199,26 @@ section RMS within 0.01 dB of the template versions.
 - **Broadcasts are free.** A cable from outside into a member (`lane ->
   pad.v.cut : 4000`, or `-> pad.cut` on poly-pad) reaches every voice.
 - **Detune a voice on its pitch:** `0.005 -> ch.p2` sums onto that voice only.
-- **Strum:** `chord { strum: 0.03 }` rises voice i's gate i × 30 ms late
-  (negative: top voice first). A slur (`~`) moves the pitches without a
+- **Strum:** `chord { strum: 0.03 }` raises each voice's gate 30 ms after the
+  one before (negative: top voice first). A slur (`~`) moves the pitches without a
   retrigger; a held voice tracks, a released one holds its pitch for its tail.
 - **Input bases sum (again).** `chord.vel` has base 1: cabling a velocity
   into it gives 1 + vel. Declare `chord { vel: 0 }` when you cable one.
 
 ## Input bases sum — zero them first
 
-Cables sum onto input bases. Two classic self-owns:
+Cables sum onto input bases. The classic self-owns:
 
-- `tempo.seconds -> dly.time` with the default `time: 0.4` base gives a
-  0.75 s delay, not a dotted 8th. Write `delay { time: 0ms }` and let the
-  tempo module own the input outright.
-- `math` now defaults both inputs to zero. Multiplication needs an explicit
+- `tempo.seconds -> dly.time` with the default `time: 0.4` base gives, for a
+  dotted 8th at 120 BPM, a 0.775 s delay instead of 0.375. Write
+  `delay { time: 0ms }` and let the tempo module own the input outright.
+- **Velocity that does nothing.** `fm.vel` rests at 1 and stops at 1, so a
+  velocity cabled into it is lost until you write `fm { vel: 0 }` (and a
+  `vel_sens` for the operators that should follow it; it defaults to 0). `check` warns
+  ("adds to its default of 1 and is clamped"). `plugin.vel` rests at 0.8, so most
+  of an accent is lost the same way: write `vel: 0` there too. A `.sub` input is
+  different: its default is replaced by the first cable, not added to.
+- `math` defaults both inputs to zero. Multiplication needs an explicit
   factor or a cable into `b`; addition no longer adds an accidental 1.
 - Filter `cutoff` sums in Hz, so bipolar modulation can move below the declared
   base. Use `v_oct` for octave tracking: effective cutoff is
@@ -304,7 +330,9 @@ the flat ones:
   `accent` from an arrangement lane makes a drum play at full mixer level
   the instant it is gated on, so "the kick arrives" and "everything is here"
   measure the same in `--stats` -- verified: two sections designed 15 dB
-  apart came back 0.4 dB apart. Put the lane on `mix.lvlN` as well, with the
+  apart came back 0.4 dB apart. By default even a very soft accent takes off no
+  more than 6 dB; the kits' `dyn: 1` lets it reach silence, but `accent` is still
+  read only at each hit. Put the lane on `mix.lvlN` as well, with the
   config `levels` entry as the floor. (A tight glue comp hides the mistake
   further; loosen the master before concluding the arrangement is wrong.)
 - **Euclid density is an automation target.** `lane -> euclid.hits : 7`
@@ -385,15 +413,15 @@ counter-line in chord degrees through `quant`):
   instead: one form row per step, whatever each step's length.
   `patches/tracker/lantern.patch` is the whole tree: one transport, two
   trackers.
-- **Swing is the transport's.** The tracker has no groove table; `swing` on the
-  transport delays every second sixteenth while downbeats and bars stay
-  put. Drum-machine swing P% (the first sixteenth of a pair takes P% of it:
+- **Swing is the transport's.** `swing` on the transport delays every second
+  sixteenth while downbeats and bars stay put. Drum-machine swing P% (the first sixteenth of a pair takes P% of it:
   50 % straight, 66 % triplet) is `s = 2P − 1`: 54 % → .08, 58 % → .16,
   66 % → .32, 75 % → .5 (the cap .75 is 87.5 %). A `clock`/`div` tree cannot
   swing at all.
 - **Feel is the cell's.** Whole-grid swing stays on the transport; for
   single notes, write the timing in the cell: `x@.15`
-  lays a snare back, `x*3` is a ratchet or roll inside one row, `x?.6` a
+  lays a snare back (`track snare note late .15` does it to the whole track,
+  and `x@-.15` pushes a hit early), `x*3` is a ratchet or roll inside one row, `x?.6` a
   ghost hat that changes every pass. Delays and ratchets are fractions of
   the row's measured length, so they ride the transport's swing (a swung
   row is shorter or longer, and `@D` and `*N` scale with it). Keep `@D` under about .5 on a
@@ -414,16 +442,16 @@ counter-line in chord degrees through `quant`):
 - **Polymeter is a `~` layer, not a second tracker.** `section verse
   bar+seven~` loops a 7-row figure on the song's row count, so it keeps its
   phase across steps and sections and realigns with 16-row bars every 7
-  bars. No second tracker, no LCM master clock (`lantern` used to run a
-  1280 BPM clock and three dividers for a 7-against-5 counter-line). It may
+  bars (`lantern` has one). It may
   outlast the step; put it in every section that should hear it.
 - **The gate is the trigger.** Each note or `x` re-articulates with a
   one-sample gap, so `gateN` drives `func.trig`, `adsr.gate`, `lpg.strike`
   and `vco.sync` directly; no `stepseq.trig`, no `logic { op: and }` with a
   lane. Write `off` where the old gate fell if you care about gate length.
 - **Chords are one track.** `track harm note cva cvb` carries root, third
-  and fifth as note names; every voice reads `voct5`/`cva5`/`cvb5`. A
-  seventh or ninth goes in `cvd` (`note cva cvb cvd`, read as `cvd5`, `t4`).
+  and fifth as note names, or as a chord name (`D3m`); every voice reads
+  `song.harm.[voct, cva, cvb]`. A seventh or ninth goes in `cvd` (`note cva cvb
+  cvd`, a cell like `D3m7`, read as `song.harm.cvd` or `t4`).
   Pad it with a `chord` bank (or `lib/poly-pad.sub`), one tone stamped per
   note: "Chord pads" above.
   Sixteen tracks: one `.trk` holds notes and form levels together.
@@ -451,9 +479,11 @@ counter-line in chord degrees through `quant`):
 
 ## Small gotchas
 
-- `reverb` fed a mono source returns its lows decorrelated to the point of
-  anti-phase: L/R correlation below 200 Hz measured −0.44 on an ambient
-  mix (`patches/headless/two-strings-stiff`), so the low end thins in mono.
+- `reverb` fed a mono source returns its lows decorrelated, and a held low note
+  can come back in anti-phase, so the low end thins in mono. L/R correlation
+  below 200 Hz: about +0.2 for noise through the plate, but −0.97 to +0.2 for
+  single notes from 41 to 165 Hz, depending on the pitch; −0.44 measured on an
+  ambient mix (`patches/headless/two-strings-stiff`). `hall` does it too.
   High-pass the return (`svf` at ~250 Hz, `hp` out) before its strip.
 
 - `quant`'s pitch output is `out`, not `cv` (stepseq has `cv`; quant does
@@ -465,6 +495,6 @@ counter-line in chord degrees through `quant`):
   percussive/pitched-riser one-shots are `func`.
 - `delay` returns on their own mixer channels use `mix: 1` (wet-only);
   inserts use `mix < 1`.
-- A `stepseq` with only `gates:` works for rhythm (its `cv` is ignored);
-  `trig` fires per clock step, `gate` respects the gates array — use `gate`
-  when rests should not retrigger envelopes.
+- A `stepseq` with only `gates:` works for rhythm (its `cv` stays 0). `trig`
+  and `gate` both skip a step whose gate is 0; `trig` is one sample at each new
+  note, `gate` lasts the step's length.

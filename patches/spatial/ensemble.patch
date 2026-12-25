@@ -50,7 +50,7 @@ pad.spread -> pad.osc.v_oct : 0.58333     # a fifth either side
 pad.spread -> pad.slow.phase : 0.33
 pad.slow -> pad.low.cutoff : 450
 pad.low -> pad.at.in : 0.13
-pad.spread -> pad.at.az : -65             # 115 right, behind, 115 left
+pad.spread -> pad.at.az : -65             # 115 left, behind, 115 right
 
 tune = stepseq { steps: [B4v, G4v, E4v, Fs4v, B4v, D5v, G4v] }
 ring = euclid { steps: 16, hits: 3, rot: 5 }

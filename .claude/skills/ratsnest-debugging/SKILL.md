@@ -5,10 +5,12 @@ description: Use when a ratsnest patch is silent, too quiet, clipping, distortin
 
 # Debugging a patch you cannot hear
 
-`check` proves a patch is syntactically valid. It says nothing about whether
-the signal actually arrives. Nearly every ratsnest bug is a **signal that never
-reaches the output** or **a number that is wrong by a factor you can't see**,
-and both are found the same way: measure one element at a time.
+`check` proves a patch is valid, and warns about a few silent traps (nothing
+cabled into `out`, a cable onto an input already at its maximum, a pattern
+never played). Read those first. It says nothing else about whether the signal
+arrives. Nearly every ratsnest bug is a **signal that never reaches the
+output** or **a number that is wrong by a factor you can't see**, and both are
+found the same way: measure one element at a time.
 
 Do not adjust values until you have located the stage. Guessing at levels is
 how a two-minute bug becomes an hour.
@@ -25,14 +27,15 @@ copy of the patch, no `rec` sinks, no numpy.
 ```
 
 Each tap writes `/tmp/p.<name>.wav` (stereo when the endpoint has `l`/`r` or
-`out_l`/`out_r`, as a strip or a mixer does) and prints its own
-peak/RMS/DC block over the same windows as the mix. `NAME` alone taps the
-node of that name (a sub's first output, a module's default port);
-`NAME=node.port` names the port. Walk the chain in one render — `bass_amp`,
-`bass_f.lp`, `bass` — and the first block that reads −240 dBFS is where the
-signal dies. A tap reads the endpoint itself, before the gain on any cable
-out of it (`'k=kick_s->bus'` reads the cable, after its gain). Both reach into
-subs at any depth: `g=band.gl_s`, `'k=band.kick_s->band.bus'`. A typo fails with a did-you-mean, as a cable would.
+`out_l`/`out_r`, as a strip or a mixer does) and prints its own peak/RMS/DC
+block over the same windows as the mix. `NAME` alone taps the node of that name
+(a sub's first output, a module's default port); `NAME=node.port` names the
+port. Walk the chain in one render — `bass_amp`, `bass_f.lp`, `bass` — and the
+first block that reads −240 dBFS is where the signal dies. A tap reads the
+endpoint itself, before the gain on any cable out of it (`'k=kick_s->bus'`
+reads the cable, after its gain). Both reach into subs at any depth:
+`g=band.gl_s`, `'k=band.kick_s->band.bus'`. A typo fails with a did-you-mean,
+as a cable would.
 
 A tap of a control (`--tap cut=song.cva3`, an `lfo`, an `adsr`) prints values
 per window (start, end, min, max, mean) instead of dB: proofread a knob lane
@@ -46,9 +49,9 @@ before you spend an hour on its send level. On a song, set `--stats` to the
 section length (or a bar multiple) so the windows are the sections.
 
 To hear an element *alone through the master* (its effect on the limiter,
-not just its level), the old probe still works: copy the patch next to
-itself (`sub { file: }` paths resolve relative to the file), comment out the
-final `out` cables and append `bass_amp -> out.in`.
+not just its level), copy the patch next to itself (`sub { file: }` paths
+resolve relative to the file) and comment out the other parts' cables into the
+bus.
 
 ## Bisect, don't scan
 
@@ -70,6 +73,7 @@ In rough order of how often each is the answer:
 | `follow.env` scaled by a depth near 1 | env off a reverb tail peaks near 0.12, not 1.0 |
 | `grains` at the start of a render | the buffer starts zeroed and the read head trails the write head, so it is silent for **`position × secs`** seconds (measured: 0.5 × 4 s = 2 s). `position: 0` starts instantly |
 | `midi` / `extin` under `render` | `midi` is silent unless you pass `--midi file.mid`; `extin` is always silent offline |
+| `switch` fed on `addr` without `mode: addr` | the default `mode: seq` ignores `addr` and stays on `in1` |
 | a struck resonator that is never struck | `modal`/`string` do nothing without `strike` or audio on `in` |
 
 ## Too loud, clipping, distorting
@@ -79,9 +83,11 @@ In rough order of how often each is the answer:
 - **Peak == RMS in a window** — bricked. Back off `drive`/clipper.
 - **It got loud when I doubled a part** — correlated sources sum N×, not √N.
   Doubling at the same pitch is +6 dB.
-- **`drive { amount: 0.5 }`** flattens crest from 4.7 dB to 0.9 dB. It is a
+- **Accents do nothing** — `vel` rests at 1 on `fm`, `alloc` and `chord`; write
+  `vel: 0` where a cable drives it (`check` warns). `plugin.vel` rests at 0.8.
+- **`drive { amount: 0.5 }`** flattens crest from 6.1 dB to 0.9 dB on a saw. It is a
   limiter. Use `overdrive { mix: 0.5 }` or the master clipper for glue.
-- **`bass.sub` clips at unity** (measured 0.0 dBFS). Stage it at 0.4–0.5.
+- **`bass.sub` clips at unity** (measured +3.5 dBFS). Stage it at 0.4–0.5.
 
 ## Clean now, clipping later
 
@@ -118,8 +124,11 @@ check in `docs/explanation/patch-craft.md` and compare head against tail.
 Other structural checks:
 
 - **A section boundary in the wrong window** — the div chain or the grid, not
-  the mix. Count: 4-bar blocks are `240 / bpm` seconds. `ratsnest check
-  x.patch` prints how long each tracker's song really lasts.
+  the mix. Count: a 4/4 bar is `240 / bpm` seconds, a 4-bar block `960 / bpm`.
+  `ratsnest check x.patch` prints how long each tracker's song really lasts,
+  and `render -d song` renders exactly that.
+- **A wrong or missing note in a tracker song** —
+  `ratsnest check x.patch --notes` lists every note as played, with its time in seconds.
 - **The intro comes back** — the arrangement grid wrapped. Render shorter than
   `lane_steps × block_seconds`.
 - **A note swells in from a silent section** — a free-ringing voice ghosting.
@@ -132,12 +141,12 @@ Other structural checks:
 ## Live
 
 ```bash
-mise run play -- patches/x.patch --watch lead.f.cutoff
+mise run play -- patches/x.patch --watch lead.env
 ```
 
-`scope { label: name }` is a passive tap — it captures last/peak for `watch`
-without altering the signal, so you can leave them in permanently. Put one on
-every value you have ever been unsure about.
+`--watch` reads one output (`module` or `module.port`; a voice member is
+`keys.osc#2`). An input such as `lead.f.cutoff` is refused: watch what is cabled
+into it. `scope` has no output, so it cannot be watched.
 
 Renaming a module resets its runtime state across hot reload, which is the
 quickest way to clear a stuck feedback net without stopping playback.

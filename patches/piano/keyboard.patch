@@ -1,9 +1,11 @@
 # keyboard -- the physical `piano` voice across its range: every C from C1 to
-# C8 at pp, mf and ff, each held 1.5 s and then damped, then an A0 and a C8
-# rung out under the sustain pedal. 108 s at one row per 1/4 s.
+# C8 at pp, mf and ff, each held 1.5 s and then damped, then A0, E1 and
+# C8 rung out under the sustain pedal. 1:00 at one row per 1/4 s.
 #
 # Signal path: tracker -> alloc (8 voices) -> 8 x piano -> soundboard
 # (radiation, body FDN, sympathetic strings following the pedal) -> room.
+#
+# Render: mise run render -- patches/piano/keyboard.patch -d song -o keyboard.wav
 clk = transport { bpm: 60, division: 4 }
 song = tracker { file: "keyboard.trk" }
 clk.clock -> song.clock

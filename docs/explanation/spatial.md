@@ -12,7 +12,7 @@ Your two ears hear three differences.
 - **Time.** A sound from the right reaches the right ear first, by up to about
   0.65 ms. This dominates below roughly 1.5 kHz.
 - **Level.** The head shades the far ear, more so at high frequencies: about
-  5 dB at 500 Hz and 15 dB at 8 kHz in the built-in head.
+  5 dB at 500 Hz and 20 dB at 8 kHz in the built-in head.
 - **Tone.** The outer ear colours sound differently from every direction. This
   is all there is to tell ahead from behind and up from down, where time and
   level are the same at both ears.
@@ -95,7 +95,8 @@ the spot in the middle.
 - **No head tracking.** Turn your head and the stage turns with it.
 - **Headphones are not corrected.** Models differ by more than the finer
   details of the filters, above 5 kHz especially.
-- **Measured, not judged.** The numbers here are checked by `tests/test_spatial.cpp`.
-  How convincing it is to a listener is not something a test can say.
+- **Measured, not judged.** `tests/test_spatial.cpp` checks the timing, level,
+  near-field and room behavior; `tools/hrtf.py` prints the radius and the two
+  fit errors. How convincing it is to a listener is not something a test can say.
 
 Sources and licences: [Attribution](../attribution.md).

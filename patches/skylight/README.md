@@ -1,6 +1,6 @@
 # skylight — a slushwave album
 
-Six tracks, about 18–20 minutes: the last day of Skylight Galleria, a mall
+Six tracks, about 19 minutes: the last day of Skylight Galleria, a mall
 closing for good, from opening hour to the night the atrium floods.
 
 The device that holds it together: **it is all one tape, slowing down.** Each
@@ -18,6 +18,19 @@ whole and underwater in track 6 before the tape winds down to a stop.
 | 4 | `4-escalator` | closing time; stores go dark one by one; the escalator rises forever | 64 | −0.584963 | ~C (minor turn) | heavy |
 | 5 | `5-security-office` | beatless interlude: the guard's night, the flood watch, someone finds the tape | free (60) | −0.678072 | ~Bb | heavier |
 | 6 | `6-flooded` | the atrium floods; the jingle returns underwater; the tape winds down to a stop | 56 → 0 | −0.777608 → down | ~A | drowned |
+
+## Rendering
+
+```sh
+mise run render -- patches/skylight/1-opening-hour.patch -d 176s -o 1-opening-hour.wav
+```
+
+Render lengths in track order: 176, 198, 216, 217.5, 124 and 232 s.
+
+**The samples are not in git.** Without them the trumpet, rain, hazes and voices
+are silent, and `check` warns `cannot load sample` for each one. Fetch or
+regenerate them first: `patches/samples/cc0/README.md` and
+`patches/samples/skylight/README.md`.
 
 ## Shared DNA
 
@@ -140,17 +153,19 @@ from a TV in another room. Duck the music 2–3 dB under a voice.
 every voice sits behind a `vca { gain: 0 }` opened by an `adsr` on the same
 form gate, held for the clip's length (a note length on the form cell, e.g.
 `x:3` for three bars), release ~0.5 s. The trumpet block in `3-atrium` is
-already built this way.
+already built this way. `sampler` has since gained `play: gate`, which waits
+for its first gate and stops with it; a new patch can use that instead.
 
-Paths: `sampler`/`grains` files resolve from the **repo root**
-(`"patches/samples/skylight/pa-open.wav"`); `sub`/`tracker` files resolve
-from the patch's folder (`"../lib/strip.sub"`, `"vhs.sub"`).
+Paths: the `sampler`/`grains` files are written from the **repo root**
+(`"patches/samples/skylight/pa-open.wav"`), so run ratsnest from there (they
+are looked up beside the patch first, then in the working directory);
+`sub`/`tracker` files resolve from the patch's folder (`"../lib/strip.sub"`, `"vhs.sub"`).
 
 ## As built (2026-11-20)
 
 All six tracks pass `check`; renders and measurements below are from one
-pass with the final files. Render lengths: 176, 198, 216, 217.5, 124 and
-232 s (`-d` that long; each ends in silence or tape hiss under −69 dB).
+pass with the final files. Each render ends in silence or tape hiss under
+−69 dB.
 
 | # | BPM | speed | wow bus | vhs.sub on | master `high_gain` | mix RMS before the loudness pass (mono) | energy >6 kHz |
 |---|---|---|---|---|---|---|---|

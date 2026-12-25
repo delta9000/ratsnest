@@ -33,6 +33,8 @@
 #   27-28 peel     drums out, pad returns
 #   29    fade     master fade
 #   30-31 tail     silent guard so a 240 s render ends clean
+#
+# Render: mise run render -- patches/polaris.patch -d 240s -o polaris.wav
 
 # ---- clock tree: sixteenths at 128 BPM (512 gates/min) ----
 master   = clock { bpm: 512 }

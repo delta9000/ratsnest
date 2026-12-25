@@ -1,5 +1,6 @@
 // Diagnostics a musician meets while writing a patch: every mistake reports
 // once, at its own line:col, and names what was probably meant.
+#include <filesystem>
 #include <string>
 #include <vector>
 #include <doctest/doctest.h>
@@ -37,6 +38,7 @@ TEST_CASE("closest_name: near misses, prefixes, and nothing for strangers") {
   CHECK(dsl::closest_name("resonance", ports) == "res");  // prefix
   CHECK(dsl::closest_name("voct", ports) == "v_oct");
   CHECK(dsl::closest_name("wobble", ports).empty());
+  CHECK(dsl::closest_name("vac", {"vco", "vca"}) == "vca");  // swapped letters
   CHECK(dsl::closest_name("k", {"c", "kick"}).empty());  // one letter suggests nothing
   CHECK(dsl::did_you_mean("osx", {"osc"}) == " (did you mean 'osc'?)");
   CHECK(dsl::did_you_mean("zzz", {"osc"}, "!") == "!");
@@ -49,7 +51,7 @@ TEST_CASE("an unknown module type suggests the registered one, once") {
   const std::string msg = only(d);  // the cable to `osc` does not repeat it
   CHECK(has(msg, "unknown module type 'vcoo' (did you mean 'vco'?)"));
   CHECK(d[0].line == 1);
-  CHECK(has(only(diagnose("f = filter\nf -> out.in\n")), "ratsnest describe"));
+  CHECK(has(only(diagnose("f = wobble\nf -> out.in\n")), "ratsnest describe"));
 }
 
 TEST_CASE("an unknown parameter names inputs and configs alike") {
@@ -275,4 +277,148 @@ TEST_CASE("a song read by two trackers warns, and errs, once") {
   };
   CHECK(twice("track a note\npattern p 4\npattern q 4\norder p\n") == 1);
   CHECK(twice("track a note\npattern p 4\norder z\n") == 10);
+}
+
+TEST_CASE("a song's value column that no cable reads is warned about") {
+  const auto unread = [](const std::string& cables) {
+    auto p = dsl::parse("a = tracker { file: \"s.trk\" }\nb = tracker { file: \"s.trk\" }\nm = vca {}\n" + cables);
+    std::vector<std::string> files;
+    Diags errors, warnings;
+    graph::embed_tracker_files(p.ast, ".", [&](const std::string&, std::string& out) {
+      return out = "track k note\ntrack s note vel cva\ntrack t note from s\npattern p 1\norder p\n", true; }, files, errors, warnings);
+    CHECK(errors.empty());
+    return warnings;
+  };
+  const Diags w = unread("a.s.gate -> m.in\n");  // `t` reads s.cva
+  REQUIRE(w.size() == 1);
+  CHECK(w[0].line == 2);
+  CHECK(w[0].msg.find("track 's' has a vel field that the patch never reads") != std::string::npos);
+  for (const char* read : {"a.s.vel -> m.in\n", "b.vel2 -> m.in\n", "a.vel -> m.in\n"}) CHECK(unread(read).empty());
+
+}
+
+TEST_CASE("one slip in the text is one report, on its own line") {
+  struct Case { const char* src; int line, col; const char* says; };
+  for (const Case& c : {
+           Case{"o = vco\no\no -> out.in\n", 2, 2, "expected '->' for a cable (or '=' to declare a module)"},
+           Case{"o = vco(\n  freq: 440hz,\n  wave: saw\n)\no -> out.in\n", 1, 8, "settings go in { }"},
+           Case{"o = vco freq: 440hz }\n", 1, 9, "expected '{' before the settings of 'o'"},
+           Case{"o = vco { freq: 440 hz }\n", 1, 21, "with no space"},
+           Case{"o = vco\no -> o.freq : 20 hz\n", 2, 18, "with no space"},
+           Case{"o = vco\n440 hz -> o.freq\n", 2, 5, "with no space"},
+           Case{"o = vco\no - > out.in\n", 2, 3, "cables use '->'"},
+           Case{"o = vco\nout.in <- o\n", 2, 8, "cables run source -> destination"},
+           Case{"o = vco\no \xe2\x86\x92 out.in\n", 2, 3, "type the plain"},
+           Case{"o = vco\no -> out.in * 0.5\n", 2, 13, "a cable's gain is ': 0.5'"},
+           Case{"// a comment\no = vco\n", 1, 1, "comments start with '#'"},
+           Case{"o = vco\ns = svf\no -> s.in -> out.in\n", 3, 11, "a cable has one '->'"},
+           Case{"a = vca { gain: -6db }\n", 1, 17, "-6db is 0.501"},
+           Case{"a = vca { gain: 0,5 }\n", 1, 19, "0.5, not 0,5"},
+           Case{"s = sampler { file: \"x.wav }\ns -> out.in\n", 1, 21, "unterminated string"},
+           Case{"Osc1 = vco\n", 1, 1, "write 'osc1'"},
+           Case{"o = vco { freq: Hz4 }\n", 1, 17, "not a note name"},
+       }) {
+    CAPTURE(c.src);
+    const Diags d = diagnose(c.src);
+    REQUIRE(d.size() == 1);
+    CHECK(d[0].line == c.line);
+    CHECK(d[0].col == c.col);
+    CHECK_MESSAGE(d[0].msg.find(c.says) != std::string::npos, d[0].msg);
+  }
+}
+
+TEST_CASE("names: what was meant, and what is there") {
+  const auto says = [](const char* src, const char* needle) {
+    const std::string msg = only(diagnose(src));
+    CHECK_MESSAGE(msg.find(needle) != std::string::npos, msg);
+  };
+  says("f = osc\n", "(did you mean 'vco'?)");
+  says("v = vioce { n: 2 }\nv.o = vco\n", "(did you mean 'voice'?)");
+  says("o = vco\nout.in = o\n", "a cable is o -> out.in");
+  says("l = lfo\no = vco { freq: l }\n", "cable it: l -> o.freq");
+  says("o = vco\na4 -> o.freq\n", "note names are uppercase: A4");
+  says("q = stepseq { steps: [c4v] }\n", "note names are uppercase: C4v");
+  says("l = lfo\no = vco\nl -> o.freq : l\n", "a depth is fixed");
+  says("o = vco\no -> out.l\n", "(did you mean 'left'?) (inputs: in, left, right, level, ch1..ch16)");
+  says("c = chorus\nc.l -> out.in\n", "(did you mean 'out_l'?)");
+  says("o = vco\nl = lfo\nl -> o\n", "no input 'in', which a bare 'o' means; name one");
+  says("s = scope\ns -> out.in\n", "has no outputs (a scope only listens)");
+  says("o = vco\no -> filt.in\n", "unknown module 'filt'");
+  says("o = vco\no -> out.left.x\n", "unknown module 'out.left' (a port is one name)");
+  says("a = alloc\no = vco\na.voct -> o.v_oct\n", "each voice has its own: 'voct1' is the first");
+  says("v = voice { n: 2 }\nv.osc = vco\nv -> out.in\n", "name a member (v.osc)");
+  says("v = voice { n: 2 }\nv.osc = vco\nv.ocs.out -> out.in\n", "unknown module 'v.ocs' (did you mean 'v.osc'?) ('v' holds: osc)");
+  says("keys = alloc\nv = voice { notes: kes }\nv.o = vco\n", "(did you mean 'keys'?)");
+}
+
+TEST_CASE("a count out of range, or not whole, is refused where it is written") {
+  for (const char* src : {"x = alloc { n: 99 }\n", "x = alloc { n: 2.5 }\n", "x = chord { n: 9 }\n", "x = midi { voices: 17 }\n",
+                          "x = midi { channel: 17 }\n", "x = chorus { voices: 0 }\n", "x = phaser { stages: 13 }\n",
+                          "x = voice { n: 2.5 }\nx.o = vco\n", "x = transport { bars: 0 }\n"}) {
+    CAPTURE(src);
+    const Diags d = diagnose(src);
+    CHECK(has(only(d), "must be a whole number"));
+    CHECK(d[0].col == static_cast<int>(std::string(src).find('{')) + 3);
+  }
+  CHECK(diagnose("x = alloc\ny = chorus { voices: 4 }\nz = midi { channel: 0 }\n").empty());
+}
+
+TEST_CASE("a sub's params: set in its braces, to the kind the default has") {
+  const std::string tmpl =
+      "td = subdef {}\ntd.tune = param { default: 220hz }\ntd.main = output {}\n"
+      "td.v = vco { freq: td.tune }\ntd.v -> td.main.in\n";
+  const auto one = [&](const char* rest) {
+    const Diags d = diagnose((tmpl + rest).c_str());
+    const std::string msg = only(d);
+    CHECK(d[0].line == 6);  // the patch's line, not the template's
+    return msg;
+  };
+  CHECK(has(one("k = sub { def: td, tune: \"A4\" }\nk -> out.in\n"), "param 'tune' of sub 'k' expects a frequency"));
+  CHECK(has(one("k = sub { def: td, tune: 2bpm }\nk -> out.in\n"), "expects a frequency"));
+  CHECK(has(one("k = sub { def: tdd }\nk -> out.in\n"), "unknown subdef 'tdd' (did you mean 'td'?)"));
+  CHECK(has(one("td -> out.in\nk = sub { def: td }\nk -> out.in\n"), "it is a template"));
+  const std::string port = only(diagnose((tmpl + "k = sub { def: td }\n110hz -> k.tune\nk -> out.in\n").c_str()));
+  CHECK(has(port, "'tune' is a param of sub 'k', not a port"));
+  CHECK_FALSE(has(port, "via"));  // the line is in the patch itself
+  CHECK(diagnose((tmpl + "k = sub { def: td, tune: 5ms }\nk -> out.in\n").c_str()).empty());
+}
+
+TEST_CASE("mistakes that compile warn once, at their line") {
+  struct Case { const char* src; int line; const char* says; };
+  for (const Case& c : {
+           Case{"o = vco\nf = svf\no -> f.in\no -> out.in\n", 2, "nothing reads 'f'"},
+           Case{"r = reverb\nr.[out_l, out_r] -> out.[left, right]\n", 1, "nothing is cabled into 'r'"},
+           Case{"s = sampler\ns -> out.in\n", 1, "has no 'file:'"},
+           Case{"o = vco\no -> out.in\no -> out.in\n", 3, "written twice"},
+           Case{"q = stepseq { steps: [C4, E4] }\no = vco\nq -> o.v_oct\no -> out.in\n", 1, "'o.v_oct' expects a v/oct pitch"},
+           Case{"q = stepseq { steps: [C4, E4] }\nz = quant\no = vco\nq -> z.in\nz -> o.v_oct\no -> out.in\n", 1, "'z.in' expects"},
+           Case{"d = subdef {}\nd.o = vco\nd.x = output {}\nd.o -> d.x.in\nk = sub { def: d }\n1 -> out.in\n", 5, "nothing reads 'k'"},
+       }) {
+    CAPTURE(c.src);
+    const auto b = graph::build_patch(c.src, "x.patch", 48000.0);
+    REQUIRE(b.compiled.ok());
+    CHECK(has(only(b.warnings), c.says));
+    CHECK(b.warnings[0].line == c.line);
+  }
+  // A spare control, a voice group's bank, a sink and the velocity of a
+  // sequence of notes are no mistake.
+  const auto b = graph::build_patch(
+      "l = lfo\na = alloc { n: 2 }\nv = voice { notes: a }\nv.o = vco\nv.o -> out.in\nr = rec\nv.o -> r.in_l\n"
+      "q = stepseq { steps: [C4v, E4v] }\nq -> a.voct\nq.vel -> v.o.freq : 100\n", "x.patch", 48000.0);
+  REQUIRE(b.compiled.ok());
+  CHECK(b.warnings.empty());
+}
+
+TEST_CASE("the shipped patches do not set off the mistake warnings") {
+  const auto root = std::filesystem::path(__FILE__).parent_path().parent_path() / "patches";
+  for (const auto& e : std::filesystem::recursive_directory_iterator(root)) {
+    const std::string ext = e.path().extension().string();
+    std::string src;
+    if ((ext != ".patch" && ext != ".sub") || !graph::read_text_file(e.path().string(), src)) continue;
+    for (const auto& w : graph::build_patch(src, e.path().string(), 48000.0, false).warnings)
+      for (const char* said : {"nothing reads", "nothing is cabled into", "has no 'file:'", "written twice", "expects a"})
+        // motorik's really is a dead vca.
+        CHECK_MESSAGE((w.msg.find(said) == std::string::npos || w.msg.find("'cloud_amp_r'") != std::string::npos),
+                      (e.path().string() + ": " + w.msg));
+  }
 }

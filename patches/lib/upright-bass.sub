@@ -35,15 +35,16 @@
 # Every note is within 0.1 cent of the pitch asked for. At E1 the fundamental is the
 # strongest partial, with the 2nd 2 dB under it and the 4th 5 dB under.
 #   - decay: -20 dB about 1.1 s after the pluck (T60 3 s); `ring` 0.35 gives
-#     a T60 of 1.6 s, 0.55 gives 5 s, 0.65 gives 7.7 s.
+#     a T60 of 1.6 s, 0.55 gives 5.2 s, 0.65 gives 8.2 s.
 #   - swell: loudest 0.10-0.13 s after the pluck.
-#   - velocity, A1, 1 / .6 / .2: RMS -15.6 / -18.9 / -27.4, and the part above
-#     300 Hz falls a further 6 and 10 dB below the whole.
+#   - velocity, A1, 1 / .6 / .2: RMS -15.6 / -18.9 / -27.4, with the part above
+#     300 Hz 20 / 30 / 43 dB below the whole.
 #   - gate end: 11 dB down after 50 ms, silent after `release`, no click:
 #     above 2.5 kHz the output stays under -79 dBFS while the gate falls,
 #     where the plucks reach -38 to -45.
 #   - repeated notes vary by 1.6 dB in peak, from the noise.
-#   - 96 kHz: RMS within 0.3 dB, peak within 0.7 dB.
+#   - 96 kHz: RMS within 0.3 dB up to A2, 0.7 dB louder at G3; peaks within
+#     1.2 dB.
 # The demo (velocities .7-1) peaks at -2.0 dBFS, RMS -13.9.
 #
 # Not modelled: slap, string buzz against the fingerboard, vibrato, position

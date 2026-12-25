@@ -1,10 +1,10 @@
-# vapor -- generative ambient in D minor pentatonic, ~3:20.
+# vapor -- generative ambient, A minor pentatonic over a D drone, ~3:20.
 #
 # The track is a self-breathing texture rather than an arrangement. No
 # tracker grid, no drum, no section lanes. A single 60 BPM metronome feeds
 # three stochastic bern gates that strike distant water tones, bell hits,
 # and sparse sine events. A turing register (prob 0.12) drifts the harmonic
-# material through a D minor pentatonic quantizer that voices the bells,
+# material through an A minor pentatonic quantizer that voices the bells,
 # the events, and a narrow bandpass that sweeps the water noise.
 #
 # Four glacial LFOs at incommensurate periods (73 / 127 / 200 / 313 s)
@@ -18,7 +18,7 @@
 #   * WIND: white noise -> highpass + bandpass, glacial sweep
 #   * DRONE: D2 saw + A2 saw + D3 tri + E3 saw, ladder with breathing cut
 #   * SUB: D1 sine, slow tremolo
-#   * WATER: pink noise -> narrow bandpass centered at quant pitch,
+#   * WATER: pink noise -> narrow bandpass that rises and falls with the quantizer,
 #            bern-gated every 6 s (prob 0.5) -- pitched-noise bands
 #   * BELLS: modal resonator at A4 base, quant-voiced, bern-gated every 8 s
 #            (prob 0.25) -- sparse long-tailed bell hits
@@ -48,7 +48,7 @@ lfo_c = lfo { freq: 0.005hz,  wave: sine }   # 200 s
 lfo_d = lfo { freq: 0.0032hz, wave: sine }   # 313 s
 
 # === GENERATIVE PITCH REGISTER ===
-# Turing drives a D minor pentatonic quantizer. Low mutation (0.12) keeps
+# Turing drives an A minor pentatonic quantizer. Low mutation (0.12) keeps
 # the pitch material coherent over long stretches. The quantizer feeds
 # three voices: bell, events, water bandpass.
 turing_pitch = turing { len: 8, prob: 0.12, seed: 23 }
@@ -123,9 +123,9 @@ sub_amp -> sub_dry.in
 # === WATER TONES: pitched-noise bands, bern-gated every 6 s ===
 # Pink noise into a very narrow bandpass (res 0.96, Q~27: just under the
 # svf self-oscillation edge, so it stays pitched noise, not a sine). The center frequency
-# tracks the quantizer, so as the turing drifts the band sweeps through
-# the pentatonic. bern 0.5 every 6 s opens the gate for ~6 s at a time,
-# so each tone rings out before the next. Feed goes to the wet bus only.
+# is 700 Hz plus 1500 Hz per octave of the quantizer: it follows the melody's
+# contour, not its pitch. bern 0.5 every 6 s opens the gate for 3 s (the
+# divider's high half), so each tone is over before the next. Feed goes to the wet bus only.
 bern_water = bern { prob: 0.5, seed: 31 }
 gate6 -> bern_water.gate
 water_n = noise { color: pink, seed: 17 }
@@ -152,7 +152,7 @@ bell_wet = vca { gain: 1 }
 bell -> bell_wet.in
 
 # === EVENTS: quant-voiced sine pulses, bern-gated every 4 s ===
-# Sustained sine tones gated for ~4 s at a time. These are the only
+# Sustained sine tones gated for 2 s at a time. These are the only
 # foreground melody material; very sparse (prob 0.15).
 bern_event = bern { prob: 0.15, seed: 53 }
 gate4 -> bern_event.gate

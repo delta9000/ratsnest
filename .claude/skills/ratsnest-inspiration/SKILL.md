@@ -40,9 +40,10 @@ A sentence that can't be wrong ("a nice ambient track") gives you nothing.
 - The whole patch is mono until the last two modules.
 
 **From a mechanism.** Pick something in the palette you don't understand yet —
-`modal { ratios: ... }`, `grains.reverse`, `logic { op: xor }`, `string`'s
-dispersion above 0.9, `alloc` + `voice` groups, `follow` driving something that
-isn't a duck — and build the patch that exists to show it off.
+`modal { ratios: [...] }`, `grains.reverse`, `logic { op: xor }`,
+`string { structure: 0.9 }`, `place` with a moving `az`, `alloc` + `voice` groups,
+`follow` driving something that isn't a duck — and build the patch that exists
+to show it off.
 
 **From a sound you can describe but not name.** Write down five adjectives, then
 map each to a parameter, not a module. "Brittle" is high `brightness` and low

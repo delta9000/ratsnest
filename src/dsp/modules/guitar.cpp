@@ -16,7 +16,8 @@ namespace {
 
 constexpr InputInfo kIns[] = {{"gate", 0.f, false}, in_voct("voct", 0.f), {"vel", 0.f},
                               {"string", 0.f, false}, {"decay", 1.f},     {"body", 1.f},
-                              {"noise", 1.f},       in_secs("release", 0.12f), {"mute", 0.f}};
+                              {"noise", 1.f},       in_secs("release", 0.12f), {"mute", 0.f},
+                              {"bend", 0.f},        {"vibrato", 0.f},         in_secs("glide", 0.45f)};
 // The seed is the instrument, so every voice of a group shares it.
 constexpr const char* kGuitars[] = {"nylon", "steel", "electric", nullptr};
 constexpr ConfigInfo kCfgs[] = {{"strings", kGuitars},
@@ -31,6 +32,7 @@ constexpr int kTable = 160, kEmbed = 3, kOutputs = 6;
 constexpr float kOpen[kStrings] = {40, 45, 50, 55, 59, 64};  // MIDI, E A D G B E
 constexpr float kOutGain = 0.7f;      // a hard low E peaks near -10 dBFS
 constexpr float kNoiseTrim = 0.7f;    // matches the pluck of notes kept out of training
+constexpr float kVibratoHz = 4.1f;    // measured, like its shape
 constexpr float kPi = std::numbers::pi_v<float>;
 static_assert(kModes <= kLanes && kBands <= kBandLanes);
 
@@ -124,7 +126,7 @@ class Guitar final : public Module {
     if (edge_(ins[0]) || slur) strike(ins);
     if (s_.held && !held) damp(clamp_nan(ins[7], 0.005f, 60.0f));
     s_.held = held;
-    if (s_.at == kBlock) render();
+    if (s_.at == kBlock) render(ins);
     s_.last = s_.declick(s_.buf[static_cast<std::size_t>(s_.at++)]);
     outs[0] = s_.last;
   }
@@ -295,12 +297,35 @@ class Guitar final : public Module {
     }
   }
 
+  // The fretting hand, in octaves. A bend set with the note is already there;
+  // a later change eases in and out, as recorded bends do (10 to 90 percent in
+  // `glide`). Vibrato pulls the string up from its fret and back about four
+  // times a second, and lets a bent string down instead.
+  float voct_of_hand(float bend, float vibrato, float hurry, float dt) {
+    if (s_.age == 0) {
+      s_.pull = s_.bent = bend;
+      s_.shake = 0.0f;
+    }
+    const float step = 1.0f - std::exp(-3.36f * hurry);
+    s_.pull += step * (bend - s_.pull);
+    s_.bent += step * (s_.pull - s_.bent);
+    if (vibrato <= 0.0f) return s_.bent / 12.0f;
+    s_.shake += s_.pace * dt;
+    if (s_.shake >= 1.0f) {
+      s_.shake -= 1.0f;
+      s_.pace = kVibratoHz * (1.0f + 0.08f * bipolar());  // no two shakes alike
+      s_.reach = 1.0f + 0.2f * bipolar();
+    }
+    const float up = 0.5f - 0.5f * std::cos(2.0f * kPi * s_.shake);
+    return (s_.bent + (s_.bent > 0.5f ? -0.01f : 0.01f) * vibrato * s_.reach * up) / 12.0f;
+  }
+
   // Bends, and the few cents a hard pluck starts sharp. A bent partial slides
   // along the body's curve, so its level moves with its pitch.
-  void retune() {
+  void retune(float hand) {
     const float t = static_cast<float>(s_.age) * kBlock / fs_;
     const float sharp = 3.5f * s_.note.vel * s_.note.vel * std::exp(-4.0f * t);  // cents
-    const float bend = std::exp2(s_.voct - s_.struck);
+    const float bend = std::exp2(s_.voct - s_.struck + hand);
     const float ratio = bend * (1.0f + sharp * 5.7762e-4f);
     if (std::abs(ratio - s_.ratio) < 1e-5f) return;
     s_.ratio = ratio;
@@ -317,11 +342,14 @@ class Guitar final : public Module {
     rotate();
   }
 
-  void render() {
+  void render(const float* ins) {
     s_.at = 0;
     s_.buf.fill(0.0f);
     if (s_.active == 0) return;
-    if (s_.age % kRetune == 0) retune();
+    if (s_.age % kRetune == 0) {
+      const float dt = kRetune * kBlock / fs_;
+      retune(voct_of_hand(clamp_nan(ins[9], -12.0f, 24.0f), clamp_nan(ins[10], 0.0f, 400.0f), dt / clamp_nan(ins[11], 0.005f, 10.0f), dt));
+    }
     std::array<std::array<float, kLanes>, kBlock> sum{};
     for (int g = 0; g < s_.active; g += kLanes) ring(static_cast<std::size_t>(g), sum);
     for (std::size_t n = 0; n < kBlock; ++n)
@@ -389,6 +417,7 @@ class Guitar final : public Module {
     Note note;
     Declick declick;
     float voct = 0.0f, struck = 0.0f, bend = 1.0f, ratio = 1.0f, last = 0.0f;
+    float pull = 0.0f, bent = 0.0f, shake = 0.0f, pace = kVibratoHz, reach = 1.0f;
     int active = 0, at = kBlock, age = 0;
     bool held = false;
   };

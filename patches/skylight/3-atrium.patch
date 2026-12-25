@@ -4,12 +4,13 @@
 #   | B 16 (+ trumpet) | break 8 (no drums, room up) | A' 8 | outro 4 (tape stop)
 #   | tail 4 (rain and the reverb)
 #
-# Samples (all CC0, provenance in patches/samples/cc0/README.md): the lead is
+# Samples (CC0, provenance in patches/samples/cc0/README.md): the lead is
 # two trumpet notes (F4, D5) repitched per note; a sung vibrato and a piano
-# I-IV-V-I are smeared by `grains` into the `haze` bed. The rain is synthesized
-# and played back off a worn VHS tape (wow, flutter, hum, overdrive, dropouts).
+# I-IV-V-I are smeared by `grains` into the `haze` bed. The rain is a field
+# recording played back off a worn VHS tape (wow, flutter, hum, overdrive, dropouts).
 # A TV in another room gives the forecast: `wx-local` in bar 2, `wx-current`
-# in the break (bar 42), both slowed with the tape.
+# in the break (bar 42), both slowed with the tape (original scripts, local TTS;
+# patches/samples/skylight/README.md).
 #
 # Slushwave is a memory of a song rather than a song: one four-bar maj9 loop,
 # everything slowed, muffled and drowned in room. The devices:
@@ -235,7 +236,7 @@ vhs_flut -> vhs_tm.time : 0.0004
 rain_smp.out_l -> vhs_tm.in : 1.25
 rain_smp.out_r -> vhs_tm.in : 1.25
 hum = vco { freq: 60hz }
-vhs_od = overdrive { model: tubescreamer, drive: 0.45, tone: 0.3, level: 0.45 }
+vhs_od = overdrive { model: midhump, drive: 0.45, tone: 0.3, level: 0.45 }
 vhs_tm      -> vhs_od.in
 hum         -> vhs_od.in : 0.006
 vhs_hp = svf { cutoff: 150 }

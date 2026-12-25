@@ -1,7 +1,7 @@
 # kit/ride.sub -- ride cymbal: a stick ping of a few steady high modes over
 # a quiet driven wash. Where kit/crash.sub is one enveloped noise burst, this
 # is two parts: a struck bank of high modes (the ping, 2.7-6.9 kHz) and the
-# crash's 40-mode hash (the 808 ratio set, docs/attribution.md) plus a
+# crash's 40-mode hash (the same ratio set, docs/attribution.md) plus a
 # band-passed air, driven by noise. The wash level is a follower that every
 # hit pushes up, so a ride pattern builds it and it then settles.
 # Kit voice contract: `trig` fires, `accent` (0..1, latched per hit) sets

@@ -1,4 +1,4 @@
-# nocturne -- a still, warm 4-bar loop in A minor at 84 BPM, ~40 s.
+# nocturne -- a still, warm 4-bar loop in A minor at 84 BPM. One pass is 11.4 s.
 #
 # Written to show off note-name literals: the entire harmony and melody are
 # spelled as PITCHES, not floats. Compare halcyon's `[0, -0.33333, ...]`.
@@ -15,7 +15,7 @@
 #   Am = A3 C4 E4    F = F3 A3 C4    C = C4 E4 G4    G = G3 B3 D4
 # Pad and bass read those lanes; a music-box pluck traces a chord-tone melody
 # over the top. Everything is a deterministic stepseq locked to the bar, so the
-# loop repeats seamlessly -- no drift, no dead air.
+# notes repeat exactly; two slow LFOs (17 and 20 s) keep the pad moving.
 
 # ---- clock tree: sixteenths at 84 BPM (336 gates/min) ----
 master  = clock { bpm: 336 }

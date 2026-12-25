@@ -21,8 +21,9 @@ amp -> out.in : 0.3
 ```
 
 The oscillator's base is 220 Hz because `voct` is 0 at A3 (MIDI 57, 220 Hz).
-`mode: last` plays legato: holding one key and pressing another slides
-without retriggering. `mode: lowest` makes the lowest held key win.
+`mode: last` plays legato: holding one key and pressing another changes the
+pitch without retriggering the envelope. `mode: lowest` makes the lowest held
+key win. `mode` counts only with `voices: 1`.
 
 ## A polyphonic synth
 
@@ -48,7 +49,8 @@ keys.amp -> out.in : 0.16           # the sum of four voices: stage it down
 and a reverb. Inside the voice
 group, `mid.voct` and `mid.gate` read each voice's own bank port. Cabling
 from a voice member to something outside sums every voice, with no
-automatic scaling, so lower the level as voices increase.
+automatic scaling, so lower the level as voices increase. With every voice
+in use, a new key takes over the oldest one; `voices` goes up to 16.
 
 A whole subpatch can be the voice: `keys.v = sub { file: "lib/synth-voice.sub" }`
 then `mid.voct -> keys.v.voct`, `mid.gate -> keys.v.gate`,
@@ -72,7 +74,8 @@ a module (1 to 16) to split a keyboard or a multi-channel controller.
 ## Controllers, bend and pedal
 
 - `cc: [74, 1, 64]` maps `cc1` to controller 74, `cc2` to the mod wheel and
-  `cc3` to the sustain pedal, each as 0..1. Up to four.
+  `cc3` to the sustain pedal, each as 0..1. Up to four. A controller reads 0
+  until you move it.
 - Pitch bend is already added into every `voct`, scaled by `bend` semitones
   (default 2). The `bend` output carries it too, for vibrato depth or
   anything else.

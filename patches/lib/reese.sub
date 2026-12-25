@@ -3,8 +3,12 @@
 #
 # Extracted by copy from `nightbus.patch` (the discipline) and
 # `mainstage.patch` (the voicing); both still carry their own inline copies.
-# The rule is the point: nothing touches the sine -- no detune, no filter
-# sweep, no drive -- so 30-100 Hz stays solid however hard the saws move.
+# The rule is the point: nothing moves the sine -- no detune, no filter
+# sweep -- so 30-100 Hz stays solid however hard the saws move. Its one filter
+# is fixed at `sub_cut` and does not track pitch: the sub is 6 dB down at
+# `voct` 0 (A3) against A2, so raise `sub_cut` (400) for higher lines.
+# `level` is the envelope, and rests at 0: the voice is silent until it is
+# cabled. It also opens the saw filter (220 Hz at 1).
 # `sub_out` and `saw_out` come out separately so the movement can duck them
 # at different depths; `main` is the pre-balanced sum for when it need not.
 

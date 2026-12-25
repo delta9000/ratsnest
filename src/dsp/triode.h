@@ -8,7 +8,7 @@
 // the grid. Tube equations and constants after Norman Koren, "Improved vacuum
 // tube models for SPICE simulations", 1996; the soft onset of grid current is
 // a local change (Koren uses a plain resistor above 0 V). Circuit values after
-// published analyses of the Soldano SLO-100. See docs/attribution.md.
+// published analyses of a high-gain amp. See docs/attribution.md.
 
 namespace ms::dsp {
 

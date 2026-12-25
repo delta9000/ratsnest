@@ -364,7 +364,7 @@ TEST_CASE("a group's spread outside the group is an error") {
   }
   const auto lost = build("bed = voice { n: 2 }\nbed.o = vco\nbed.spread -> bed.p.v_oct\n");
   REQUIRE(lost.errors.size() == 1);
-  CHECK(lost.errors[0].msg.find("unknown module 'bed.p.v_oct'") == 0);
+  CHECK(lost.errors[0].msg.find("unknown module 'bed.p'") == 0);
   // A member called `spread` is that member.
   CHECK(has_cable(go("bed = voice { n: 2 }\nbed.spread = vco\nbed.spread -> out.in\n"),
                   "bed.spread#1", "out.in"));
