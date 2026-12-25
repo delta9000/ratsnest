@@ -31,13 +31,13 @@ bar -> four_bar.in
 | Element | Modules | Starting values |
 |---|---|---|
 | kick | `vco { wave: sine }` + `func { fall: 0.2, curve: log }` | 52 Hz, pitch env depth 1.6 |
-| snare (2 & 4) | `noise` → `svf.bp` → `vca` | 1900 Hz, `res: 0.45`, fall 0.14 |
+| snare (2 & 4) | `noise` → `svf.bp` → `vca` | 1900 Hz, `res: 0.45`, fall 0.42 (`exp`) |
 | offbeat rim | `logic` (eighth AND NOT quarter) → `modal.strike` | `structure: 0.14`, `damping: 0.2` |
 | pad (stasis) | three `vco { wave: saw }`, **no envelope, ever** | root + fifth + octave tri |
-| pad motion | two `lfo` at 0.017 Hz and 0.0071 Hz → `svf.cutoff` | base 620, depths 260 / 400 |
-| ostinato | `euclid { steps: 7 }` → `stepseq` → `string` | `damping: 0.7`, klon overdrive |
+| pad motion | two `lfo` at 0.017 Hz and 0.0071 Hz → `svf.cutoff` | base 620, depths 180 / 240 |
+| ostinato | `euclid { steps: 7 }` → `stepseq` → `string` | `damping: 0.7`, `transparent` overdrive |
 | tape echo | `delay { feedback: 0.3, slew: 0.35 }` on the **drum bus** | 173 ms, wow + flutter LFOs |
-| glue | `overdrive { model: klon, mix: 0.6 }` | on the ostinato, not the mix |
+| glue | `overdrive { model: transparent, mix: 0.6 }` | on the ostinato, not the mix |
 
 ## Signature moves
 
@@ -59,7 +59,7 @@ kick_amp = vca { gain: 0 }
 kick_osc -> kick_amp.in
 kick_env -> kick_amp.cv : 0.95
 
-snare_pat = stepseq { steps: [0,0,0,0], gates: [0,1,0,1] }
+snare_pat = stepseq { gates: [0,1,0,1] }
 quarter -> snare_pat.clock
 snare_env = func { rise: 0.001, fall: 0.42, curve: exp }
 snare_pat.trig -> snare_env.trig
@@ -85,8 +85,7 @@ rim.out -> rim_amp.in
 rim_env -> rim_amp.cv : 0.3
 ```
 
-Note `snare_pat` carries a `gates:` array and dummy `steps:` — its `cv` is
-unused; the rhythm is entirely in the gates. `rim`'s pitch lives in its config
+`rim`'s pitch lives in its config
 block, not on a cable: `freq` is an input with a 220 Hz base, so `440 ->
 rim.freq` would sum to 660.
 
@@ -110,8 +109,8 @@ pad_f -> pad_filt.in : 0.28
 pad_o -> pad_filt.in : 0.2
 breath = lfo { wave: sine, freq: 0.017hz }
 tide   = lfo { wave: tri,  freq: 0.0071hz }
-breath -> pad_filt.cutoff : 260
-tide -> pad_filt.cutoff : 400
+breath -> pad_filt.cutoff : 180
+tide -> pad_filt.cutoff : 240     # depths sum to less than the base: never shut
 pad_amp = vca { gain: 0.5 }
 pad_filt.lp -> pad_amp.in
 ```
@@ -140,8 +139,8 @@ wow -> tape.time : 0.0011
 flutter -> tape.time : 0.00018
 ```
 
-173.1 ms is an eighth at 130 BPM — just off the grid enough after the `slew`
-smoothing to blur rather than double. Return it on its own channel, panned
+173.1 ms is a dotted sixteenth at 130 BPM, so the echo falls between the
+eighths the kit plays, and wow and flutter blur it further. Return it on its own channel, panned
 opposite the rim.
 
 ### 4. Interlocking ostinato on a coprime cycle
@@ -161,7 +160,7 @@ ost_pat.trig -> ost_seq.clock
 ost = string { seed: 3, damping: 0.7, position: 0.24, brightness: 0.55 }
 ost_seq.cv -> ost.v_oct
 ost_pat.trig -> ost.strike
-ost_od = overdrive { model: klon, drive: 1.8, tone: 0.6, level: 0.5, mix: 0.6 }
+ost_od = overdrive { model: transparent, drive: 1, tone: 0.6, level: 0.5, mix: 0.6 }
 ost.out -> ost_od.in : 0.5
 ost_amp = vca { gain: 0.45 }
 ost_od.out -> ost_amp.in
@@ -218,7 +217,7 @@ apart (±0.3) and leave kick, snare and pad centred.
 ## In this repo
 
 - `patches/motorik.patch` — the direct ancestor of this card: 122 BPM,
-  Em–D–C–Em, string drone into `phaser`, guitar via `string` + klon overdrive,
+  Em–D–C–Em, string drone into `phaser`, guitar via `string` + `transparent` overdrive,
   and a `grains` freeze that locks the drone bed into a kosmische pad. Steal
   the freeze section and the guitar chain wholesale.
 - `patches/permafrost.patch` — motorik's structure at 118 BPM with a

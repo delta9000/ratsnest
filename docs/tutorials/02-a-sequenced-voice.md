@@ -27,7 +27,8 @@ Render eight seconds and listen:
 mise run render -- patches/mine/bassline.patch -d 8s -o bass.wav --stats
 ```
 
-You hear eight notes repeating, a sixteenth note each.
+You hear a pattern of eight sixteenth notes repeating. Neighbouring notes of
+the same pitch run together.
 
 `transport` is the musical clock: 120 beats per minute, divided into four
 sixteenths per beat. Its `gate` output is high for the first half of every
@@ -58,7 +59,9 @@ amp -> out.in : 0.5
 ```
 
 `stepseq` has a `gate` output that is high while a note is held. The `adsr`
-envelope rises when its gate rises and falls when it falls.
+envelope turns that into a curve: it rises to 1 in 0.003 seconds (`attack`),
+falls towards 0.2 (`decay`, `sustain`) while the gate stays high, and fades to
+0 once the gate falls (`release`).
 
 The `vca` multiplies its input by its gain. Its base `gain` is set to 0, and
 the envelope is cabled into `cv`, which adds to the gain. So the amplifier is
@@ -95,13 +98,15 @@ The `ladder` filter's cutoff sits at 200 Hz, and every note's envelope adds
 up to 1800 Hz on top, so each note starts bright and closes as it decays.
 `filt` on its own means the filter's first output, its low-pass.
 
-Render it. Try `res: 0.8`, or a cable depth of 3000, and render again.
+Render it. Try `res: 0.8`, or a cable depth of 3000, and render again. Then
+put the values back.
 
 ## A hi-hat from noise
 
 Drums in ratsnest are built like any other sound. Add a hi-hat: white noise,
 high-passed, with a very short envelope, triggered by a Euclidean rhythm that
-spreads five hits as evenly as it can over sixteen steps.
+spreads five hits as evenly as it can over sixteen steps. Add these lines to
+the end of the file:
 
 ```text
 hits = euclid { steps: 16, hits: 5 }
@@ -119,7 +124,8 @@ hat -> out.left : 0.15
 hat -> out.right : 0.25
 ```
 
-`hp.hp` is the `hp` output of the module you named `hp`. The hat is a little
+`noise` needs no settings, so it has no braces. `hp.hp` is the `hp` output of
+the module you named `hp`. The hat is a little
 louder on the right.
 
 ## An echo, and a measurement
@@ -132,7 +138,8 @@ amp -> dly.in
 dly -> out.in : 0.5
 ```
 
-375 ms is a dotted eighth at 120 BPM, so the echoes fall between the notes.
+375 ms is a dotted eighth at 120 BPM, so each echo lands three steps after its
+note, in time with the pattern.
 
 Render with taps, which measure single parts without editing the patch:
 
@@ -142,7 +149,7 @@ mise run render -- patches/mine/bassline.patch -d 8s -o bass.wav --stats 4s \
 ```
 
 Besides `bass.wav` you get `bass.hat.wav` and `bass.bass.wav`, and a level
-table for each. The hat tap reads around 0 dBFS because a tap reads the module
+table for each. The hat tap peaks near +2 dBFS because a tap reads the module
 itself, before the 0.15 on its cable. This is how you find out how loud each
 part really is before you mix.
 

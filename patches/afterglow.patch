@@ -28,6 +28,8 @@
 #   24-26 peel     drums pull away, rain returns
 #   27-29 fade     strings over pad into silence
 #   30-31 guard    silence, so a 240 s render ends before the grid wraps
+#
+# Render: mise run render -- patches/afterglow.patch -d 240s -o afterglow.wav
 
 # ---- clock tree: sixteenths at 124 BPM (496 gates/min) ----
 master   = clock { bpm: 496 }

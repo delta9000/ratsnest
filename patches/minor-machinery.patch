@@ -1,10 +1,11 @@
 # minor-machinery -- A minor pentatonic at 120 BPM, about 4:32.
 #
 # Thirty-four musical four-bar blocks plus one silent guard make a complete
-# song. A states an
-# eight-note hook; B derives its material by rotating/reversing that contour,
+# song. A states an eight-note hook; B derives its material by rotating/reversing that contour,
 # lifting selected tones, and changing the rhythm. Harmony is VI-V-iv-V:
 # F major | E major | D minor | E major.
+#
+# Render: mise run render -- patches/minor-machinery.patch -d 276s -o minor-machinery.wav
 
 # ---- clock tree: sixteenths at a musical 120 BPM ----
 master   = clock { bpm: 480 }
@@ -332,7 +333,9 @@ pad_amp -> pad_post.in
 pad_lvl -> pad_post.cv : .56
 kick_follow.env -> pad_post.cv : -.16
 
-# ---- optional performance/file layer (silent safely in offline renders) ----
+# ---- optional performance/file layer: MIDI keys, audio in, and a loop at
+# samples/optional-loop.wav. None is needed: without the file `check` and
+# `render` warn and the sampler stays silent. ----
 live_midi = midi { voices: 1, mode: last, cc: [74,1] }
 midi_osc = vco { freq: 220hz, wave: saw }
 live_midi.voct1 -> midi_osc.v_oct

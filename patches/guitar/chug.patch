@@ -5,7 +5,7 @@ trk = tracker { file: "chug.trk" }
 clk -> trk.clock
 
 # left: every string of one take into one amp, so the chords grind together
-lped = overdrive { model: tubescreamer, drive: 0.15, tone: 0.3, level: 0.6 }
+lped = overdrive { model: midhump, drive: 0.15, tone: 0.3, level: 0.6 }
 lamp = sub { file: "../lib/metal-amp.sub", depth: 0.8, presence: 0.2 }
 lcab = sub { file: "../lib/cab-4x12.sub" }
 l6 = guitar { strings: electric, string: 6, seed: 1, release: 0.06s }
@@ -31,7 +31,7 @@ lamp -> lcab.in
 lcab -> out.left : 0.4
 
 # right: every string of one take into one amp, so the chords grind together
-rped = overdrive { model: tubescreamer, drive: 0.15, tone: 0.3, level: 0.6 }
+rped = overdrive { model: midhump, drive: 0.15, tone: 0.3, level: 0.6 }
 ramp = sub { file: "../lib/metal-amp.sub", depth: 0.8, presence: 0.2 }
 rcab = sub { file: "../lib/cab-4x12.sub" }
 r6 = guitar { strings: electric, string: 6, seed: 2, release: 0.06s }

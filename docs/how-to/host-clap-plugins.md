@@ -9,7 +9,7 @@ are in [CLAP reference](../reference/clap.md). Surge XT's measured quirks are in
 
 ## 1. Find the plugin and its params
 
-`ratsnest plugins` lists every `.clap` on the search
+`./build/ratsnest plugins` lists every `.clap` on the search
 path (`$CLAP_PATH`, `~/.clap`, `/usr/lib/clap`, `/usr/local/lib/clap`) with
 the plugin ids inside. `ratsnest plugins "Surge XT"` adds each plugin's
 params: id, quoted name, range, the value a fresh instance holds with the
@@ -20,10 +20,9 @@ arguments are applied first, as `set:` would, and the listing shows what
 they lead to, renamed params included:
 
 ```sh
-ratsnest plugins "Surge XT" "FX A1 FX Type=Reverb 2" | grep 'FX A1'
+./build/ratsnest plugins "Surge XT" "FX A1 FX Type=Reverb 2" | grep 'FX A1'
 #   "FX A1 Reverb - Decay Time"  0..1  = 0.475 [1.68 s] (p base 0.475)
 ```
-
 
 ## 2. Put it in the patch
 
@@ -47,6 +46,12 @@ fx.out_l -> out.left
 fx.out_r -> out.right
 ```
 
+If the plugin is missing, or a name in `params:` or `set:` is not one of its
+params, `check` still says `ok`: look for the `warning:` line, because the
+module then runs silent.
+
+`vel` rests at 0.8 and cables add to it, so write `vel: 0` in the `plugin`
+before cabling a velocity in.
 
 A worked patch: `patches/plugins/surge.patch`; a whole album built on Surge
 XT, one oscillator per track: `patches/headless/`.
@@ -74,16 +79,16 @@ understand (Surge maps an unknown enum name to the first entry), so list the
 params with your sets applied and read the bracketed values:
 
 ```sh
-ratsnest plugins "Surge XT" "A Osc 1 Type=Twist" "A Filter 1 Resonance=55 %"
+./build/ratsnest plugins "Surge XT" "A Osc 1 Type=Twist" "A Filter 1 Resonance=55 %"
 ```
 
 ## 4. Drive params from cables or the tracker
 
-Each name in `params:` becomes an input `p1`, `p2`, ... whose base is the
-param's normalized 0..1 value. Cable anything onto it, as onto any base:
-an `lfo`, an envelope, or a tracker `cva`/`cvb`/`cvd` column for a
-per-row change (a p-lock: a row that sets a param and plays a note gives
-that note the new value).
+The first eight names in `params:` become the inputs `p1` to `p8` (any more are
+ignored), whose base is the param's normalized 0..1 value. Cable anything onto
+it, as onto any base: an `lfo`, an envelope, or a tracker value column (`cva`
+to `cvh`) for a per-row change (a p-lock: a row that sets a param and plays a
+note gives that note the new value).
 
 ## 5. Check the result
 

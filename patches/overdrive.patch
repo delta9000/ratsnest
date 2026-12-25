@@ -1,4 +1,4 @@
-# Plucked string into a Tube Screamer, generative.
+# Plucked string into a mid-hump overdrive, generative.
 # Param values are set in the { } blocks; constant cables would SUM onto the
 # input base (rule 4: no normalling), so `mix: 0.5` belongs in the block.
 clk = clock { bpm: 100 }
@@ -7,7 +7,7 @@ mel = turing { len: 8, prob: 0.06, seed: 5 }
 pitch = quant { scale: [0, 3, 5, 7, 10] }
 
 gtr = string { seed: 4, damping: 0.78, position: 0.28 }
-od = overdrive { model: tubescreamer, drive: 0.72, tone: 0.55, mix: 0.9, level: 0.4 }
+od = overdrive { model: midhump, drive: 0.72, tone: 0.55, mix: 0.9, level: 0.4 }
 verb = reverb { decay: 0.5, mix: 0.25 }
 
 clk -> gate.clock

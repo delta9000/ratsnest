@@ -102,11 +102,11 @@ bore = modal { modes: 32, freq: A3, structure: 0.22, brightness: 0.55,
                damping: 0.55, position: 0.5 }
 ```
 
-**Prepared / detuned.** Two strings on the same strike, one 15 cents off, plus
+**Prepared / detuned.** Two strings on the same strike, one 2 cents off, plus
 a third at high `structure` for the rattle of an object on the string:
 
 ```text
-0.0013 -> b.v_oct                # ~2 cents: slow beat, one instrument
+0.0013 -> b.v_oct                # 1.6 cents: slow beat, one instrument
 prep = string { seed: 4, damping: 0.6, structure: 0.94, position: 0.5, freq: A2 }
 a.out -> prep.in : 0.15
 ```

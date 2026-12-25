@@ -13,9 +13,10 @@ exceed full scale, and a float WAV from `render` keeps that headroom. An
 overload is something you can see in `--stats` and fix, not something
 silently squared off.
 
-Only two places clip. The live audio-device boundary in `play` clamps to ±1,
-because a DAC cannot do anything else. And any `clipper`, `saturate` or
-`limiter` you put in the patch clips, because you asked it to. If a render
+Clipping happens where a format has no room above ±1: at the audio device in
+`play`, and in the integer WAVs of `render --bits 16` and `--bits 24`. Beyond
+that, only the modules whose job it is to clip, limit or saturate do so,
+because you asked them to. If a render
 peaks above 0 dBFS, the patch needs a limiter or lower levels. The engine
 will not fix it for you, because a hidden clip is a sound you did not choose.
 
@@ -50,11 +51,13 @@ discontinuities they create are not predictable from the waveform alone.
 ## Oversampled nonlinearities
 
 A waveshaper creates new harmonics, and those can alias too. The mastering
-`clipper`, `saturate`, `overdrive`, `tube`, `poweramp` and the limiter's true-peak detector run
+`clipper`, `saturate`, `overdrive`, `tube` and `poweramp` run
 at 4× oversampling, by two polyphase allpass half-bands flat to 20 kHz that
-take 99 dB off what a shape adds between 22 kHz and the 4× Nyquist. Their
-`mix` blends dry and wet inside the oversampler, so a parallel blend stays
-in phase (blending a delayed dry outside it notched 10 kHz by up to 30 dB),
+take 99 dB off what would fold back below 22 kHz. (`limiter` does not
+shape the wave; it uses a separate 4× interpolator, only to find peaks.) In
+the first three, the dry share of `mix` takes the same trip through the
+oversampler, so a parallel blend stays in phase (blending in a delayed dry
+notched 10 kHz by up to 30 dB),
 and the hard `clipper` adds antiderivative anti-aliasing for the partials
 past 4×. `drive` and `fold` offer a choice: `quality: raw`
 (the default, no latency, may alias) or `quality: clean` (8× elliptic
@@ -71,7 +74,9 @@ at 48 kHz. An impulse lasts one 48 kHz sample at any rate. Physical models
 (`modal`, `string`) scale their damping by rate, so a struck bar decays in the
 same time.
 
-`tests/test_rate_invariance.cpp` holds this to 0.5 dB. Two things
+`tests/test_rate_invariance.cpp` renders `modal`, `string`, `dust` and every
+`noise` color at 44.1 and 96 kHz and holds them to 0.5 dB of the 48 kHz level
+(0.75 dB for violet noise). Two things
 do change. Random sources draw different sequences at different rates. And a
 loop you build out of cables is shorter in time at a higher rate.
 
@@ -96,7 +101,9 @@ same loop closed by a cable, and a resonant `svf` at 800 Hz did not move.
 The `render_baseline` test renders every native patch in `patches/` for 8
 seconds and compares level and brightness, second by second, against
 `tests/data/render-baseline.txt`, to 0.2 dB. A refactor that was meant to be
-inaudible either is, or the test fails and names the patch that moved.
+inaudible either is, or the test fails and names the patch that moved. What
+happens after the first 8 seconds, or only on channels past the first two,
+is not covered.
 
 When a change is meant to move the sound (a bug fix, a better filter), the
 baseline is rewritten in the same commit with `mise run baseline`, and the

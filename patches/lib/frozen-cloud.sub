@@ -1,10 +1,12 @@
-# frozen-cloud.sub -- Clouds freeze locked to one chord.
-# Records a mono drone bed into a 2.5 s grains buffer; freeze=high locks
-# a kosmische pad. Source must be single-pitch (no moving melody), buffer
-# < arrangement block so no chord smear, position at newest edge, pitch=0.
+# frozen-cloud.sub -- a frozen grain cloud locked to one chord.
+# Records a mono drone bed into a grains buffer (`secs`, rounded up to a power
+# of two samples: 2.73 s at 48 kHz); freeze=high locks a kosmische pad. The
+# source must hold one chord for longer than the buffer or the pad smears:
+# grains read 0.5 to 0.67 of the way back.
 #
-# Params encapsulate the tuning fix from motorik: tight scatter/jitter,
-# stereo spread, denser grains for the boosted texture.
+# The grain settings are motorik's: tight scatter and jitter, wide spread,
+# dense grains. Cables sum onto the `grains` bases, so what plays is position
+# 0.58, size 0.38 s, density 26/s, jitter 0.68, and shape and spread at 1.
 
 secs = param { default: 2.5 }
 seed = param { default: 7 }

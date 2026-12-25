@@ -75,5 +75,6 @@ class Alloc final : public Module {
 };
 std::unique_ptr<Module> make() { return std::make_unique<Alloc>(); }
 }  // namespace
-const ModuleInfo alloc_info{"alloc", kIns, kCfg, kVoiceBankOutputs, &make};
+const ModuleInfo alloc_info{"alloc", kIns, kCfg, kVoiceBankOutputs, &make, false, false,
+                            [](const Config& c) { return count_error(c, "n", 1, kBankWidth); }};
 }  // namespace ms::dsp

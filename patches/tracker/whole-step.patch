@@ -1,8 +1,10 @@
 # whole-step -- a chord-driven song in A minor that climbs to B minor for the
-# last chorus. 96 BPM, ~2:02. Notes in whole-step.trk, section levels in whole-step-form.trk.
+# last chorus. 96 BPM, 2:05. Notes in whole-step.trk, section levels in whole-step-form.trk.
 #   intro 4 | verse 8 | chorus 8 | verse 8 | chorus 8 | bridge 4 | chorus(+2) 8 | end 2
 # Voices: lib kick, kit snare + hat (accent from tracker vel), pluck bass,
 # three-voice voice-led saw pad, mallet arp, saw/pulse lead with echo.
+#
+# Render: mise run render -- patches/tracker/whole-step.patch -d song --tail 4s -o whole-step.wav
 
 clk      = clock { bpm: 384 }          # sixteenths at 96 BPM
 four_bar = div { by: 64 }
@@ -44,7 +46,7 @@ dmix.out_r -> drums_r.in
 drums_lvl -> drums_l.cv
 drums_lvl -> drums_r.cv
 
-# ---- bass: saw + sub sine, plucked filter, roots from track 4 ----
+# ---- bass: saw + sub sine, plucked filter, notes from track 5 ----
 b_saw = vco { wave: saw }
 b_sub = vco { wave: sine }
 song.voct5 -> b_saw.v_oct
@@ -86,7 +88,7 @@ p_cho = chorus { voices: 3, depth: 0.5, mix: 0.5 }
 p_lvl -> p_cho.in_l
 p_lvl -> p_cho.in_r
 
-# ---- arp: mallet on track 6; tune A3 so note names land at written pitch ----
+# ---- arp: mallet on track 7; tune A3 so note names land at written pitch ----
 arp = sub { file: "../lib/mallet.sub", tune: A3, decay: 0.3s }
 song.gate7 -> arp.trig
 song.voct7 -> arp.cv
@@ -94,7 +96,7 @@ a_amp = vca { gain: 0 }
 arp -> a_amp.in
 arp_lvl -> a_amp.cv : 0.5
 
-# ---- lead: saw + pulse, enveloped filter, velocity from track 7 ----
+# ---- lead: saw + pulse, enveloped filter, notes and velocity from track 8 ----
 l_saw = vco { wave: saw }
 l_pul = vco { wave: pulse, pw: 0.5 }
 song.voct8 -> l_saw.v_oct

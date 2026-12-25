@@ -11,6 +11,10 @@
 #include "dsp/util.h"
 #include "io/wav.h"
 
+// Code-derived from Mutable Instruments Clouds (MIT), substantially adapted:
+// the grain scheduler, window morph and freeze. See docs/attribution.md and
+// THIRD_PARTY_NOTICES.md.
+
 namespace ms::dsp {
 namespace {
 

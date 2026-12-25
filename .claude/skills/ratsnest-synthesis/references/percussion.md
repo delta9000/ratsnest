@@ -33,7 +33,7 @@ eighth -> quarter.in
 # --- 1. PING: a click into a resonant filter. The filter is the drum. ---
 kclick = func { rise: 0.0002, fall: 0.0015 }
 quarter -> kclick.trig
-kbody = svf { cutoff: 48hz, res: 0.99 }
+kbody = svf { cutoff: 48hz, res: 0.96 }   # past ~0.97 it never stops
 kclick -> kbody.in : 1.6
 kpitch = func { rise: 0.0004, fall: 0.14, curve: exp }
 quarter -> kpitch.trig
@@ -65,7 +65,7 @@ senv -> samp.cv
 snare = drive { amount: 0.08, mode: soft }
 samp -> snare.in
 
-# --- 3. INHARMONIC STACK: 808 hat, six squares, high-passed twice. ---
+# --- 3. INHARMONIC STACK: metal hat, six squares, high-passed twice. ---
 h1 = vco { wave: pulse, freq: 263hz }
 h2 = vco { wave: pulse, freq: 400hz }
 h3 = vco { wave: pulse, freq: 421hz }
@@ -105,8 +105,8 @@ difference tone that reads as a wood block, which is the exact bug
 
 ## Variations
 
-**808 kick** — a sine whose pitch collapses into a long ringdown. Longer amp
-env than the pitch env by an order of magnitude; that ratio *is* the 808.
+**Boom kick** — a sine whose pitch collapses into a long ringdown. Longer amp
+env than the pitch env by an order of magnitude; that ratio *is* the boom.
 
 ```text
 k8_p = func { rise: 0.0005, fall: 0.09, curve: exp }
@@ -122,13 +122,13 @@ k8 = drive { amount: 0.12, mode: soft }
 k8_amp -> k8.in
 ```
 
-**909 kick** — same skeleton, but the pitch env is 4x faster and deeper
+**Punch kick** — same skeleton, but the pitch env is 4x faster and deeper
 (a snap, not a bend), the body is a third as long, and a separate noise
 click layer sits on top. The click is what makes it cut on a laptop.
 
 ```text
 k9_p = func { rise: 0.0003, fall: 0.036, curve: exp }
-k9_p -> k9_osc.v_oct : 3.4              # vs 808's 2.2 over 90 ms
+k9_p -> k9_osc.v_oct : 3.4              # vs the boom kick's 2.2 over 90 ms
 k9_env = func { rise: 0.001, fall: 0.57, curve: exp }
 k9_n = noise { color: white, seed: 9 }
 k9_hp = svf { cutoff: 2.2khz, res: 0.2 }
@@ -143,7 +143,7 @@ k9_body -> k9_m.in1
 k9_clk -> k9_m.in2
 ```
 
-**808 cowbell** — two pulse `vco`s at ~800 and ~540 Hz, **mixed, not ring
+**Analog cowbell** — two pulse `vco`s at ~800 and ~540 Hz, **mixed, not ring
 modulated** (the original circuit sums them), through a bandpass. The
 interval is a deliberately sour near-fifth; ring modulation here gives you a
 clangy bell, not a cowbell.
@@ -196,11 +196,12 @@ rm -> rm_hp.in
 ```
 
 **Pinged `ladder` tom** — the core kick with a four-pole filter, higher
-pitch, gentler bend. `ladder` at `res: 0.96` rings longer and darker than
-`svf` at 0.99; reach for it when the body should outlast the click.
+pitch, gentler bend. `ladder` at `res: 0.92` rings three times as long as
+`svf` at 0.96 (43 against 150 dB/s at 150 Hz); reach for it when the body
+should outlast the click.
 
 ```text
-tm = ladder { cutoff: 150hz, res: 0.96, drive: 0.4 }
+tm = ladder { cutoff: 150hz, res: 0.92, drive: 0.4 }
 tm_click -> tm.in : 3
 tm_p -> tm.cutoff : 220             # func { fall: 0.27, curve: exp }
 ```
@@ -209,13 +210,15 @@ tm_p -> tm.cutoff : 220             # func { fall: 0.27, curve: exp }
 
 **The ratio of pitch-envelope fall to amp-envelope fall.** Everything else is
 taste. With `curve: exp` (stage time = the −60 dB time; the sweep is mostly
-over by a third of it), 90 ms pitch into 1.95 s amp is an 808 and 36 ms into
-570 ms is a 909; `lib/kick.sub`'s linear 6 ms into 95 ms is its
+over by a third of it), 90 ms pitch into 1.95 s amp is a boom kick and 36 ms into
+570 ms is a punch kick; `lib/kick.sub`'s linear 6 ms into 95 ms is its
 click-and-thud. Equal falls give you a tom.
 Longer pitch than amp gives you a laser.
 
 For pinged filters the second knob is resonance: below ~0.9 there is no
-ringdown and you just hear the click.
+ringdown and you just hear the click. Above about 0.93 (`ladder`) or 0.97
+(`svf`) it self-oscillates: a drone under your amp envelope, starting each hit
+at a different phase.
 
 ## Modulating it
 
@@ -236,7 +239,7 @@ interface. Match it and your voice drops into `kit.patch` unchanged.
 
 **Ports.** `trig` (input), `accent` (input, `default: 0.7`), `main` (output,
 declared first so a bare instance name reads it). Hats and cymbals add
-`choke`, `ride` adds `bell` (0 bow, 1 bell), `brush` adds `stir` (a held level
+`choke` (shuts the ring until the next hit), `ride` adds `bell` (0 bow, 1 bell), `brush` adds `stir` (a held level
 for the swish; `trig` is the tap).
 
 **Params.** `tune` — fundamental, Hz on the modal voices, v/oct on
@@ -244,7 +247,9 @@ for the swish; `trig` is the tap).
 voices, but seconds on `clap`, `hat_model`,
 `crash`, `ride` and `brush`.** That inconsistency is
 real and documented in the files; check before you set it. Voice-specific
-extras: `bend` (kick, tom), `snap` (snare), `tone` (hats).
+extras: `bend` (kick, tom), `snap` (snare), `tone` (hats, cymbals, brush),
+`wash` (ride), `wires` (brush). `dyn` — how far a soft accent drops: 0.5 is
+6 dB, 1 lets ghost notes reach silence.
 
 **The accent idiom** (`ride` differs: its accent scales the strike, not the
 output, so a soft hit leaves the ringing wash alone):
@@ -256,8 +261,9 @@ trig -> acc.trig            # latch accent at the hit, hold it through the tail
 ...
 body = modal { ..., brightness: 0.19 }
 acc -> body.brightness : 0.3    # base chosen so acc 0.7 lands on the target
-lvl = vca { gain: 0.5 }
-acc -> lvl.cv : 0.5             # level = 0.5 + 0.5 * acc
+lvl = vca { gain: 1 }
+acc -> lvl.cv : dyn             # level = 1 - dyn * (1 - acc)
+dyn -> lvl.cv : -1
 lvl -> main.in : 1.8            # per-voice makeup: all land in a ballpark
 ```
 
@@ -275,7 +281,7 @@ comment recording where the ratios came from (`docs/attribution.md`).
 Every four-to-the-floor genre, obviously — but the pinged filter specifically
 is techno (`dub-techno.patch`'s kick is the minimal version: `vco` synced to
 the clock with an env on `v_oct`), the noise-burst clap is house and trance
-(`mainstage.patch`), and the inharmonic stack is 808-lineage hip-hop and
+(`mainstage.patch`), and the inharmonic stack is drum-machine hip-hop and
 electro. `kit.patch` is the physical-modeling counterpart: same contract,
 `modal` in the resonance slot. `kick-solo.patch` is the audition rig.
 

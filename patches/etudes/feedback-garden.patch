@@ -1,6 +1,6 @@
 # feedback-garden -- the dry signal is a rumour. The ecosystem is the piece.
 #
-# One chord stab per bar, deliberately quiet, into saturation -> a filtered
+# One chord stab every two bars, deliberately quiet, into saturation -> a filtered
 # delay near self-oscillation -> a plate -> a granular shimmer -> and back
 # into the delay at low gain. Nothing here is a "send"; every effect has a
 # path home, so the tail of one stab becomes the attack of the next thing
@@ -13,13 +13,13 @@
 # WATCH THE PEAK. A feedback net can bloom long after the window you
 # rendered. The first draft of this patch sat at feedback 0.68 with a 0.1
 # path home and read -31 dB RMS at 80 s, then 0.0 dBFS clipping at 160 s.
-# Verified stable here across five minutes (peak -9.5, RMS -28, flat). If
+# Verified stable here across five minutes (peak -9, RMS -28, flat). If
 # you raise `ech.feedback` or either path home, re-render five minutes and
 # read every window before you believe it.
 #
 # Companion to .claude/skills/ratsnest-synthesis (references/space.md).
 
-# ---- clock: 122 BPM, one stab per bar ----
+# ---- clock: 122 BPM, one stab every two bars (`bar` is eight beats) ----
 clk     = clock { bpm: 488 }
 eighth  = div { by: 2 }
 quarter = div { by: 2 }
@@ -28,7 +28,7 @@ clk -> eighth.in
 eighth -> quarter.in
 quarter -> bar.in
 
-# ---- the stab: a minor 9th, three detuned saws per note, gone in 200 ms ----
+# ---- the stab: three saws, one per chord tone, slightly detuned, gone in 200 ms ----
 # Chord lanes so the harmony is three numbers: Cm9 | Abmaj7 | Fm9 | Bb
 root  = stepseq { steps: [C3v, Gs2v, F2v, As2v] }
 third = stepseq { steps: [Ds3v, C3v, Gs2v, D3v] }
@@ -90,7 +90,7 @@ shim = grains { secs: 3, seed: 13 }
 plate.out_l -> shim.in : 0.45
 plate.out_r -> shim.in : 0.45
 1 -> shim.pitch                  # +1 octave
-0.35 -> shim.density             # sparse -- this is a haze, not a texture
+0.35 -> shim.density             # sums onto the default 10 grains/s
 drift1 -> shim.position : 0.25
 
 # The path home. Keep these small; they are what turns a chain into a garden.

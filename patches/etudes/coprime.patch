@@ -1,6 +1,6 @@
-# coprime -- five, seven, eleven, thirteen. The pattern repeats every 5005
+# coprime -- five, seven, eleven, thirteen. The four euclids realign every 5005
 # sixteenths (LCM of 5, 7, 11 and 13), which at 96 BPM is 782 seconds --
-# just over 13 minutes.
+# just over 13 minutes. A coin thins the thirteen, so even then the hats differ.
 #
 # Everything rhythmic here runs off one clock, but no two layers share a
 # period. The melody is the same trick in the pitch domain: a 5-step pitch
@@ -115,7 +115,7 @@ dc.out_r -> out.right
 -0.2 -> out.level       # no mastering chain here, so leave the headroom explicit
 
 # Try next:
-#   * change one euclid from 11 to 12 and hear the whole thing become a loop
+#   * change the 11 to 12: hat and bass lock to the kick every three beats
 #   * put a glacial lfo on e13.rot -- the pattern rotates over minutes
 #   * lane a slow ramp into e7.hits: 3 -> 5 thickens without a new voice
 #   * delete the quarter -> kick.trig cable and let the primes have it

@@ -2,7 +2,7 @@
 # A natural minor, 168 BPM. A real song, not a loop: a 34-block arrangement
 # grid (one block = 4 bars = one Am-F-G-Am cycle ≈ 5.71 s) drives slewed
 # level lanes per instrument, a half-time selector for the intro/bridge, a
-# two-phrase lead (A verse/chorus line, B climactic solo/final line), and a
+# two-phrase lead (A intro/chorus/final line, B solo line), and a
 # sustained chord pad that underpins the intro and fills the bridge drop.
 #
 # Take-4 mix overhaul (the take-3 render was a mono brick):
@@ -13,12 +13,10 @@
 #     downbeats, on its own channel so the top end survives the chug
 #   * lead: rests in the A phrase, a real hall (decay .8), tempo-synced
 #     dotted-8th delay; pad shares the hall for the intro bed
-#   * master fade 6 s, and TWO silent guard blocks: the stepseq grid
-#     consumes its first four_bar edge at t=0, so the audible song runs one
-#     block ahead of the step index — one guard block wrapped back into the
-#     intro before a 186 s render ended
+#   * master fade 6 s, and TWO silent guard blocks, so a render up to
+#     194 s ends before the grid wraps back to the intro
 #
-# Form (34 blocks ≈ 3:08 + tail):
+# Form (34 blocks = 3:14, silent from about 3:03):
 #   0-1  Intro      FANFARE: the A-phrase lead hook stated over half-time
 #                   drums, crash-marked downbeats, chug + pad bed — the
 #                   song announces itself instead of idling
@@ -26,11 +24,13 @@
 #   6-9  Chorus 1   lead (A phrase) enters, pad lifts
 #   10-13 Verse 2
 #   14-17 Bridge    half-time breakdown, pad carries it, sparse gallop
-#   18-21 Solo      lead B phrase (higher), double-kick gallop
-#   22-25 Chorus 2  lead A + B alternation
+#   18-21 Solo      lead B phrase (eighth notes), gallop
+#   22-25 Chorus 2  lead back on the A phrase
 #   26-29 Final     max energy
-#   30-31 Outro     fade (~6 s)
+#   30-31 Outro     fade, gone by about 3:03
 #   32-33 Guard     silent, so a long render does not wrap back to the intro
+#
+# Render: mise run render -- patches/power-metal.patch -d 190s -o power-metal.wav
 
 # ===================== CLOCK TREE =====================
 # clk pulses on 16ths (672/min = 168 BPM in 16ths).
@@ -209,25 +209,25 @@ ride -> cyms.in2
 crash -> cyms.in3
 
 # ===================== RHYTHM GUITAR (string power chords) =====================
-# Root + fifth strings, palm-muted on the selected strike source, into a RAT.
+# Root + fifth strings, palm-muted on the selected strike source, into a hard clipper.
 groot = string { seed: 11, damping: 0.34, position: 0.3, brightness: 0.55 }
 chord.cv -> groot.v_oct
--2 -> groot.v_oct                 # A2 guitar register
+-2 -> groot.v_oct                 # A1 on the A chord
 strike_src -> groot.strike
 gfifth = string { seed: 12, damping: 0.34, position: 0.3, brightness: 0.55 }
 chord.cv -> gfifth.v_oct
 -1 -> gfifth.v_oct
-0.5833 -> gfifth.v_oct            # + perfect fifth
+0.5833 -> gfifth.v_oct            # + perfect fifth: E3, a twelfth above the root
 strike_src -> gfifth.strike
 gsum = mix { levels: [0.5, 0.5] }
 groot -> gsum.in1
 gfifth -> gsum.in2
-rhythm = overdrive { model: rat, drive: 0.64, tone: 0.5, mix: 1.0, level: 0.38 }
+rhythm = overdrive { model: hardclip, drive: 0.64, tone: 0.5, mix: 1.0, level: 0.38 }
 gsum.out_l -> rhythm.in
 arr_chorus.cv -> rhythm.tone : 0.15   # brighten the chug in big sections
 
 # Double-track: a second, independently seeded and detuned string pair
-# through its own RAT, panned opposite the first — the metal wall is two
+# through its own clipper, panned opposite the first — the metal wall is two
 # performances hard L/R, never one mono chug.
 groot2 = string { seed: 13, damping: 0.34, position: 0.3, brightness: 0.55 }
 chord.cv -> groot2.v_oct
@@ -243,12 +243,12 @@ strike_src -> gfifth2.strike
 gsum2 = mix { levels: [0.5, 0.5] }
 groot2 -> gsum2.in1
 gfifth2 -> gsum2.in2
-rhythm2 = overdrive { model: rat, drive: 0.6, tone: 0.5, mix: 1.0, level: 0.38 }
+rhythm2 = overdrive { model: hardclip, drive: 0.6, tone: 0.5, mix: 1.0, level: 0.38 }
 gsum2.out_l -> rhythm2.in
 arr_chorus.cv -> rhythm2.tone : 0.15
 
 # ===================== BASS (clean sub) =====================
-# Triangle sub an octave below the root, follows the selected strike source.
+# Triangle at the root string's pitch (A1), follows the selected strike source.
 bosc = vco { wave: tri, freq: 55hz }
 chord.cv -> bosc.v_oct
 benv = func { rise: 0.005s, fall: 0.1s }
@@ -286,12 +286,12 @@ pad_post = vca { gain: 0 }
 pad_amp -> pad_post.in
 pad_lvl -> pad_post.cv : 0.5
 
-# ===================== LEAD (string, two alternating phrases) =====================
+# ===================== LEAD (string, two phrases) =====================
 # Two 16-step phrases loop with the chords (one block = 4 bars). A is the
-# verse/chorus line on chord tones with breathing rests. B is the climactic
-# solo/final line, higher and denser. A switch picks B whenever the solo lane
-# is high; otherwise A. The +1 octave lift during the solo applies to both.
-# Strike-gated by the arrangement so the lead only speaks in chorus/solo/final.
+# intro/chorus/final line in quarters with breathing rests. B is the solo line,
+# in eighths, so it goes round twice per block. A switch picks B whenever the
+# solo lane is high; otherwise A.
+# Strike-gated by the arrangement so the lead is silent in verses and bridge.
 aseq = stepseq {
   steps: [2.0, 2.25, 2.5833, 2.25,  2.0, 2.25, 2.6667, 3.0,
           1.8333, 2.1667, 2.4167, 2.8333,  2.5833, 2.25, 2.0, 1.5833],
@@ -312,8 +312,8 @@ lgate_src = switch { mode: addr, n: 2, fade: 0 }
 aseq.trig -> lgate_src.in1
 bseq.trig -> lgate_src.in2
 arr_solo.cv -> lgate_src.addr
--1 -> aseq.transpose              # guitar lead register (A3-A4)
--1 -> bseq.transpose              # B already sits an octave above A
+-1 -> aseq.transpose              # guitar lead register (E4-A5)
+-1 -> bseq.transpose              # B: E4-E5
 lead_gate = logic { op: and }
 lgate_src -> lead_gate.a
 arr_leadgate.cv -> lead_gate.b     # only strike when the lead lane is open
@@ -329,7 +329,7 @@ beat -> lvel_rnd.clock
 lvel_rnd.out -> lvel.cv : 0.3
 lstr.out -> lvel.in
 
-ldist = overdrive { model: tubescreamer, drive: 0.65, tone: 0.62, mix: 0.5, level: 0.5 }
+ldist = overdrive { model: midhump, drive: 0.65, tone: 0.62, mix: 0.5, level: 0.5 }
 lvel -> ldist.in
 sync_de = tempo { bpm: 168, beats: 0.75 }
 ldel = delay { time: 0ms, feedback: 0.3, mix: 0.18, tone: 5000hz }

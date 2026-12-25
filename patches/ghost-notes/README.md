@@ -40,9 +40,9 @@ tine opens with it (G E♭ F D), and track 8 closes with it in major (G E F D)
 on the same tine.
 
 ```sh
-ratsnest render patches/ghost-notes/paper-lanterns.patch -d 184s -o paper-lanterns.wav
+mise run render -- patches/ghost-notes/paper-lanterns.patch -d 184s -o paper-lanterns.wav
 ```
 
 Render lengths in track order: 184, 176, 230, 182, 185, 180, 184, 182 s,
-then trim the silent tail. Tin Orchestra's drone and hall keep ringing after
-the last gong; the album version fades from 3:04 to 3:18.
+then trim the silent tail. Tin Orchestra's last bar ends at 2:31, but its drone
+and hall keep ringing; the album version fades from 3:04 to 3:18.

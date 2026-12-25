@@ -16,7 +16,8 @@ python3 -m http.server 8183 --bind 127.0.0.1 --directory build-web/site
 
 Open [the local playground](http://127.0.0.1:8183/). Choose a piece,
 edit any of its tabs and press Compile or Ctrl/Cmd + Enter. Press Play
-to listen. Click the waveform to seek, or use its arrow keys. WAV saves
+to listen. Click the waveform to seek, or focus it and use the arrow, Page Up,
+Page Down, Home and End keys. WAV saves
 the 48 kHz float render. Edits live in memory until the page closes or reloads.
 
 In **Borrowed Downbeat**, change the first `.5` in the `edits` sequence

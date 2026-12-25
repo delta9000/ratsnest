@@ -11,6 +11,10 @@ described there, since they exist only at compile time. For the exact
 machine-readable interface of any module, run `ratsnest describe <type>`
 ([CLI](cli.md)).
 
+An input named here without a default reads 0 when unpatched. Config `seed`
+defaults to 1; what it does on reload and in a voice group is in
+[Patch syntax](patch-syntax.md#voice-groups).
+
 ## Quick palette
 
 | Area | Modules |
@@ -203,13 +207,15 @@ same rate ramps the wrong way first.
 
 `clock { bpm: 120, run: 1 }` — inputs `bpm`, `run`, rising-edge `reset`;
 outputs 50%-duty `out` and normalized `run`. Stop forces clock low but holds
-phase. Negative BPM clamps to 0 (holds). Use BPM 240 for eighth-note gates at
-a musical 120 BPM.
+phase, so `out` rises again on resume if it stopped in its high half. `out`
+makes one cycle per beat, starting high. Negative BPM clamps to 0 (holds). Use
+BPM 240 for eighth-note gates at a musical 120 BPM. For bars, swing or MIDI
+sync use `transport`.
 
 ## `transport`
 
-`transport { bpm: 120, beats: 4, bars: 4, division: 4, swing: 0 }` is a shared
-musical clock. BPM counts quarter notes. Config `beats` is quarter notes per bar
+`transport { bpm: 120, run: 1, beats: 4, bars: 4, division: 4, swing: 0 }` is a
+shared musical clock. BPM counts quarter notes. Config `beats` is quarter notes per bar
 (1..32), `bars` is bars per phrase (1..256), and `division` is subdivisions per
 quarter note (1..32). Thus 6/8 uses `beats: 3`, and
 `division: 2` produces eighth notes, `division: 3` triplets. This is a quarter-note count, not a meter label.
@@ -244,19 +250,21 @@ the measured tempo and never passes the next one, so a jittery clock cannot
 push it ahead or back. Start rewinds to the first beat and plays from the
 next clock; continue plays from where it stopped or from the song position.
 Until the first such message arrives (offline, or nothing connected) it
-free-runs on its own `bpm` and `run`; from then on it ignores them. `reset`
+free-runs on its own `bpm` and `run`; from then on it ignores them. A clock
+with no start or continue stops it: joining a sequencer that is already
+running, press start there again. `reset`
 and `swing` still apply. Example: `transport { follow: midi, division: 4 }`.
 
 ## `scene`
 
 `scene { bars: [4,8,4], request: -1, hold: 0 }` advances an arrangement from
-bar-clock edges. Config `bars` requires 1..64 positive integer durations
+bar-clock edges. Config `bars` is required: 1..64 positive integer durations
 (1..65536 bars each); config `end` is `wrap` (default) or `hold`. Connect `transport.bar` to `clock`.
 
 Outputs: zero-based `index`, entry pulse `trig`, zero-based local `bar`, and
 `pending` (-1 means none). First clock enters scene zero; durations expire into
 the next scene and the final scene wraps to the first, or with `end: hold`
-stays on for good. Connect `index` to addressed `switch`
+repeats until a request, launch or reset. Connect `index` to addressed `switch`
 modules to select section harmony, density, levels, and freeze controls from one
 shared address. Switches support eight alternatives each; larger forms can nest them.
 
@@ -295,8 +303,10 @@ that slot; slots whose entry did not change keep what was captured.
 ## `div`
 
 `div { by: 2 }` — inputs `in`, rounded positive `by`, rising-edge `reset`;
-output `out`. Produces an approximately 50%-duty divided gate. Coincident reset
-and input edge counts as step zero.
+output `out`. Produces an approximately 50%-duty divided gate: high from the
+first input edge for half of every `by` edges, rounded up (2 of 3 for `by: 3`).
+`by: 1` therefore goes high and stays there, with no further edges; cable the
+source directly instead. Coincident reset and input edge counts as step zero.
 
 ## `func`
 
@@ -304,16 +314,18 @@ and input edge counts as step zero.
 `trig`, slew `in`, rise/fall seconds; outputs unipolar `out` and two
 one-sample pulses: `eor` when the rise reaches 1, `eoc` when the fall reaches 0.
 Curves (as in `adsr`): `lin`, `exp`, `log`, `quad`; cycle: `off`/`on`. A trigger
-mid-cycle rises again from the current level. With nothing
-patched to `trig`, `out` slews toward `in` at the rise/fall rates — this is
-the intended way to smooth stepped CV (section fades, portamento).
+mid-cycle rises again from the current level. `cycle: on` starts a new rise at
+the end of each fall, but needs one trigger to begin: `trig: 1` gives it one at
+load, and without any it never moves. With nothing patched to `trig`, `out`
+slews toward `in` at the rise/fall rates. This is the intended way to smooth
+stepped CV (section fades, portamento).
 
 Config `slew` says what those times mean without a trigger; triggered rises
 and falls ignore it. `rate` (default) moves in a straight line, `rise`/`fall`
 seconds per 1.0, starting from 0: at 0.1 s an octave of pitch takes 100 ms, a
 semitone 8.3 ms, and a level lane in dB 4 s for 40 dB. `time` is an RC approach
 that covers 99% of any distance in `rise` or `fall` seconds, and it starts on
-the input's first value. Use `time` for a 303-style slide (try 60 ms; every
+the input's first value. Use `time` for an acid-style slide (try 60 ms; every
 interval takes as long) and for lanes in dB, Hz or any unit other than 0..1.
 
 ## `svf`
@@ -354,7 +366,8 @@ Every color keeps its level per Hz at any sample rate: white is scaled by
 `sqrt(rate / 48 kHz)`, the pink filter's corners stay at their 48 kHz Hz, and
 brown's 10 Hz corner is in Hz. Colors have different RMS levels; there is no
 loudness matching or hard clipping. At 48 kHz and below, white/violet are
-bounded by ±1 (±1.41 at 96 kHz); filtered colors may exceed ±1. Equal seeds and rates reproduce streams;
+bounded by ±1 (at 96 kHz white by ±1.41, violet by ±2.83); filtered colors may
+exceed ±1. Equal seeds and rates reproduce streams;
 filter/RNG state survives reload. Use `random` for slow wandering CV.
 
 ## `dust`
@@ -375,8 +388,9 @@ state-migratable. Use `out` to excite a resonator or filter for crackle; use
 
 `math { op: add }` — inputs `a` 0, `b` 0; output `out`. Ops: `add`, `sub`,
 `mult`, `min`, `max`, `abs`, `clip`, `wrap`, `exp2`, `db`. `abs`, `exp2` and `db` ignore b;
-clip/wrap use `abs(b)` as the symmetric range. `mult` is ring modulation;
-set `b` or patch it explicitly. `exp2` computes `2^a` (a clamped to ±126;
+clip/wrap use `abs(b)` as the symmetric range. `mult` is ring modulation.
+Set `b` or patch it: at its default 0, `mult`, `clip` and `wrap` output
+silence. `exp2` computes `2^a` (a clamped to ±126;
 non-finite a gives zero). For absolute pitch-to-Hz conversion, feed note CV
 into `exp2.a`, then cable its output at depth 220 into a destination with Hz
 base zero. Prefer a filter's `v_oct` input for direct key tracking.
@@ -408,7 +422,8 @@ the graph does not add hidden delay compensation.
 ## `fold`
 
 `fold { quality: raw }` — inputs `in` 0, non-negative `fold` 1, symmetry offset
-`sym` 0; output `out` nominally folded into `-1..1`. Config `quality` is `raw`
+`sym` 0; output `out` nominally folded into `-1..1`. What folds is
+`in * fold + sym`, so `fold: 1` passes a ±1 input unchanged. Config `quality` is `raw`
 (default) or `clean`. Raw preserves the original zero-latency corner-rich
 character. Clean combines first-order antiderivative antialiasing with 8x elliptic
 oversampling and has a four-sample peak latency (0.083 ms at 48 kHz). It is the
@@ -424,7 +439,7 @@ output `out`. Bit depth and sample-rate reduction: the lo-fi sampler sound.
 `rate` (clamped to 1 Hz..the engine rate) clocks a sample-and-hold, so the
 output steps at that rate and folds everything above half of it back down
 as aliasing; the hold length is in Hz, so it sounds the same at any engine
-rate. `bits` (clamped `1..24`) rounds the held value to `2^bits` levels
+rate. `bits` (clamped `1..24`) rounds the held value to `2^bits` steps
 across `-1..1`, with zero a level (1 bit is a three-level `-1, 0, 1`). Input
 past ±1 clips to the top level, so `out` never leaves `-1..1`. `bits` may
 be fractional, so modulating it sweeps the grit smoothly. Both are
@@ -463,7 +478,8 @@ unchanged. Example: `env -> filter.cutoff : 1800` adds Hz;
 
 Inputs `in`, continuous `cv`, rising-edge `strike`, `damp` 0.5, `decay` 0.25 s;
 output `out`. Strike excites a vactrol-like amplitude/brightness decay; CV can
-hold it open. `cv` clamps to `0..1` and opens with a fixed ~2 ms rise; a strike
+hold it open. `cv` clamps to `0..1`, opens with a fixed ~2 ms rise and closes
+at `decay`; a strike
 ramps the gate fully open over a fixed 2 ms (linear), then decays: still a
 percussive "bonk", without the click an instant opening made on bass-heavy
 sources. `decay` is the one-pole time constant (≥ 1 ms; about −60 dB
@@ -487,7 +503,7 @@ an empty scale is chromatic. Ties snap down, in every octave. Fractional scale e
 Config `mode: continuous` (default) updates every sample. `mode: clock` captures
 pitch, root, mask, and degree only on rising `clock`; output starts at zero and
 holds between edges. `mask` (default 4095) is a 12-bit allowed-note mask relative
-to the root, intersected with the configured scale. An empty intersection holds
+to the root (bit 0, worth 1, is the root; bit 7, worth 128, the fifth), intersected with the configured scale. An empty intersection holds
 the previous pitch. `degree` (rounded, -128..128) transposes through the remaining
 scale degrees *after* quantization, including across octaves. `transpose` remains
 pre-quantization v/oct. Root clamps to +/-1200 semitones and the relative input to
@@ -541,14 +557,18 @@ and send changes are smoothed over 5 ms. No normalization or clipping is applied
 
 `out_l/out_r` are the main outputs; `send_l/send_r` feed a shared effect. Config
 `send_mode: pre` taps before fader/balance, while `post` taps after; mute affects
-both. Effects returns can feed another channel. `peak` is a stereo sample-peak
-meter with 300 ms decay; `rms` is stereo mean-square power smoothed over 300 ms,
+both. Effects returns can feed another channel. Both meters read `out_l/out_r`,
+after the fader and mute. `peak` is a stereo sample-peak
+meter in dBFS with 300 ms decay; `rms` is stereo mean-square power smoothed over 300 ms,
 converted to dBFS. Neither is LUFS or true peak. Meter floor is -240 dBFS.
 
 ## `scope`
 
-`scope { label: name }` — input `in`, no patch output. Captures last/peak state
-for watch and future TUI tooling without altering the signal path.
+`scope { label: name }` — input `in`, no output. A named end point for a
+measuring cable; it never alters the signal path. Nothing displays its value or
+label yet, and `play --watch` cannot name it because it has no output: watch the
+source instead. Offline, `render --tap 'lvl=->s'` measures everything cabled
+into a scope `s` ([CLI](cli.md#render)).
 
 ## `delay`
 
@@ -569,7 +589,8 @@ time glide, dark DC-blocked tanh feedback). Inputs `in_l`, `in_r`, `time`
 0.375 s (`0..10`), `feedback` 0.4 (`0..1.2`), equal-power `mix` 0.5, feedback
 `tone` 6000 Hz, `spread` 0 (`0..1`: the right side's time is
 `time * (1 + spread)`), `slew` 0.1 s; outputs `out_l`, `out_r`. Config `mode`:
-`ping` (default) sums the input to mono into the left line and cross-feeds
+`ping` (default) feeds `(in_l + in_r) / 2` into the left line (so cable a mono
+source to both inputs, or its echoes are 6 dB down) and cross-feeds
 the lines, so repeats alternate left, right, left at `time`; `stereo` keeps
 the sides apart (no crosstalk), and with `spread` gives a Haas-style offset.
 No `pitch` input: modulate `time` instead. Example: `echo { time: 375ms,
@@ -601,8 +622,8 @@ at 95%: write about 3x the time for the same heard length
 `reverb { model: plate }` — a stereo space. Inputs `in_l`, `in_r`, `decay` .5
 (`0..0.9995`, the tank loop gain), `damp` .25 (`0..1`, tank high-frequency
 loss), equal-power `mix` .3, `freeze` gate; outputs `out_l`, `out_r`. Configs:
-`model` (below), `size` 1 (`0.25..4`, scales every delay, so the space and
-its decay time), `predelay` .02 s (`0..0.25`), input `bandwidth` .9995
+`model` (below), `size` 1 (`0.25..4`, scales every delay but the predelay, so
+the space and its decay time), `predelay` .02 s (`0..0.25`), input `bandwidth` .9995
 (`0..1`), `mod_rate` 1 Hz (`0..20`), `mod_depth` 13 samples (`0..100`).
 Freeze smoothly mutes input and makes the tank lossless while held.
 
@@ -624,19 +645,22 @@ Old patches keep the plate, bit-identical.
 
 Inputs `clock`, rising-edge `reset`, `steps` 16 (`1..64`), `hits` 4
 (`0..steps`), wrapped `rot` 0. Outputs one-sample `trig` and clock-width `gate`.
+At `rot: 0` the first step is a hit; `rot` moves the pattern that many steps
+earlier (3 hits in 8 fall on steps 0, 3, 6, and with `rot: 1` on 2, 5, 7).
 Example: `euclid { steps: 16, hits: 5, rot: 3 }`.
 
 ## `bern`
 
 `bern { prob: .5, seed: 1, length: 0 }` routes each rising `gate` to either
 `a` or `b`, retaining the input gate width. `prob` is the probability of A.
-Held output `value` exposes the random draw, useful for pitch and accents.
+Held output `value` exposes the random draw (0..1; A wins when it is below
+`prob`), useful for pitch and accents.
 
 `length` (rounded 0..65536) repeats the random stream every N incoming edges;
 0 free-runs. Rising `reset` rewinds the current seed; rising `reroll` selects a
 new deterministic seed and rewinds. Both take effect before a coincident gate.
 Probability changes do not change the sequence of random values: even 0 and 1
-consume one draw per edge. This corrects the old density-dependent random stream.
+consume one draw per edge.
 For a beat-length loop, reset from `transport.phrase` and clock from its regular
 subdivision output. Clocking only on Euclidean hits counts *hits*, not elapsed
 musical time. The decision for an already-high gate stays fixed until the next
@@ -669,8 +693,9 @@ input exactly. Examples: `switch { mode: seq, n: 4 }` (audio),
 `turing { len: 8, prob: .1, seed: 1 }` — inputs `clock`, `write`, `clear`,
 length `1..16`, mutation probability. Outputs `out` (the last eight
 bits as 0..1; a shorter loop repeats inside them, so it spans the range too),
-one-sample `trig` when a high bit enters (named `pulse` before 2026-11), and current `bit1..bit8` gates. Prob 0 locks a
-loop; write forces a high incoming bit; clear zeros the whole register.
+one-sample `trig` when a high bit enters (named `pulse` before 2026-11), and current `bit1..bit8` gates, which hold between clocks. Prob 0 locks a
+loop. `write` and `clear` act only on a clock edge that finds them high:
+write forces a high incoming bit; clear zeros the whole register.
 
 ## `stepseq`
 
@@ -728,7 +753,9 @@ rewinds to, 0-based, rounded and clamped). Outputs, per track n = 1..16:
 grouped per track, track n's ports together; undeclared tracks output 0, and
 a cable from one is an error at check time); then `step` (order step), `pattern` (file index of the
 step's first pattern), `row` (row within the step), one-sample `step_trig`
-and `row_trig`, and `end`. A bare `song` reads `voct1`.
+and `row_trig`, and `end` (one sample each time a looping song wraps; held high
+after the last row of one that does not loop). A bare `song` reads `voct1`.
+Config `seed` draws the note chances (`x?.5`); `reset` rewinds them.
 
 Cable a track by name, `<tracker>.<track>.<column>`: with `track kick note`
 declared second, `song.kick.gate` is `song.gate2`, and stays right when a
@@ -755,7 +782,8 @@ patterns, every-Nth-pass layers, lanes, sub-row timing, ramps) and its timing ru
 
 ## `tempo`
 
-Inputs `bpm` 120 and `beats` 1; outputs `seconds = 60 * beats / bpm` and `hz`.
+Inputs `bpm` 120 and `beats` 1; outputs `seconds = 60 * beats / bpm` (at most
+86400) and `hz = 1 / seconds` (0 when `beats` is 0). `beats` clamps to 0..1024.
 Beat values: quarter 1, eighth .5, dotted eighth .75, sixteenth .25. Example:
 `tempo { bpm: 120, beats: .75 }` produces .375 seconds.
 
@@ -764,11 +792,11 @@ Beat values: quarter 1, eighth .5, dotted eighth .75, sixteenth .25. Example:
 `alloc { n: 4, mode: rr }` — inputs `gate`, `voct`, `vel` 1; output banks
 `gate1..16`, `voct1..16`, `vel1..16`, `spread1..16` (`n` `1..16`; bipolar constants spread
 over -1..+1; 0 when n = 1). Each rising gate claims the next voice (`rr`)
-or all voices (`unison`); a voice tracks `voct` while it is the newest
-claim and holds it after, so release tails keep pitch. Reclaims insert a
-one-sample gap (a defensive guarantee of the bank convention — unreachable
-from a mono gate, where every reclaim already follows a low sample; midi
-exercises it). Strum polyphony from any mono sequencer; see `voice`.
+or all voices (`unison`) and latches `vel`. A voice's gate follows `gate` while
+it is the newest claim and drops when the next voice is claimed, so the overlap
+you hear is release tails. It tracks `voct` while its gate is high and holds it
+after, so those tails keep pitch. Strum polyphony from any mono sequencer; see
+[Voice groups](patch-syntax.md#voice-groups).
 
 ## `chord`
 
@@ -785,15 +813,15 @@ voices keep their old pitch. The tracker's one-sample gate drop on a new
 note retriggers every voice. Unpatched pitches read 0 (A3): patch one per
 voice. Built for a tracker chord track (`note cva cvb cvd` -> `voctN`,
 `cvaN`, `cvbN`, `cvdN`); cabling a small constant onto a `p` detunes that
-voice (`0.005 -> ch.p2`). See Voice groups and `lib/poly-pad.sub`.
+voice (`0.005 -> ch.p2`). See [Voice groups](patch-syntax.md#voice-groups) and
+[`lib/poly-pad.sub`](subpatch-library.md).
 
 ## `midi`
 
 `midi { channel: 0, voices: 1, mode: last, bend: 2, cc: [] }` — no inputs;
 output banks `gate1..16`, `voct1..16`, `vel1..16`, plus `bend`, `at`, `cc1..cc4`.
-Pure event -> CV: it consumes raw MIDI (via the engine's `midi-in` port; see
-`docs/superpowers/specs/2026-07-11-midi-design.md`) and never touches the
-audio graph's inputs. Offline, `render --midi song.mid` plays a Standard MIDI
+It turns MIDI from the engine's `midi-in` port into signals; the guide is
+[Play from a MIDI keyboard](../how-to/play-a-midi-keyboard.md). Offline, `render --midi song.mid` plays a Standard MIDI
 File (format 0/1, any tempo map; each event lands on its own sample) into
 every midi module; without it a midi module outputs defaults there — a
 keyboard nobody is playing.
@@ -813,7 +841,8 @@ rule (`alloc`/`midi` expose only banks so `poly.voct` can resolve to
 - `voices` `1..16`: each note-on claims a free voice round-robin; at capacity
   it steals the **oldest** sounding voice, inserting a one-sample gate gap so
   envelopes retrigger. A note-on that reuses a voice released on the same
-  frame (a sequencer's note-off + note-on pair) gets the same gap. Note
+  frame (a sequencer's note-off + note-on pair) gets the same gap, and so
+  does a note struck again while it still sounds, which keeps its voice. Note
   identity is tracked, so note-off drops the right voice.
 - `mode` applies only at `voices: 1`: `last` = newest key wins and previous
   held keys restore on release (legato — the restore does **not** re-gap or
@@ -834,7 +863,7 @@ rule (`alloc`/`midi` expose only banks so `poly.voct` can resolve to
 
 ## `dcblock`
 
-`dcblock { cutoff: 10 }` — inputs `in_l` 0, `in_r` 0, `cutoff` 10; outputs `out_l`,
+`dcblock` — inputs `in_l` 0, `in_r` 0, `cutoff` 10; outputs `out_l`,
 `out_r`. A first-order high-pass filter that removes DC offsets below the
 cutoff frequency (clamped `1..40` Hz; changes are smoothed around 20 ms, but
 the first sample starts at the patched cutoff, so there is no startup sweep). Protects speakers
@@ -849,11 +878,13 @@ outputs `out_l`, `out_r`, `mid`, `side`, `corr`. A stereo field utility.
     `2` = doubled side (and zero mid). Smoothed around 20 ms.
 *   `balance` (clamped `-1..1`, default 0): Equal-power balance panner. `-1` = hard left,
     `1` = hard right, `0` = center (which attenuates each side by -3 dB). Smoothed around 20 ms.
-*   `mono` (default 0): Gate. If `>0.5`, sums outputs to mono. Level-sensed.
-*   `swap` (default 0): Gate. If `>0.5`, swaps left and right output channels. Level-sensed.
-*   `mid` / `side`: Outputs the mid and side components of the balanced output signal.
+*   `mono` (default 0): Gate. While `>0.5`, both outputs carry the average of left and
+    right, taken after `balance`.
+*   `swap` (default 0): Gate. While `>0.5`, swaps the left and right outputs.
+*   `mid` / `side`: Outputs. `(l + r) / 2` and `(l - r) / 2` of what leaves `out_l` and `out_r`.
 *   `corr`: Output. Real-time stereo correlation value between `-1.0` (fully out
     of phase) and `1.0` (identical in phase), accumulated using a 300 ms exponential window.
+    0 when either side is silent.
 
 ## `place`
 
@@ -877,7 +908,7 @@ outputs `l`, `r`, `room`. For a whole mix, speakers or a room, use
 *   `rolloff` (config, `0..2`, default 1): level beyond 1 m falls as
     `dist^-rolloff`. 1 halves it for each doubling, as in the open air; 0 keeps
     the level fixed.
-*   `approach` (config, `0..2`, default 0): how much of the natural rise inside
+*   `approach` (config, `0..1`, default 0): how much of the natural rise inside
     1 m to keep. At 0 the nearer ear stays as loud as it was at 1 m and the
     farther ear and the room fall away instead, so close does not mean loud.
     At 1 it is physical: almost 30 dB louder at 0.12 m than at 1 m.
@@ -964,7 +995,7 @@ feed-forward log-domain compressor.
     under 0.1 % THD) and steady tones settle at the static curve of their peak.
 *   `makeup` (clamped `-40..40`, default 0): Output gain makeup in dB.
 *   `mix` (clamped `0..1`, default 1): Linear dry/wet interpolation (no gain boost for identical signals).
-*   `gain`: Output. Linear gain reduction factor (excluding makeup).
+*   `gain`: Output. Linear gain reduction factor (excluding `makeup` and `mix`).
 *   `gr`: Output. Current gain reduction in positive dB.
 
 ## `gate`
@@ -975,7 +1006,8 @@ dBFS (`-120..0`), `ratio` 10 (`1..1000`: below the threshold the cut
 grows by `ratio - 1` dB per dB under, so 2 is a gentle expander and 10 and up
 a gate), `range` 60 dB (`0..120`, the most it cuts: 12 for
 a duck that never closes), `attack` 0.001 s (opening), `hold` 0.02 s
-(`0..0.25`, capped at 16384 samples), `release` 0.1 s (closing); outputs
+(`0..0.25`, capped at 16384 samples), `release` 0.1 s (closing; like
+`attack`, `0.0001..10`); outputs
 `out_l`, `out_r`, `gain` (linear), `gr` (dB of cut), `open` (1 while the
 held level is at or above the threshold, else 0: a gate signal from audio).
 The detector is the louder side's peak, held for `hold` so it does not
@@ -992,9 +1024,9 @@ snare_room -> g.in_r
 
 ## `transient`
 
-`transient` — stereo-linked transient shaper. Inputs `in_l`, `in_r`,
+`transient` — stereo-linked transient shaper. Inputs `in_l` 0, `in_r` 0,
 `attack` 0 dB (`-24..24`), `sustain` 0 dB (`-24..24`); outputs `out_l`,
-`out_r`, `gain`. A fast and a slow envelope follower disagree at an onset;
+`out_r`, `gain` (linear). A fast and a slow envelope follower disagree at an onset;
 `attack` is the gain added (or, negative, taken) at the sharpest onsets,
 fading as the slow follower catches up over about 20 ms. Two followers with
 a short and a long release disagree in a decay; `sustain` is the gain
@@ -1006,13 +1038,14 @@ roomy one; `sustain: 6` blooms a pluck.
 ## `crossover`
 
 `crossover` — three-band Linkwitz-Riley (24 dB/oct) band split. Inputs
-`in_l`, `in_r`, `low` 200 Hz, `high` 2000 Hz (each `20..0.45*rate`; `high`
+`in_l` 0, `in_r` 0, `low` 200 Hz, `high` 2000 Hz (each `20..0.45*rate`; `high`
 is held at or above `low`); outputs `low_l`, `low_r`, `mid_l`, `mid_r`,
 `high_l`, `high_r`. The three bands sum back to the input's magnitude
 exactly (within 0.05 dB; the sum is an allpass, so phase shifts around the
 splits). Each band is −6 dB at its split. Process each band, then sum the
-bands by cabling them to the same input. For two bands, ignore `mid` and
-set `high` = `low`. [Recipes](../how-to/recipes.md): multiband compression and dynamic EQ.
+bands by cabling them to the same input. For two bands, set `high` = `low`
+and cable both `mid` and `high` into the upper one; leaving `mid` out dips the
+sum 2.5 dB at the split. [Recipes](../how-to/recipes.md): multiband compression and dynamic EQ.
 
 ## `eq`
 
@@ -1024,7 +1057,7 @@ A stereo parametric mastering equalizer with 20 ms parameter smoothing; the
 first sample starts at the patched settings, so there is no startup sweep.
 Consists of six cascaded biquad sections per channel:
 1.  **HPF**: `hp_freq: 0` bypasses it (the default). Positive values enable a second-order high-pass, clamped `5..0.45*rate`, Q fixed to `0.707`.
-2.  **Low Shelf**: Low shelving filter. Frequency clamped `5..0.45*rate`, gain clamped `+/-24` dB. `low_q` (`0.3..3`, default 1) shapes the corner: 0.707 is the plain shelf with no bump, the default 1 has a slight resonant bump past the corner (the original shelf, bit-identical), 2 and up a pronounced Pultec-style bump and dip; under 0.707 the shelf is gentler and wider.
+2.  **Low Shelf**: Low shelving filter. Frequency clamped `5..0.45*rate`, gain clamped `+/-24` dB. `low_q` (`0.3..3`, default 1) shapes the corner: 0.707 is the plain shelf with no bump, the default 1 has a slight resonant bump past the corner (the original shelf, bit-identical), 2 and up a pronounced passive-EQ-style bump and dip; under 0.707 the shelf is gentler and wider.
 3.  **Mid1 Peaking**: Peaking/bell filter. Frequency clamped `5..0.45*rate`, gain clamped `+/-24` dB, Q clamped `0.1..18`.
 4.  **Mid2 Peaking**: Peaking/bell filter. Frequency clamped `5..0.45*rate`, gain clamped `+/-24` dB, Q clamped `0.1..18`.
 5.  **High Shelf**: High shelving filter. Frequency clamped `5..0.45*rate`, gain clamped `+/-24` dB. `high_q` as `low_q`.
@@ -1038,7 +1071,9 @@ Zero-gain sections are optimized with exact bypass coefficients.
 `mix` 1; outputs `out_l`, `out_r`. An oversampled stereo mastering clipper.
 *   `mode`: Config. Can be `hard` (hard digital clipping at threshold) or `soft`
     (normalized tanh soft clipping at threshold).
-*   `threshold` (clamped `-120..0`, default -1): Output ceiling threshold in dBFS.
+*   `threshold` (clamped `-120..0`, default -1): The level it clips at, in dBFS. Filtering back
+    down from 4x can overshoot it, by 2 dB on a sine driven 12 dB past it, so put a
+    [`limiter`](#limiter) last when the ceiling matters.
 *   `drive` (clamped `-40..40`, default 0): Input gain boost applied before clipping in dB.
 *   `mix` (clamped `0..1`, default 1): Linear dry/wet interpolation (no gain boost for identical signals).
 
@@ -1051,7 +1086,7 @@ past the 4x Nyquist.
 
 ## `saturate`
 
-`saturate` — stereo bus saturation. Inputs `in_l`, `in_r`, `drive` 0 dB
+`saturate` — stereo bus saturation. Inputs `in_l` 0, `in_r` 0, `drive` 0 dB
 (`-12..36`), `bias` 0 (`-1..1`), `mix` 1 (linear dry/wet); outputs `out_l`,
 `out_r`. A tanh curve at 4x oversampling (the clipper's oversampler, with
 `mix` blended at 4x so dry and wet stay in phase), level-compensated: small signals
@@ -1091,8 +1126,7 @@ the reconstructed peak under the threshold: steady tones up to about
 0.36 fs (17 kHz at 48 kHz) stay under it; a lone crest falling between the
 4x points can still pass by up to 0.2 dB, as in any 4x meter. It costs 6 more samples of latency
 (2.125 ms at 48 kHz) and three 12-tap dot products per channel per sample.
-It is the default (since the render baseline, 2026-11-28: before it, the
-default was `off` and masters overshot); `off` is for a limiter used as an
+It is the default; `off` is for a limiter used as an
 effect, or where the 0.125 ms of extra latency matters.
 
 ## `follow`
@@ -1128,8 +1162,10 @@ pre-filtered half-rate copies built at load (clean up to five octaves up), cross
 between neighbours, so partials pushed past Nyquist fade out instead of
 folding back as inharmonic tones; at or below unity it reads the file itself. A rising
 edge on `trig` restarts from the beginning at full level while a voice still
-sounding fades out over a fixed 5 ms (a second read head, no allocation), so a
-retrigger does not click; with nothing patched to `trig` it plays once at load.
+sounding fades out over a fixed 5 ms, so a
+retrigger does not click. **It also plays once at load, whether or not `trig`
+is patched.** To keep a hit silent until its first trigger, use `play: gate`
+(which also stops it when the gate falls) or put a gated `vca` after it.
 A live edit that turns `loop` on, or names a file where the last one was
 missing, starts it too.
 Config `loop`: `off` stops at the end and emits a one-sample `eos` pulse; `on`
@@ -1148,7 +1184,8 @@ empty or unreadable WAV reports its path and produces silence. Reads PCM 16/24/3
 `slices: N` (1..1024) the file is N equal pieces, `start` is the piece's number
 from 0, and only that piece plays (`loop: on` loops it); a sliced file waits
 for its first `trig`, and a number past the last piece is silent. With one
-slice `start` is a fraction of the file and playback runs to its end. Slices
+slice `start` is a fraction of the file and playback runs to its end (`loop:
+on` then wraps to the top of the file, not to `start`). Slices
 played in order at pitch 0 give back the original without gaps or clicks.
 
 **Reverse.** `reverse` above 0.5 plays the file, or the chosen slice, from its
@@ -1195,8 +1232,8 @@ mix.out_r -> r.in_r
 ## `plugin`
 
 `plugin { file: "Surge XT", id: "", params: [], set: [], midi: off }` hosts a
-third-party CLAP plugin, headless. Inputs `in_l`, `in_r`, `gate`, `voct`,
-`vel` (0.8), `p1..p8`; outputs `out_l`, `out_r`. Details and limits:
+third-party CLAP plugin, headless. Inputs `in_l` 0, `in_r` 0, `gate` 0, `voct` 0,
+`vel` 0.8, `p1..p8` 0; outputs `out_l`, `out_r`. Details and limits:
 [CLAP reference](clap.md); a walk-through:
 [Load a CLAP plugin into a patch](../how-to/host-clap-plugins.md).
 
@@ -1259,7 +1296,7 @@ filter.lp -> out.left
 
 ## `grains`
 
-`grains { secs: 4, seed: 1 }` — granular processor: the Clouds core (record/
+`grains { secs: 4, seed: 1 }` — granular processor: a classic open-source core (record/
 freeze buffer + grain scheduler + 64-voice grain player) with the blend
 section left to cables (`xfade`/`mix` for dry/wet, `delay` or a patched
 feedback loop, `reverb`, `stereo`). Mono `in`, stereo out. Inputs: `in` 0,
@@ -1275,10 +1312,13 @@ Poisson cloud; the mean rate stays `density`), `shape` 0.5 (window morph:
 0 boxcar → 0.5 triangle → 1 Hann), `spread` 0.5 (random pan width; 0 =
 center), `reverse` gate (latched per grain; plays the window backward).
 Outputs `out_l`, `out_r`, and a one-sample `onset` pulse per seeded grain.
-Configs: `secs` buffer length 0.25..60 s; `file` (quoted WAV path) preloads
+Configs: `secs` buffer length 0.25..60 s, default 4, rounded up to a power of
+two samples (at 48 kHz the default holds 5.46 s, which is where `position` 1
+reads); `file` (quoted WAV path, first 60 s) preloads
 the buffer (same path rules as `sampler`), disables the record head, and makes `in`/`freeze` inert (missing
 file = silence) — for even slices of a break, `sampler { slices: }` is
-simpler; `seed` makes every random draw repeatable. All grain
+simpler; `seed` (default 1) makes every random draw repeatable, and each voice
+of a `voice` group gets its own stream from it. All grain
 parameters latch at onset, so `sh`/`random` into `position`/`pitch` with a
 clocked `trig` gives per-grain modulation compositionally. Extra seeds beyond
 64 voices drop silently; output is loudness-normalized (`1/√N`). Determinism
@@ -1306,14 +1346,14 @@ impulse), `structure` 0.25 (partial spacing: below 0.25 compressed/drum-like,
 (decay time, exponential across ~4 decades of Q), `position` 0.25
 (strike-position comb; 0.5 nulls the even partials, the fundamental always
 sounds). Outputs `out` plus `odd`/`even` partial groups (`out = odd + even`).
-Config `modes` 2..128, rounded to even — the voice-quality/CPU knob — or
+Config `modes` 2..128, default 64, rounded up to even — the voice-quality/CPU knob — or
 `ratios: [1, 1.594, 2.136, ...]` (mutually exclusive with `modes`): explicit
 mode placement at multiples of the fundamental, list order = mode index
 (list the fundamental first; the position comb and odd/even split follow list
 order). With `ratios` given, `structure` becomes a stretch/compress warp
 `w = 2^((structure - 0.25) * 2)` on the listed ratios — exact as written at
-the 0.25 default. Entries clamp to at most 64; an empty list, a non-positive
-entry, or combining with `modes:` is a patch error. The drumkit voices in
+the 0.25 default. Each ratio clamps to at most 64; an empty list, more than
+128 entries, a non-positive entry, or combining with `modes:` is a patch error. The drumkit voices in
 `patches/lib/kit/` are built on this (membrane and metal ratio sets; see
 docs/attribution.md). Bowed and blown textures come from `noise -> vca -> m.in` with slow `vca.cv`.
 Like Rings, it reads `freq`/`v_oct`/`structure`/`brightness`/`damping` every 32
@@ -1340,7 +1380,8 @@ like a piano's: at 0.3 the 12th sounds at 11.8 times the fundamental, at 0.4 the
 0.07 s..~18 s, exponential; ≥ 0.95 crossfades to infinite sustain — a drone),
 `position` 0.25 (pluck point and pickup comb). Outputs `out` (pickup-combed
 voice, Rings' mix) and `aux` (raw pickup tap; `out + aux` is the bare loop).
-Config `seed`: equal seeds repeat plucks exactly. Reaches ~5.9 Hz at 48 kHz
+Config `seed` (default 1): equal seeds repeat plucks exactly; each voice of a
+`voice` group gets its own stream from it. Reaches ~5.9 Hz at 48 kHz
 and clamps at a quarter of the sample rate. The fundamental lands within a cent
 of the pitch asked for, whatever `brightness`, `damping` and `structure` do to
 the loop, up to where the rattle starts; the curved bridge detunes hard, high
@@ -1361,15 +1402,16 @@ keys A0..C8 are -2.75..+3.25; the nearest key picks the string design and the
 exact pitch sets the tuning), `vel` 0 (`0..1` -> hammer speed 0.25..6 m/s;
 **base 0, so cable velocity in**, or write `vel: 0.6` for a fixed dynamic),
 `hardness` 0.5 (felt stiffness, ×0.25..×4: voicing, mellow to bright),
-`detune` 1 (unison spread multiplier; 0 = perfectly in tune, dead-sounding),
+`detune` 1 (unison spread multiplier, `0..8`; 0 = perfectly in tune, dead-sounding),
 `decay` 1 (string sustain multiplier, `0.05..8`), `stretch` 1 (Railsback
-octave stretch, 0 = equal temperament; full stretch is about -20 cents at A0
+octave stretch, `0..2`, 0 = equal temperament; 1 is about -20 cents at A0
 and +30 at C8), `pedal` 0 (`0..1`: lifts this note's damper, continuously,
 so half-pedal works), `noise` 1 (action noises, `0..4`; 0 = strings only). Output `out` (the strings' force on the bridge: patch
 it into a `soundboard`). `voct`, `vel`, `hardness`, `detune`, `decay` and
 `stretch` are read at the strike only; there is no pitch bend. A `voct` that
 jumps to another key while `gate` is held (a tracker slur, `~E4`) strikes that
-key at the current `vel`; bends and glides do nothing.
+key at the current `vel`; bends and glides do nothing. Config `seed`
+(default 1) sets the small unison detunings; every voice of a group shares it.
 
 What it models, per key (designs are computed once at init):
 
@@ -1483,7 +1525,7 @@ g1 -> out.in
 ## `soundboard`
 
 `soundboard` — the shared body for `piano` voices; patch their summed `out`
-into it, once per instrument. Inputs `in` 0, `pedal` 0 (`0..1`), `body` 0.4,
+into it, once per instrument. Inputs `in` 0, `pedal` 0 (`0..1`), `body` 0.4 (`0..1`),
 `resonance` 0.5 (`0..2`); outputs `l`, `r`. Three parallel parts:
 
 - the bridge signal itself through a 70 Hz radiation high-pass (a
@@ -1499,25 +1541,26 @@ Controls are read every 32 samples.
 
 ## `overdrive`
 
-`overdrive { model: tubescreamer }` — voiced guitar overdrive/distortion.
+`overdrive { model: midhump }` — voiced guitar overdrive/distortion.
 A pre-emphasis filter → anti-aliased waveshaper → tone stack, with a clean⇄
 shaped blend. Inputs `in` 0 (mono), `drive` 0.5 (pre-gain into the curve, up to
-~2^14× on `rat`; ranges run hot so the sustain keeps grinding, not just the
-attack), `tone` 0.5 (sweeps the tone lowpass), `level` 0.5 (±2-octave
-makeup), `mix` 1 (dry/wet; lower it for the transparent "clean blend" of the
-`tubescreamer`/`klon` voicings — ~0.5). Output `out`. All four controls clamp
+~2^14× on `hardclip`; ranges run hot so the sustain keeps grinding, not just the
+attack), `tone` 0.5 (sweeps the tone lowpass), `level` 0.5 (output gain, -12 to
++12 dB; 0.5 is unity), `mix` 1 (dry/wet; lower it for the transparent "clean blend" of the
+`midhump`/`transparent` voicings — ~0.5). Output `out`. All four controls clamp
 to `0..1` (a `drive: 2` reads as 1). They are read every 32 samples: `drive`
 then ramps per sample and `mix`/`level` are smoothed over 5 ms, but `tone`
 steps, so a fast audio-rate tone sweep is coarser than the other inputs. Config `model`:
-`tubescreamer` (default, mid-hump soft clip), `klon` (transparent, more
-headroom), `rat` (hard clip, huge gain, dark), `ds1` (mid-scooped), `mxr`
-(bright soft clip), `muff` (two cascaded stages — fuzz), `clean` (flat-voiced
+`midhump` (default, soft clip after a low cut), `transparent` (mild, more
+headroom), `hardclip` (hard clip, huge gain, dark), `scooped` (mids cut), `bright`
+(open-topped soft clip), `fuzz` (two cascaded stages), `clean` (flat-voiced
 soft clipper). Anti-aliased by antiderivative anti-aliasing + 4× oversampling
-(reuses the clipper's oversampler), so even the hard-clip `rat` stays clean.
+(reuses the clipper's oversampler), so even the `hardclip` stays clean.
 The clean share of `mix` takes the same 4x round trip, so a blend does not
 comb.
-Recommended `mix`: 0.5 for `tubescreamer`/`klon`, 1.0 for the rest. Cascade two
-for extra saturation, or use `model: muff`.
+Recommended `mix`: 0.5 for `midhump`/`transparent`, 1.0 for the rest. Cascade two
+for extra saturation, or use `model: fuzz`. Patches written with the older model
+names still load and sound the same.
 
 ## `tube`
 
@@ -1582,15 +1625,17 @@ time/level envelopes; routing from a named algorithm set or a custom edge
 list. Mono; polyphony via `voice` groups.
 
 Inputs: `gate` 0 (rising fires all envelopes and, with `sync: on`, resets
-phases if the voice is silent; unpatched gate = silence), `freq` 220 Hz, `v_oct`, `vel` 1, per-op
-`lvl1..lvl6` 0, `ratio1..ratio6` 0, `fbmod` 0 (adds to every op's `fb`, sum clamped 0..1;
+phases if the voice is silent; unpatched gate = silence), `freq` 220 Hz, `v_oct` 0,
+`vel` 1 (does nothing until `vel_sens`, or `vel_curve` with `vel_depth`, is
+set), per-op `lvl1..lvl6` 0 (added to `levels`, sum clamped 0..1),
+`ratio1..ratio6` 0 (added to `ratios`), `fbmod` 0 (adds to every op's `fb`, sum clamped 0..1;
 named apart from the `fb` config array so the DSL can tell them apart).
 Outputs: `out` (straight sum of the carriers — gain-stage at the cable) and
 post-envelope per-op taps `op1..op6` (pan/process carriers separately, or
 tap a modulator to drive another module's FM input).
 
 Routing: an edge a→b adds a's output to b's phase; ops with no outgoing
-edge are carriers. Named algorithms: `free` (no edges — additive sine
+edge are carriers. Named algorithms: `free` (the default: no edges — additive sine
 stack), `triad` (2→1, 4→3, 6→5), `dual` (3→2→1, 6→5→4), `cascade`
 (6→5→4→3→2→1), `crown` (2..6→1), `weave` (6,5→4→2, 3→2, 2→1). `algo:
 custom` reads `route` as flat pairs — `route: [2,1, 3,2]` = 2→1, 3→2.
@@ -1607,8 +1652,9 @@ before its level, so `fb` means the same timbre on any op whatever its
 `levels`/`lvl`/`vel`. Measured on a held carrier: 0 is a sine, ~0.6 a saw-like
 1/n spectrum, 0.8 the brightest clean saw (inharmonic floor below −40 dB), and
 only past ~0.9 does it turn to noise), `vel_sens` (0..1; op level ×=
-(1−sens)+sens·vel), `t1..t4` segment seconds (0 = one-sample jump),
-`l1..l3` segment levels, `curve` (`lin`/`exp`/`log`/`quad`, default `lin`,
+(1−sens)+sens·vel; default 0), `t1..t4` segment seconds (defaults 0.002, 0.1,
+0.4, 0.2; 0 = one-sample jump), `l1..l3` segment levels (`0..1`, defaults 1,
+0.75, 0.5), `curve` (`lin`/`exp`/`log`/`quad`, default `lin`,
 as in `adsr`; rising segments take the attack shape — `exp` or `log` is the
 natural percussive fall), `sync` (`on`/`off`, default `on`: a gate
 rise resets every operator phase only when each carrier's envelope × level
@@ -1635,7 +1681,7 @@ modulators up high), `key_rate` (per-op envelope-time octave-exponent,
 All default 0 (no scaling).
 
 Classic 6-op compatibility (what `tools/syx2patch.py` writes; see
-`docs/reference/dx7-syx.md`). All opt-in; a patch without them is unchanged, sample for
+[DX7 SysEx](dx7-syx.md)). All opt-in; a patch without them is unchanged, sample for
 sample:
 
 - `l4` (per op, default 0): the resting level. The release (`t4`) returns to
@@ -1657,21 +1703,25 @@ sample:
   of pairs. `keys1: [-1, 0, 1, -12]` fades op 1 by 12 dB over two octaves.
 - `vel` rests at 1, its maximum, so a cable needs `vel: 0` to be heard
   (`ratsnest check` warns); so do `alloc`'s and `chord`'s.
-- `vel_curve` (shared `(vel, dB)` pairs) × `vel_depth` (per op, 0..1): a dB
+- `vel_curve` (shared `(vel, dB)` pairs) × `vel_depth` (per op, 0..1, default 0): a dB
   offset latched at the gate — velocity response as a curve, not a blend.
   `vel_sens` still applies live on top.
-- `pitch_l` (four octave offsets: L1, L2, L3, rest L4) and `pitch_t` (four
-  segment speeds in seconds per octave of travel): a pitch envelope for
+- `pitch_l` (four octave offsets, `-8..8`: L1, L2, L3, rest L4) and `pitch_t` (four
+  segment speeds in seconds per octave of travel, default 0 = jump): a pitch envelope for
   every operator, fixed-frequency ones included. Each note starts it at
   L4; off unless `pitch_l` is given.
 
 ```text
-ep = fm { algo: dual, ratios: [1, 1, 7, 1, 14, 1], levels: [.5, .3, .1, .45, .1, .15],
-          t2: [.5, .07, .06, .45, .06, .09], l2: [.55, .25, .2, .5, .2, .25],
-          l3: [.18, 0, 0, .15, 0, 0], fb: [0, 0, 0, 0, .23, 0], curve: log }
 mid = midi { voices: 4 }
 keys = voice { notes: mid }
-keys.ep = fm { ...same configs... }
+keys.ep = fm { algo: dual, ratios: [1, 1, 7, 1, 14, 1], levels: [.5, .3, .1, .45, .1, .15],
+               t2: [.5, .07, .06, .45, .06, .09], l2: [.55, .25, .2, .5, .2, .25],
+               l3: [.18, 0, 0, .15, 0, 0], fb: [0, 0, 0, 0, .23, 0], curve: log,
+               vel: 0, vel_sens: [.6, .8, 1, .6, .8, 1] }
+mid.gate -> keys.ep.gate
+mid.voct -> keys.ep.v_oct
+mid.vel -> keys.ep.vel
+keys.ep -> out.left : 0.3
 ```
 
 ## `chorus`
@@ -1681,7 +1731,7 @@ short delay taps with decorrelated LFO phases (L and R a half-cycle apart)
 spread across the stereo field and summed with the dry signal, for widening
 and thickening. Feed a mono source to both inputs to fan it into stereo.
 
-Inputs: `in_l`, `in_r`, `rate` .5 Hz (LFO speed, `0..100`), `depth` .5
+Inputs: `in_l` 0, `in_r` 0, `rate` .5 Hz (LFO speed, `0..100`), `depth` .5
 (0..1, delay swing), `mix` .5 (linear dry↔wet; the wet sum is scaled by
 `1/voices`). Outputs: `out_l`, `out_r`. Configs: `voices` (1..4, default 3),
 `delay` (base delay ms, `1..40`, default 12), `swing` (max swing ms at depth 1,
@@ -1694,11 +1744,11 @@ Inputs: `in_l`, `in_r`, `rate` .5 Hz (LFO speed, `0..100`), `depth` .5
 whose break frequency is swept by an internal LFO, summed with the dry signal
 so moving notches sweep the spectrum. Feedback sharpens the notches.
 
-Inputs: `in`, `rate` .3 Hz (`0..100`), `depth` .6 (0..1, sweep width),
+Inputs: `in` 0, `rate` .3 Hz (`0..100`), `depth` .6 (0..1, sweep width),
 `feedback` .3 (0..0.95, resonance), `mix` .5 (linear dry↔wet; 0.5 is the
 deepest notches). Output: `out`. The sweep is fixed to 100 Hz..4 kHz
 (geometric centre ~630 Hz; `depth` narrows it around that centre); there is no
 centre-frequency or external sweep input. Configs: `stages` (2..12, default 6 — more stages = more notches),
 `spread` (0..1, default 0 — stage-frequency stagger: 0 keeps all stages
 coincident for tight Phase-90-style notches, higher fans them out around the
-swept centre for wider, more vocal notches), `shape` (`tri`/`sine`).
+swept centre for wider, more vocal notches), `shape` (`tri`/`sine`, default `tri`).

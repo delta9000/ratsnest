@@ -83,24 +83,22 @@ struct Ctx {
   std::vector<std::string> files;
   std::unordered_set<std::string> file_set;
   std::unordered_map<std::string, dsl::PatchAst> cache;
-  std::vector<std::string> labels;
+  std::vector<std::pair<std::string, std::string>> labels;  // each open instance: its file, "k at patch:3"
   std::unordered_set<std::string> stack;
   SubOutputs outputs;
   std::vector<WrittenCable> cables;
 
   bool failed() const { return errors.size() != err0; }
 
-  std::string chain() const {
-    if (labels.empty()) return "";
-    std::string s = " (via ";
-    for (size_t i = 0; i < labels.size(); ++i) {
-      if (i) s += " -> ";
-      s += labels[i];
-    }
-    return s + ")";
+  // How `file` came to be read; nothing for the file the last instance is in.
+  std::string chain(const std::string& file) const {
+    const size_t n = labels.size() - (!labels.empty() && labels.back().first == file);
+    std::string s;
+    for (size_t i = 0; i < n; ++i) s += " -> " + labels[i].second;
+    return s.empty() ? "" : " (via " + s.substr(4) + ")";
   }
   void err(const std::string& file, int line, int col, std::string msg) {
-    errors.push_back({line, col, std::move(msg) + chain(), file});
+    errors.push_back({line, col, std::move(msg) + chain(file), file});
   }
 };
 
@@ -133,10 +131,7 @@ const dsl::Value* numeric_param(Ctx& ctx, const std::string& file, const ParamMa
 bool is_enum_value(const std::string& type, const std::string& key, const dsl::Value& v) {
   const dsp::ModuleInfo* info = dsp::find_module(type);
   const dsp::ConfigInfo* c = info ? info->config(key) : nullptr;
-  if (!c || !c->enum_vals || v.kind != dsl::Value::Kind::Ident) return false;
-  const char* const* e = c->enum_vals;
-  while (*e && v.str != *e) ++e;
-  return *e != nullptr;
+  return c && c->enum_vals && v.kind == dsl::Value::Kind::Ident && c->enum_name(v.str);
 }
 
 void substitute(Ctx& ctx, const std::string& file, dsl::PatchAst& body,
@@ -307,6 +302,11 @@ class Splice {
   bool known_port(const dsl::Endpoint& e, const std::string& pfile) {
     if (!chain_under(e.module, inst_)) return true;
     const std::string x = e.module.substr(inst_.size() + 1);
+    if (f_.params.count(x)) {
+      ctx_.err(pfile, e.line, e.col, "'" + x + "' is a param of sub '" + inst_ + "', not a port; set it in the braces: " +
+                                         inst_ + " = sub { ..., " + x + ": ... }");
+      return false;
+    }
     if (x.find('.') != std::string::npos || members_.count(x)) return true;
     std::vector<std::string> ins;
     for (const auto& i : f_.inputs) ins.push_back(i.first);
@@ -468,9 +468,12 @@ void handle_demo(Ctx& ctx, const std::string& file, dsl::PatchAst& body, const I
       ctx.err(file, m.line, m.col,
               "'" + m.name + "': interface declarations may not live under demo.*");
   for (const auto& c : body.cables)
-    if (refs_out(c.src) || refs_out(c.dst))
+    if (refs_out(c.src) || refs_out(c.dst)) {
       ctx.err(file, c.line, c.col,
-              "subpatch bodies may not reference 'out' (use demo.out in a demo section)");
+              !f.any() ? "this is a patch, not a subpatch: declare an output ('main = output {}') and cable into that, not 'out'"
+                       : "a file that declares a param, input or output is a subpatch, which may not reference 'out' (use demo.out in a demo section)");
+      break;  // every other cable to `out` is the same mistake
+    }
   if (ctx.failed()) return;
 
   if (top) {
@@ -500,6 +503,13 @@ std::string input_cable(const std::string& inst, const dsl::ParamDecl& p) {
   return s.str();
 }
 
+// Whether `v` may replace a param's default: one with a unit says what it
+// measures. (A bare one may be a placeholder for anything.)
+bool fits_default(const dsl::Value& v, const dsl::Value& def) {
+  const bool period = def.unit == Unit::Freq && v.unit == Unit::Time;
+  return def.unit == Unit::None || (v.kind == dsl::Value::Kind::Num && (period || unit_fits(v.unit, def.unit)));
+}
+
 // The template's params with the instance's overrides applied. `dir` is the
 // parent file's: a path typed there starts there, however deep it is used.
 ParamMap bind_params(Ctx& ctx, const dsl::ModuleDecl& decl, const std::string& parent_file,
@@ -518,6 +528,9 @@ ParamMap bind_params(Ctx& ctx, const dsl::ModuleDecl& decl, const std::string& p
       ctx.err(parent_file, o.line, o.col, "sub '" + decl.name + "' has no param '" + o.name + "'" +
                                               dsl::did_you_mean(o.name, names) +
                                               " (params: " + dsl::join(names) + ")");
+    } else if (!fits_default(o.value, it->second)) {
+      ctx.err(parent_file, o.line, o.col, "param '" + o.name + "' of sub '" + decl.name + "' expects " +
+                                              unit_name(it->second.unit) + " or a bare number, as its default is");
     } else {
       it->second = o.value;
       if (it->second.dir.empty()) it->second.dir = dir.empty() ? "." : dir;
@@ -604,7 +617,10 @@ Source def_source(Ctx& ctx, const dsl::ParamDecl& pd,
   }
   auto it = templates.find(pd.value.str);
   if (it == templates.end()) {
-    ctx.err(file, pd.line, pd.col, "unknown subdef '" + pd.value.str + "'");
+    std::vector<std::string> names;
+    for (const auto& [n, body] : templates) names.push_back(n);
+    std::sort(names.begin(), names.end());
+    ctx.err(file, pd.line, pd.col, "unknown subdef '" + pd.value.str + "'" + dsl::did_you_mean(pd.value.str, names));
     return {};
   }
   return {&it->second, dir, file, "def:" + pd.value.str + "@" + file};
@@ -658,8 +674,8 @@ void instantiate(Ctx& ctx, dsl::PatchAst& parent, size_t idx, const TemplateMap&
                         : file_source(ctx, decl, *pf, dir, file);
   if (!src.ast) return;
   ctx.stack.insert(src.key);
-  ctx.labels.push_back(decl.name + " at " + (file.empty() ? "patch" : file) + ":" +
-                       std::to_string(decl.line));
+  ctx.labels.emplace_back(file, decl.name + " at " + (file.empty() ? "patch" : file) + ":" +
+                                    std::to_string(decl.line));
   do_body(ctx, parent, idx, decl, dir, file, *src.ast, src.dir, src.file);
   ctx.labels.pop_back();
   ctx.stack.erase(src.key);
@@ -684,7 +700,7 @@ std::vector<SubdefDecl> find_subdefs(Ctx& ctx, const std::string& file, const ds
 
 std::string subdef_owner(const std::vector<SubdefDecl>& defs, const std::string& chain) {
   for (const auto& d : defs)
-    if (chain_under(chain, d.name)) return d.name;
+    if (chain_in(chain, d.name)) return d.name;
   return "";
 }
 
@@ -728,7 +744,9 @@ void take_cables(Ctx& ctx, const std::string& file, dsl::PatchAst& ast,
     }
     // A literal may feed a member; anything else must stay inside one template.
     if (!c.src.is_literal && sg != dg) {
-      ctx.err(file, c.line, c.col, "cable crosses subdef '" + (sg.empty() ? dg : sg) + "' boundary");
+      const std::string& def = sg.empty() ? dg : sg;
+      ctx.err(file, c.line, c.col, "cable crosses subdef '" + def + "' boundary: it is a template, heard only through the "
+                                   "inputs and outputs of its copies (x = sub { def: " + def + " })");
       continue;
     }
     if (!c.src.is_literal) unprefix(c.src.module, dg);
@@ -848,6 +866,7 @@ PatchBuild build_patch(std::string_view src, const std::string& patch_path, doub
   auto p = dsl::parse(src);
   b.compiled.errors = std::move(p.errors);
   if (!b.compiled.ok()) return b;
+  const dsl::PatchAst written = p.ast;
   const std::filesystem::path parent = std::filesystem::path(patch_path).parent_path();
   const std::string dir = parent.empty() ? "." : parent.string();
   SubExpansion x = expand_subs(p.ast, dir, read_text_file, b.compiled.errors);
@@ -860,7 +879,9 @@ PatchBuild build_patch(std::string_view src, const std::string& patch_path, doub
   resolve_samples(p.ast, dir);
   b.ast = std::move(p.ast);
   b.compiled = compile(b.ast, rate, instances);
-  if (b.compiled.ok()) warn_clamped_cables(b.ast, b.warnings);
+  if (!b.compiled.ok()) return b;
+  warn_clamped_cables(b.ast, b.warnings);
+  warn_written(written, b.sub_outputs, b.warnings);
   return b;
 }
 

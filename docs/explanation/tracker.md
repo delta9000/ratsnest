@@ -13,8 +13,8 @@ The format is in [Tracker file format](../reference/tracker-format.md).
 ## A module and a file, not new syntax
 
 The tracker is an ordinary module, `song = tracker { file: "song.trk" }`.
-It reads a separate text file and outputs ordinary signals: a `voct`, `gate`,
-`vel` and three CV columns per track, plus song-position signals. Nothing
+It reads a separate text file and outputs ordinary signals: `voct`, `gate`,
+`vel`, `slide` and seven CV columns per track, plus song-position signals. Nothing
 downstream knows a tracker exists, so the notes can drive any module, and a
 patch can use two trackers (one for notes, one for the form) or none.
 
@@ -68,8 +68,9 @@ hard to write:
 
 - **Transposition** (`verse^5`) and **sections** let one pattern serve a key
   change.
-- **Chord tones** (`from harm`, `t1+12`) let one bar of arpeggio or bass
-  follow a whole progression.
+- **Chord names** (`D3m7`) write a chord in one token, and **chord tones**
+  (`from harm`, `t1+12`, or `n1` for the next chord) let one bar of arpeggio
+  or bass follow a whole progression.
 - **Layers** (`a+b`) and **overlays** (`fill@48`) let short loops and
   one-shot fills sit on a longer pattern without being pasted into it.
 - **Free-running layers** (`seven~`) give polymeter without a second
@@ -80,8 +81,8 @@ hard to write:
   phrase by rule, so a part can answer or echo itself without a second copy
   to keep in step when the first one changes. Rows written on a made pattern
   edit it, so a new ending costs two rows.
-- **Lanes**, **note lengths**, **ramps** and **sub-row timing** (`x@.15`,
-  `x*3`, `x?.5`) write rhythm and feel in the cell instead of in extra
+- **Lanes**, **note lengths**, **ramps**, **tuplets** (`C4,D4,E4:2`) and
+  **sub-row timing** (`x@.15`, `x*3`, `x?.5`) write rhythm and feel in the cell instead of in extra
   patch modules.
 
 What the tracker deliberately does not do is anything a module already does:

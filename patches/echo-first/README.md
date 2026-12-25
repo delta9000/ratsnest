@@ -35,8 +35,8 @@ every judgment comes from measurement:
 - **Early echoes** (track 3). The envelope of the last early voice was measured
   against the note: it rises about 20 dB over its three sixteenths and is
   silent once the note sounds.
-- **Strings** (track 4). The bowed string measures 3 to 11 cents flat of the
-  written notes.
+- **Strings** (track 4). The bowed string holds the written notes to within
+  about 3 cents, measured since `string`'s tuning was corrected in #54.
 - **Gratings** (track 6). The pulses per bar were counted from the render: 2
   at 1/4, 3 at 1/3, 4 at 1/8, 5 at 1/5.
 - **Low end.** Left/right correlation below 150 Hz is 0.97 or higher on tracks
@@ -53,6 +53,9 @@ every judgment comes from measurement:
 | 7 | −13.4 | 7.0 |
 | 8 | −17.9 | 9.0 |
 
+The table was measured on the album's masters, before #54 changed `string` and
+`fm`, so a render today can differ: Wet Rope now reads −14.8 LUFS, 7.5 LU.
+
 True peak of the masters is −1.0 dBTP (track 8: −3.9).
 
 ## Files
@@ -67,7 +70,7 @@ Each track is a `.patch` (the sound), a `.trk` (the score) and a `-form.trk`
   crackle).
 
 ```sh
-ratsnest render patches/echo-first/tonnage.patch -d 299s -o tonnage.wav --bits 24 --stats 30s
+mise run render -- patches/echo-first/tonnage.patch -d 299s -o tonnage.wav --bits 24 --stats 30s
 ```
 
 Render lengths in seconds: 318, 304.5, 314, 303.5, 318.5, 299, 321.5, 258.

@@ -54,7 +54,7 @@ Prefer mise tasks (see `mise tasks`):
     mise run build        # cmake --preset dev && cmake --build build
     mise run test         # ctest --test-dir build --output-on-failure
     mise run test-san     # same tests under ASan+UBSan (build-san/)
-    mise run ci           # warnings-as-errors gate (build-ci/) + render-only build (build-render/)
+    mise run ci           # test-san, then -Werror (build-ci/) and render-only (build-render/) builds + tests
     cmake --preset render-only && cmake --build build-render  # no PipeWire: check/render/describe only
     mise run render -- patches/first.patch -d 10s -o take.wav
     mise run play -- patches/first.patch          # live PipeWire + hot-reload
@@ -124,6 +124,11 @@ Before adapting a distinctive algorithm or implementation:
    concept-inspired, or an external dependency.
 4. When dependencies or borrowed implementations change, update their version,
    mapping, and notice in the same commit.
+
+Name things generically. No brand, product or trademark in a module, option,
+patch or file name, or in prose that describes a sound (`model: midhump`, "punch
+kick"). Exceptions: credits above, and software or formats we really
+interoperate with (Surge XT, CLAP, DX7 `.syx`).
 
 Never invent provenance. Mark an origin unresolved until a primary source can
 be verified.

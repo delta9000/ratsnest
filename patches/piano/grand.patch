@@ -4,8 +4,9 @@
 # module already uses to defer note-offs, so a half-pressed pedal (on keyboards
 # that send it) half-lifts the dampers.
 #
-# Offline `render` has no MIDI, so this renders silence; play it with
+# Play it with
 #   mise run play -- patches/piano/grand.patch
+# A plain `render` is silent; give it a performance with `--midi take.mid`.
 mid = midi { voices: 16, cc: [64] }
 
 keys = voice { notes: mid }

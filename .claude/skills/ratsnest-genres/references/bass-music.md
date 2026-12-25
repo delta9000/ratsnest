@@ -46,11 +46,11 @@ every bar for free.
 | Element | Modules | Starting values |
 |---|---|---|
 | note lane | `stepseq` | one pitch per bar; `gates` for the rhythm |
-| sub | `vco{sine}` + `adsr` + `svf.lp` | 55 Hz base, LP 90 Hz, mono |
+| sub | `vco{sine}` + `adsr` + `svf.lp` | 220 Hz base under a `…v` lane, LP 90 Hz, mono |
 | wobble | `lfo` + `vca` + `func` + `ladder` | cutoff 260 base, depth 1400, res 0.62 |
 | growl | `fm { algo: dual }` | ratios `[1,1,3.5,1,7,2]`, `fb` on ops 2 and 5 |
 | formants | 3× `svf.bp` + 2× `xfade` | 700 / 1150 / 2400 Hz, `res: 0.85` |
-| dirt | `overdrive { model: rat }` | `drive: 0.45, mix: 1`, then `dcblock` |
+| dirt | `overdrive { model: hardclip }` | `drive: 0.45, mix: 1`, then `dcblock` |
 | drums | `lib/kit/*.sub` | snare on 3, big; hats sparse and wide |
 
 ## Signature moves
@@ -60,7 +60,7 @@ every bar for free.
 A wobble that starts at full depth on note-on sounds mechanical. Ramp the
 depth with a `func` fired by the same trigger: the note enters clean and the
 modulation arrives ~400 ms later. Reset the LFO phase on the trigger too, or
-each note starts mid-swing.
+each note starts mid-swing. `wob` is the synced LFO from the clock section.
 
 ```text
 note = stepseq { gates: [1,0,0,0, 0,0,1,0, 1,0,0,0, 0,1,0,0],
@@ -68,13 +68,12 @@ note = stepseq { gates: [1,0,0,0, 0,0,1,0, 1,0,0,0, 0,1,0,0],
                          D1v, D1v, D1v, D1v, C1v, C1v, C1v, C1v] }
 master -> note.clock
 
-wob = lfo { freq: 0hz, wave: tri }
-wrate.hz -> wob.freq
 note.trig -> wob.reset
 depth = func { rise: 0.42, fall: 0.36, curve: exp }
 note.trig -> depth.trig
 wdepth = vca { gain: 0 }
-wob   -> wdepth.in
+wob   -> wdepth.in : 0.5
+0.5   -> wdepth.in                   # lift the bipolar lfo to 0..1
 depth -> wdepth.cv
 
 saw1 = vco { wave: saw, freq: 220hz }   # 220 base: a `…v` lane lands on pitch
@@ -138,7 +137,7 @@ modulators saw-like, and the dense sidebands read as grit. Detune `idx.freq` a f
 ### 4. Formant morphing from parallel bandpasses
 
 Three resonant `svf.bp` at vowel-ish frequencies, crossfaded by one LFO
-through a chain of two `xfade { law: equal_power }`s (the default law is now
+through a chain of two `xfade { law: equal_power }`s (the default law is
 linear). Equal-power means both bands sit −3 dB at the midpoint, which is exactly the vowel-in-between you want.
 
 ```text
@@ -166,14 +165,14 @@ bar-clocked `stepseq` for a bass that pronounces words.
 ### 5. Dirt last, DC-block after it
 
 ```text
-grind = overdrive { model: rat, drive: 0.45, tone: 0.55, mix: 1 }
+grind = overdrive { model: hardclip, drive: 0.45, tone: 0.55, mix: 1 }
 x2 -> grind.in
 gdc = dcblock { cutoff: 25 }
 grind -> gdc.in_l                      # read .out_l
 ```
 
-`rat` is hard-clip, huge gain, dark — the neuro default. `muff` for a fuzzier
-dubstep growl, `klon` when the modulation is already doing the work. Never on
+`hardclip` has huge gain and a dark tone: the neuro default. `fuzz` for a fuzzier
+dubstep growl, `transparent` when the modulation is already doing the work. Never on
 the sub bus.
 
 ## Arrangement
@@ -211,6 +210,10 @@ The drop is a *timbre* change, not a level change. Automate `growl.lvl3`,
 
 - `patches/fm.patch` and `patches/fm-tests/` — the `fm` module's parameter
   space; find a growl there before designing one.
+- `patches/lib/reese.sub` — the split from the top of this card, packaged: a
+  sine sub that never moves under a modulated saw pair, with a `cut_mod` input
+  for the wobble. Its sine sits an octave below the written note, so write the
+  lane an octave up.
 - `patches/lib/bass.sub` — a packaged bass voice with `pitch`/`decay` params.
 - `patches/west-coast.patch` — `fold` and `lpg` timbral modulation, which is
   the same "modulate the timbre, not the level" thesis in a different accent.

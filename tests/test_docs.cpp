@@ -1,10 +1,12 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <sstream>
 #include <string>
 #include <vector>
 #include <doctest/doctest.h>
 #include "dsp/modules.h"
+#include "graph/subs.h"
 
 using namespace ms::dsp;
 
@@ -157,4 +159,42 @@ TEST_CASE("license and attribution records cover implementation provenance") {
   check_contains(guidance, "docs/attribution.md");
   check_contains(guidance, "THIRD_PARTY_NOTICES.md");
   check_contains(guidance, "absent, unclear, or incompatible");
+}
+
+TEST_CASE("every module declared in a docs or skills example has settings that exist") {
+  // Each `x = type { ... }` in a fenced block, compiled on its own: a renamed
+  // module, input, config or option fails here instead of in a reader's patch.
+  std::vector<std::filesystem::path> pages{kRoot / "README.md"};
+  for (const char* dir : {"docs/tutorials", "docs/how-to", "docs/reference", "docs/explanation", ".claude/skills"})
+    for (const auto& e : std::filesystem::recursive_directory_iterator(kRoot / dir))
+      if (e.path().extension() == ".md") pages.push_back(e.path());
+  int tried = 0;
+  for (const auto& page : pages) {
+    CAPTURE(page);
+    std::istringstream in(read_repo_file(std::filesystem::relative(page, kRoot)));
+    bool fenced = false;
+    for (std::string line; std::getline(in, line);) {
+      if (line.find("```") != std::string::npos) fenced = !fenced;
+      const auto eq = line.find(" = "), open = line.find('{');
+      if (!fenced || line.find('#') < open || eq == std::string::npos || open == std::string::npos || eq > open) continue;
+      const auto type_at = line.find_first_not_of(' ', eq + 2);
+      const ModuleInfo* info = find_module(line.substr(type_at, line.find_first_of(" {", type_at) - type_at));
+      if (!info || line.find("...") != std::string::npos) continue;
+      while (line.find('}', open) == std::string::npos) {
+        std::string more;
+        if (!std::getline(in, more)) break;
+        line += "\n" + more;
+      }
+      const std::string src = "x = " + line.substr(type_at, line.find('}', open) + 1 - type_at) + "\n";
+      CAPTURE(src);
+      ++tried;
+      for (const auto& e : ms::graph::build_patch(src, "page.patch", 48000.0).compiled.errors) {
+        CAPTURE(e.msg);
+        // A name standing for a sub's param, or a song the page only describes.
+        const bool elsewhere = e.msg.find("param") != std::string::npos || e.msg.find("cannot read tracker file") != std::string::npos;
+        CHECK(elsewhere);
+      }
+    }
+  }
+  CHECK(tried > 300);
 }

@@ -6,11 +6,15 @@ param: value }` (the path is relative to the file that declares it), cable
 into its inputs and out of its outputs, and override any param by name.
 Params are compile-time values; inputs are signals that sum like any other
 input (a value in parentheses is the input's default when nothing is
-cabled). The first output listed is what a bare instance name reads.
+cabled, and an input without one rests at 0). The first output listed is
+what a bare instance name reads. Pitch inputs are v/oct with 0 = A3; on a sub
+with a `tune` param they transpose from it.
 
 Every file also auditions itself: `mise run play -- patches/lib/kick.sub`
 runs its `demo.*` section. The header comment of each file has more detail
-and its own usage notes. Syntax: [Subpatches](patch-syntax.md#subpatches).
+and its own usage notes. How loud each one is at unity:
+[measured output levels](../../.claude/skills/ratsnest-synthesis/references/lib-voices.md#measured-output-levels).
+Syntax: [Subpatches](patch-syntax.md#subpatches).
 Worked uses: [Recipes](../how-to/recipes.md) and
 [Arrange and mix a song](../how-to/arrange-and-mix-a-song.md).
 `tests/test_docs.cpp` fails if a `.sub` in `patches/lib/` is missing here or
@@ -19,12 +23,20 @@ declares a param, input or output this page does not name.
 The kit voices in `lib/kit/` share one contract: `trig` fires a hit,
 `accent` (0..1, latched per hit) sets its strength, and cymbals and hats take
 `choke`, which silences the ring until the next hit (on the hats and the
-crash, a hit on the same sample as a choke keeps its tail). `dyn` sets how far a soft accent drops: level is 1 − dyn × (1 − accent),
-so the default 0.5 spans 6 dB and `dyn: 1` lets ghost notes go to silence.
+crash, a hit on the same sample as a choke keeps its tail). `dyn` sets how far
+a soft accent drops: the output gain is 1 − dyn × (1 − accent), so the default
+0.5 spans 6 dB and `dyn: 1` lets ghost notes go to silence.
+
+On most of them the accent also sets how bright the strike is, which moves the
+level too. From accent 0 to 1 at the default `dyn`, the peak rises 6 dB on
+`clap`, `hat_model` and `brush`, 10 to 14 dB on `kick`, `hat`, `crash` and
+`ride`, and 4 to 5 dB on `snare` and `tom`. On `rim` it *falls* 5 dB: a soft
+accent is the louder one. Set `dyn: 1` on `rim`, `snare` and `tom` when a
+pattern relies on ghost notes.
 
 ## `lib/bass.sub`
 
-FM bass voice with low-pass filter and tubescreamer-style overdrive. 2-op FM (dual) into a ladder filter for warmth, then overdrive for grit.
+FM bass voice with low-pass filter and mid-hump overdrive. 2-op FM (dual) into a ladder filter for warmth, then overdrive for grit. It has no pitch input: each instance plays one note, so use `synth-voice.sub` or `reese.sub` for a line. It peaks at +3.5 dBFS at unity; cable it at 0.4 to 0.5.
 
 **Inputs:** `trig`
 
@@ -33,7 +45,7 @@ FM bass voice with low-pass filter and tubescreamer-style overdrive. 2-op FM (du
 
 | Param | Default | Notes |
 |---|---|---|
-| `pitch` | `G1` | fundamental |
+| `pitch` | `G1` | the note it plays |
 | `decay` | `0.22s` | envelope decay |
 
 
@@ -114,7 +126,7 @@ a clean American combo with a wide, glassy top, tuned against a real one. It sta
 
 ## `lib/club-master.sub`
 
-master-chain.sub preset for club loudness (about -8 to -7 LUFS on a full techno mix), true-peak safe.
+master-chain.sub preset for club loudness (about -8 to -7 LUFS on a full techno mix), true-peak safe. Cable the kick into `side_l`/`side_r` at about 0.7: without it the glue barely works and `hold_back` keeps the bus down. `makeup` is in dB.
 
 **Inputs:** `in_l`, `in_r`, `side_l`, `side_r`, `width` (1.0), `makeup` (10.5)
 
@@ -169,7 +181,9 @@ sidechain pump as a RELATIVE gain: a kick trigger dips the gain to `depth_db` an
 
 ## `lib/frozen-cloud.sub`
 
-Clouds freeze locked to one chord. Records a mono drone bed into a 2.5 s grains buffer; freeze=high locks a kosmische pad. Source must be single-pitch (no moving melody), buffer < arrangement block so no chord smear, position at newest edge, pitch=0.
+A frozen grain cloud locked to one chord. Records a mono drone bed into a grains buffer; freeze=high locks a kosmische pad. The source must hold one pitch or chord while it records, for longer than the buffer: grains read from the middle of it (0.5 to 0.67 of the way back), so a chord change less than a buffer before the freeze is heard as a smear.
+
+Cable the source into `in` and hold `freeze` high to lock the buffer. `lvl` is the fader; it also opens the low-pass. `main` and `dry` are the same mono pad (`main` at 0.72), and `hall` is a reverb send that follows `lvl`.
 
 **Inputs:** `in`, `freeze`, `lvl` (1)
 
@@ -178,8 +192,8 @@ Clouds freeze locked to one chord. Records a mono drone bed into a 2.5 s grains 
 
 | Param | Default | Notes |
 |---|---|---|
-| `secs` | `2.5` |  |
-| `seed` | `7` |  |
+| `secs` | `2.5` | buffer length, seconds, rounded up to a power of two samples (2.73 s at 48 kHz) |
+| `seed` | `7` | grain randomness |
 
 
 ## `lib/hat.sub`
@@ -216,7 +230,7 @@ the kick from kick-solo.patch as a reusable voice. Sine thud with a fast pitch c
 
 ## `lib/mallet.sub`
 
-a struck triangle with a decay envelope.
+a struck triangle with a decay envelope. `cv` transposes `tune`, v/oct; `aux` is the envelope, for ducking and sends.
 
 **Inputs:** `trig`, `cv` (0)
 
@@ -226,12 +240,12 @@ a struck triangle with a decay envelope.
 | Param | Default | Notes |
 |---|---|---|
 | `tune` | `A2` | compile-time value, not a signal |
-| `decay` | `0.4s` |  |
+| `decay` | `0.4s` | seconds to silence |
 
 
 ## `lib/master-chain.sub`
 
-the mastering bus, as one instance: DC block -> parametric EQ -> kick-sidechain glue compressor -> stereo width -> soft clip -> brickwall limit.
+the mastering bus, as one instance: DC block -> parametric EQ -> kick-sidechain glue compressor -> stereo width -> soft clip -> brickwall limit. The compressor listens only to `side_l`/`side_r`: with no kick cabled there (and `key_bus` 0) it never compresses, but `makeup` (dB) still applies. `width` runs from 0 (mono) to 2.
 
 **Inputs:** `in_l`, `in_r`, `side_l`, `side_r`, `width` (1.15), `makeup` (3.0)
 
@@ -240,31 +254,31 @@ the mastering bus, as one instance: DC block -> parametric EQ -> kick-sidechain 
 
 | Param | Default | Notes |
 |---|---|---|
-| `hp_freq` | `28` |  |
-| `low_freq` | `100` |  |
-| `low_gain` | `-0.5` |  |
-| `mid1_freq` | `380` |  |
-| `mid1_gain` | `-1.2` |  |
-| `mid1_q` | `0.9` |  |
-| `mid2_freq` | `3400` |  |
-| `mid2_gain` | `0.7` |  |
-| `mid2_q` | `0.8` |  |
-| `high_freq` | `10000` |  |
-| `high_gain` | `0.8` |  |
-| `comp_thr` | `-16` |  |
-| `comp_ratio` | `2.4` |  |
-| `comp_blend` | `0.85` |  |
+| `hp_freq` | `28` | EQ high-pass, Hz |
+| `low_freq` | `100` | low shelf, Hz |
+| `low_gain` | `-0.5` | dB |
+| `mid1_freq` | `380` | first bell, Hz |
+| `mid1_gain` | `-1.2` | dB |
+| `mid1_q` | `0.9` | |
+| `mid2_freq` | `3400` | second bell, Hz |
+| `mid2_gain` | `0.7` | dB |
+| `mid2_q` | `0.8` | |
+| `high_freq` | `10000` | high shelf, Hz |
+| `high_gain` | `0.8` | dB |
+| `comp_thr` | `-16` | glue threshold, dB |
+| `comp_ratio` | `2.4` | glue ratio |
+| `comp_blend` | `0.85` | glue mix: 1 = fully compressed |
 | `key_bus` | `0` | share of the bus in the comp key |
-| `clip_drive` | `6.5` |  |
-| `clip_blend` | `0.32` |  |
+| `clip_drive` | `6.5` | dB into the soft clipper |
+| `clip_blend` | `0.32` | clipper mix: 1 = all of it clipped |
 | `hold_back` | `0` | dB of gain withheld while the glue idles |
-| `ceiling` | `-0.4` |  |
+| `ceiling` | `-0.4` | limiter ceiling, dBTP (dBFS with `true_peak: off`) |
 | `true_peak` | `on` | limiter detector: off = sample peaks only |
 
 
 ## `lib/metal-amp.sub`
 
-a high-gain tube head, tuned against a real one on its lead channel: four `tube`s, a `tonestack` and a `poweramp`. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS; sum the strings before it, so chords intermodulate. For tight riffing put `overdrive { model: tubescreamer, drive: 0.15, tone: 0.3, level: 0.6 }` and a `gate` in front, with `depth: 0.8, presence: 0.2`.
+a high-gain tube head, tuned against a real one on its lead channel: four `tube`s, a `tonestack` and a `poweramp`. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS; sum the strings before it, so chords intermodulate. For tight riffing put `overdrive { model: midhump, drive: 0.15, tone: 0.3, level: 0.6 }` and a `gate` in front, with `depth: 0.8, presence: 0.2`.
 
 **Inputs:** `in`
 
@@ -290,6 +304,8 @@ a chord pad: one `synth-voice.sub` per chord tone, stamped by a voice group from
 
 **Inputs:** `p1`, `p2`, `p3`, `p4`, `p5`, `p6`, `p7`, `p8`, `gate`, `vel` (1), `level` (1), `cut`, `res_mod`, `decay_mod`
 
+`p1`..`p8` are the chord's pitches, v/oct, one per voice. A voice whose input is not cabled sounds A3 under every chord, so set `n` to the number you cable. `main` is the straight sum of the voices, so level rises with `n`.
+
 `vel` is followed while `gate` is high, so a tracker `vel` ramp swells a held chord, and held through the release. `cut`, `res_mod` and `decay_mod` sum onto `cutoff`, `res` and `decay`, as in `lib/synth-voice.sub`.
 
 **Outputs:** `main`
@@ -297,29 +313,33 @@ a chord pad: one `synth-voice.sub` per chord tone, stamped by a voice group from
 
 | Param | Default | Notes |
 |---|---|---|
-| `n` | `4` |  |
-| `strum` | `0` |  |
+| `n` | `4` | voices, 1..8; cable `p1` to `pn` |
+| `strum` | `0` | seconds between successive voices' gates; negative = top voice first |
 | `wave1` | `saw` |  |
 | `wave2` | `saw` |  |
-| `blend` | `0.5` |  |
+| `blend` | `0.5` | 0 = osc1 only, 1 = osc2 only |
 | `osc_lvl` | `0.25` | per voice: four sum near one synth-voice |
-| `detune` | `0.004` |  |
-| `cutoff` | `900hz` |  |
+| `detune` | `0.004` | osc2 offset, v/oct |
+| `cutoff` | `900hz` | low-pass floor, Hz |
 | `res` | `0.25` |  |
-| `slope` | `0` |  |
-| `track` | `0.5` |  |
-| `env_amt` | `0hz` |  |
-| `hp` | `5hz` |  |
+| `slope` | `0` | 0 = 12 dB svf, 1 = 24 dB ladder |
+| `track` | `0.5` | cutoff key tracking, oct/oct |
+| `env_amt` | `0hz` | cutoff added at full env x vel, Hz |
+| `hp` | `5hz` | high-pass, Hz (5 = off) |
 | `attack` | `0.3` |  |
 | `decay` | `1` |  |
 | `sustain` | `0.8` |  |
 | `release` | `1.5` |  |
-| `curve` | `lin` |  |
+| `curve` | `lin` | adsr curve |
+
+The params not explained here are [`synth-voice.sub`](#libsynth-voicesub)'s.
 
 
 ## `lib/reese.sub`
 
 split bass: a pure sine sub that never moves, and a detuned saw pair above it that does all the modulating.
+
+`level` is the envelope and has no default: the voice is silent until you cable one (an `adsr`, or a tracker gate). It also opens the saw filter, by 220 Hz at 1. `cut_mod` adds Hz to the saw cutoff. The sub's low-pass does not follow the pitch, so the sub fades on high notes: at `voct` 0 (A3) it is 6 dB down from A2. Raise `sub_cut` to 400 for a line that goes above A2.
 
 **Inputs:** `voct`, `level`, `cut_mod`
 
@@ -328,19 +348,19 @@ split bass: a pure sine sub that never moves, and a detuned saw pair above it th
 
 | Param | Default | Notes |
 |---|---|---|
-| `sub_freq` | `110hz` |  |
-| `saw_freq` | `220hz` |  |
-| `detune` | `0.006` |  |
-| `saw_cut` | `240` |  |
-| `saw_res` | `0.16` |  |
-| `saw_drive` | `0.7` |  |
-| `sub_cut` | `120` |  |
-| `motion_hz` | `0.07hz` |  |
+| `sub_freq` | `110hz` | sine pitch at `voct` 0 |
+| `saw_freq` | `220hz` | saw pitch at `voct` 0 |
+| `detune` | `0.006` | how far the second saw drifts, v/oct (0.006 = 7 cents each way, over 20 s) |
+| `saw_cut` | `240` | ladder cutoff for the saws, Hz |
+| `saw_res` | `0.16` | its resonance |
+| `saw_drive` | `0.7` | its drive, 0..4 |
+| `sub_cut` | `120` | fixed low-pass on the sine, Hz |
+| `motion_hz` | `0.07hz` | rate of the slow filter sweep (±80 Hz) |
 
 
 ## `lib/strip.sub`
 
-a mixer channel strip: fader x duck, equal-power pan, and a post-fader, post-duck effects send. Strips sum straight into a bus (a sub input or `out` takes any number of cables), so a song needs no `mix` and its eight-slot limit: a stereo source is one strip, not two slots.
+a mixer channel strip: fader x duck, equal-power pan, and a post-fader, post-duck effects send. Strips sum straight into a bus (a sub input or `out` takes any number of cables), so a song needs no `mix` and its eight-slot limit: a stereo source is one strip, not two slots. A mono part goes to `in`, a stereo one to `in_l`/`in_r`. `pan` sums onto `pos`, and `send` scales `send_gain`, which is 0 until you set it.
 
 **Inputs:** `in`, `in_l`, `in_r`, `level` (1), `duck` (1), `pan`, `send` (1)
 
@@ -351,13 +371,13 @@ a mixer channel strip: fader x duck, equal-power pan, and a post-fader, post-duc
 |---|---|---|
 | `gain` | `1` | fader trim, multiplies `level` |
 | `pos` | `0` | static pan/balance, -1 left .. 1 right |
-| `width` | `1` | stereo width of a stereo input |
+| `width` | `1` | stereo width of a stereo input: 0 mono .. 2 |
 | `send_gain` | `0` | fx send amount at `send` = 1 |
 
 
 ## `lib/sym-drone.sub`
 
-dual sympathetic Karplus strings + slow phaser. Root + fifth, coupled at 0.08, long tails: the kosmische floor. `root` (v/oct from `tune`) transposes both strings and `fifth` is the second string's interval above it (0.58333 = tempered, 0.58496 = pure), so one pitch cable moves the pair and grains frozen from it stay in tune. A strike dies away (gone in ~15 s at `damp: 0.93`); `hold: 1` bows both strings with quiet noise, so the drone never stops, struck or not.
+dual sympathetic Karplus strings + slow phaser. Root + fifth, coupled at 0.08, long tails: the kosmische floor. `root` (v/oct from `tune`) transposes both strings and `fifth` is the second string's interval above it (0.58333 = tempered, 0.58496 = pure), so one pitch cable moves the pair and grains frozen from it stay in tune. A strike dies away (60 dB down in about 11 s); `hold: 1` bows both strings with quiet noise, so the drone never stops, struck or not. `aux` is the fifth's string alone, before the phaser; `phmix` is added to a phaser mix of 0.5, so -0.5 is dry and 0.5 fully wet.
 
 **Inputs:** `trig`, `root` (0), `fifth` (0.58333), `phmix` (0.35)
 
@@ -366,14 +386,14 @@ dual sympathetic Karplus strings + slow phaser. Root + fifth, coupled at 0.08, l
 
 | Param | Default | Notes |
 |---|---|---|
-| `tune` | `E2` |  |
-| `damp` | `0.84` |  |
-| `damp2` | `0.88` |  |
-| `pos` | `0.28` |  |
-| `pos2` | `0.35` |  |
-| `prate` | `0.18` |  |
-| `pdepth` | `0.45` |  |
-| `pfb` | `0.15` |  |
+| `tune` | `E2` | root pitch at `root` 0 |
+| `damp` | `0.84` | ring of the root string, 0..1: higher lasts longer |
+| `damp2` | `0.88` | ring of the fifth |
+| `pos` | `0.28` | pluck point of the root string, 0..0.5 |
+| `pos2` | `0.35` | pluck point of the fifth |
+| `prate` | `0.18` | phaser rate, Hz, added to 0.3 (it drifts by ±0.12) |
+| `pdepth` | `0.45` | phaser depth, added to 0.6 and capped at 1: the default is full depth |
+| `pfb` | `0.15` | phaser feedback, added to 0.3 |
 | `hold` | `0` | 1 bows both strings with quiet noise: a drone that never dies |
 | `detune` | `0` | root string offset, v/oct (0.008 = ~10 cents sharp) |
 
@@ -384,6 +404,8 @@ a complete subtractive voice: two oscillators and a sine sub, a 12/24 dB low-pas
 
 **Inputs:** `voct`, `gate`, `vel` (1), `level` (1), `cut`, `res_mod`, `drive_mod`, `decay_mod`
 
+`voct` is v/oct, 0 = A3. `vel` scales the level and the filter envelope; `level` is a fader after both.
+
 `cut` (Hz), `res_mod`, `drive_mod` and `decay_mod` (seconds) sum onto `cutoff`, `res`, `drive` and `decay`, so a lane can sweep them: `song.cva7 -> v.res_mod : 0.6`. The sums clamp where the modules do: `res` 0..1, `drive` 0..4 (ladder only).
 
 **Outputs:** `main`
@@ -392,7 +414,7 @@ a complete subtractive voice: two oscillators and a sine sub, a 12/24 dB low-pas
 | Param | Default | Notes |
 |---|---|---|
 | `wave1` | `saw` | vco wave: sine, tri, saw, pulse |
-| `wave2` | `pulse` |  |
+| `wave2` | `pulse` | the same, for osc2 |
 | `blend` | `0.35` | 0 = osc1 only, 1 = osc2 only |
 | `osc_lvl` | `1` | oscillators into the filter (drives the ladder) |
 | `detune` | `0.004` | osc2 offset, v/oct (0.004 = ~5 cents) |
@@ -401,25 +423,52 @@ a complete subtractive voice: two oscillators and a sine sub, a 12/24 dB low-pas
 | `sublvl` | `0` | sine sub level (bypasses the low-pass) |
 | `sub_oct` | `-1` | sine sub offset, octaves |
 | `cutoff` | `1200hz` | low-pass floor, Hz |
-| `res` | `0.25` |  |
+| `res` | `0.25` | resonance, 0..1 |
 | `drive` | `0` | ladder input drive 0..4 (0 = clean) |
 | `slope` | `1` | 0 = 12 dB svf, 1 = 24 dB ladder |
 | `track` | `0.5` | cutoff key tracking, oct/oct |
 | `env_amt` | `2500hz` | cutoff added at full env x vel, Hz |
-| `attack` | `0.01` |  |
-| `decay` | `0.4` |  |
-| `sustain` | `0.7` |  |
-| `release` | `0.2` |  |
+| `attack` | `0.01` | seconds |
+| `decay` | `0.4` | seconds; with `curve: exp` you hear about a third of it |
+| `sustain` | `0.7` | 0..1 |
+| `release` | `0.2` | seconds, as `decay` |
 | `curve` | `exp` | adsr curve: lin, exp, log, quad |
 | `hp` | `5hz` | high-pass after the filter, Hz (5 = off) |
 | `glide` | `0` | portamento, seconds per octave |
 | `vib` | `0` | vibrato depth, v/oct (0.004 = subtle) |
-| `vib_rate` | `5.3hz` |  |
+| `vib_rate` | `5.3hz` | vibrato rate, Hz |
+
+
+## `lib/talbot-net.sub`
+
+turns a chord progression into a rhythm: it walks from triad to triad, each a neighbour of the last, and plays every triad as five hits in a bar of twelve ticks, the chord tones on the accents. Needs a transport with twelve ticks a bar (`transport { beats: 3, division: 4 }`). Worked use: [Fifth Mirror](../../patches/fifth-mirror.patch); how it works: [Talbot](../research/talbot.md).
+
+**Inputs:** `clock`, `bar`, `phase`, `edge`, `reset`, `record` (1), `focus`, `play` (1), `count` (5)
+
+- `clock`, `bar` and `phase` take the transport's `clock`, `bar` and `bar_phase`.
+- `edge` is the move made at each bar: 0 to the relative chord (C to Am), 1 to the leading-tone chord (C to Em), -3 to the parallel one (C to Cm). Start with 0 to open on C major. Hold it, like every control, for a whole bar.
+- `record` at 0 stops the walk and reads the last chord at `focus`.
+- `play` at 0 silences the hits; `count` is the number of hits a bar, 0 to erase the pattern.
+- `reset` makes the next bar's chord major. It does not go back to C: the walk carries on from the root it had reached.
+
+**Outputs:** `tone`, `low`, `high`, `slot`, `strength`, `motion`, `shared`
+
+- `tone` is audio, the difference between the two banks. Gate it with `low`.
+- `low` fires on every hit, `high` on the accents (the chord tones). `slot` is the pitch class, in octaves above C.
+- `strength` is the interference at the current tick, `motion` the signed change since the last bar's, and `shared` fires on a chord tone both bars have.
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `ink` | `.25` | phase written on each hit, in cycles; -.25 reverses the answer read at `focus` |
+| `base` | `C3v` | pitch of slot zero, v/oct |
 
 
 ## `lib/tape-echo.sub`
 
-the dub room: two tempo-synced tape echoes (dotted eighth and dotted quarter), a phase sweep on the long return, and a Dattorro plate fed from both. Mono in, stereo out.
+the dub room: two tempo-synced tape echoes (dotted eighth and dotted quarter), a phase sweep on the long return, and a Dattorro plate fed from both. Mono in, stereo out, and wet only: send the dry signal to the bus yourself.
+
+`bpm` sets the echo times, so cable the lane or transport that sets the song's tempo. `fb_mod` adds to both feedbacks (to `fb_b` at 0.8) and `decay_mod` to `verb_decay`, for growing the room across a section.
 
 **Inputs:** `in`, `bpm` (126), `fb_mod`, `decay_mod`
 
@@ -428,15 +477,15 @@ the dub room: two tempo-synced tape echoes (dotted eighth and dotted quarter), a
 
 | Param | Default | Notes |
 |---|---|---|
-| `beats_a` | `0.75` | dotted eighth |
-| `beats_b` | `1.5` | dotted quarter |
-| `fb_a` | `0.62` |  |
-| `fb_b` | `0.55` |  |
-| `tone_a` | `1600` |  |
-| `tone_b` | `1100` |  |
-| `verb_decay` | `0.86` |  |
-| `verb_damp` | `0.44` |  |
-| `verb_send` | `0.6` |  |
+| `beats_a` | `0.75` | short echo, in beats: a dotted eighth |
+| `beats_b` | `1.5` | long echo, in beats: a dotted quarter |
+| `fb_a` | `0.62` | feedback of the short echo |
+| `fb_b` | `0.55` | feedback of the long echo |
+| `tone_a` | `1600` | low-pass in the short echo's loop, Hz |
+| `tone_b` | `1100` | low-pass in the long echo's loop, Hz |
+| `verb_decay` | `0.86` | plate decay, 0..1 |
+| `verb_damp` | `0.44` | plate damping, 0..1 |
+| `verb_send` | `0.6` | echoes into the plate |
 
 
 ## `lib/upright-bass.sub`
@@ -450,7 +499,7 @@ a plucked double bass, one note at a time: a `string` set going by a finger-shap
 
 | Param | Default | Notes |
 |---|---|---|
-| `ring` | `0.45` | how long a held note lasts: 0.35 is a T60 of 1.6 s, 0.45 3 s, 0.55 5 s |
+| `ring` | `0.45` | how long a held note lasts: 0.35 is a T60 of 1.6 s, 0.45 3 s, 0.55 5.2 s |
 | `bright` | `0.55` | string brightness at `vel` 0; velocity adds to it |
 | `pos` | `0.37` | pluck point, 0..0.5 of the string (lower = weaker fundamental) |
 | `finger` | `0.4` | fingertip noise |
@@ -496,7 +545,7 @@ multi-burst noise clap. Not physical modeling; the kit roster needs it. NOTE: de
 
 ## `lib/kit/crash.sub`
 
-crash cymbal: the kit/hat.sub construction at cymbal scale. A 40-mode metal bank (the 808-hash ratio set, docs/attribution.md) tuned low and a band-passed noise wash, both CONTINUOUSLY DRIVEN by two-stage enveloped noise (a driven resonator gives coloured noise, not a clean ring): an 80 ms stick splash on top of a long exponential wash. Kit voice contract: `trig` fires, `accent` (0..1, latched per hit) sets level and brightness, `choke` grabs it (a hand on the cymbal).
+crash cymbal: the kit/hat.sub construction at cymbal scale. A 40-mode metal bank (an analog drum machine's ratio set, docs/attribution.md) tuned low and a band-passed noise wash, both CONTINUOUSLY DRIVEN by two-stage enveloped noise (a driven resonator gives coloured noise, not a clean ring): an 80 ms stick splash on top of a long exponential wash. Kit voice contract: `trig` fires, `accent` (0..1, latched per hit) sets level and brightness, `choke` grabs it (a hand on the cymbal).
 
 **Inputs:** `trig`, `accent` (0.7), `choke`
 
@@ -513,7 +562,7 @@ crash cymbal: the kit/hat.sub construction at cymbal scale. A 40-mode metal bank
 
 ## `lib/kit/hat.sub`
 
-struck-metal hat, calibrated against real hat samples (acoustic + TR-808, see 2026-07-18-drumkit-design.md §4): a real closed hat is a 150-800 ms broadband noise wash (spectral flatness 0.2-0.55 over 2-16 kHz) with mild metallic peaks and uniform per-band decay — not a ringing mode cluster. So the 40-mode 808-hash bank is CONTINUOUSLY DRIVEN by two-stage-enveloped noise (a driven resonator outputs colored noise, never a clean ring) and mixed under a bandpassed wash of the same driver. Measured here: flatness 0.24, tail 240 ms, centroid 4.6 kHz, peak/median 11 — all inside the sampled-hat envelope. One file, both hats: short decay for closed, long for open, closed trig into the open's choke. Ratios: docs/attribution.md (808 bases x odd multiples 1..13).
+struck-metal hat, calibrated against acoustic and analog drum-machine samples: a 40-mode metal bank driven by a burst of noise, under a band-passed wash of the same noise. Dark and acoustic-leaning; `hat_model.sub` is the brighter one. One file, both hats: a short `decay` for closed, a long one for open, and the closed hat's trigger into the open one's `choke`.
 
 **Inputs:** `trig`, `accent` (0.7), `choke`
 
@@ -523,14 +572,14 @@ struck-metal hat, calibrated against real hat samples (acoustic + TR-808, see 20
 | Param | Default | Notes |
 |---|---|---|
 | `tune` | `450hz` | hash base |
-| `decay` | `0.25` | tail seconds AND 0..1 modal ring |
+| `decay` | `0.25` | tail length in seconds, and also the metal's ring, 0..1 |
 | `tone` | `6.5khz` | wash bandpass centre |
 | `dyn` | `0.5` | how far a soft accent drops: 0.5 = 6 dB, 1 = to silence |
 
 
 ## `lib/kit/hat_model.sub`
 
-ring-modulated hi-hat (brighter, TR-808/electronic flavour; complements the darker, acoustic-leaning hat.sub).
+ring-modulated hi-hat (brighter, electronic flavour; complements the darker, acoustic-leaning hat.sub). Open and closed hats work as in `hat.sub`.
 
 **Inputs:** `trig`, `accent` (0.7), `choke`
 
@@ -547,7 +596,7 @@ ring-modulated hi-hat (brighter, TR-808/electronic flavour; complements the dark
 
 ## `lib/kit/kick.sub`
 
-physically-modeled kick: membrane modal bank + pitch collapse. Mode ratios are the ideal circular-membrane Bessel zeros (Fletcher & Rossing; docs/attribution.md). Kit voice contract: trig + accent in, accent latched at the hit drives level (0.5 + 0.5*acc) and brightness.
+physically-modeled kick: membrane modal bank + pitch collapse. Mode ratios are the ideal circular-membrane Bessel zeros (Fletcher & Rossing; docs/attribution.md). Kit voice contract: trig + accent in, accent latched at the hit drives level and brightness.
 
 **Inputs:** `trig`, `accent` (0.7)
 
@@ -591,7 +640,7 @@ woody rimshot clonk: a sparse three-mode bank, bright hard strike through a fast
 
 | Param | Default | Notes |
 |---|---|---|
-| `tune` | `480hz` |  |
+| `tune` | `480hz` | lowest of the three modes |
 | `decay` | `0.3` | 0..1 ring amount onto modal.damping |
 | `dyn` | `0.5` | how far a soft accent drops: 0.5 = 6 dB, 1 = to silence |
 
@@ -628,19 +677,3 @@ physically-modeled tom: the kick.sub membrane tuned up, gentler pitch bend (skin
 | `decay` | `0.6` | 0..1 ring amount onto modal.damping |
 | `bend` | `0.3` | skin-tension bloop, octaves |
 | `dyn` | `0.5` | how far a soft accent drops: 0.5 = 6 dB, 1 = to silence |
-
-
-
-## `lib/talbot-net.sub`
-
-Turn a chord progression into a rhythm. [Fifth Mirror](../../patches/fifth-mirror.patch)
-uses twelve ticks per bar. Set `base` for the pitch of slot zero and `ink`
-for the phase change written on each accent.
-
-- Connect `clock`, `bar` and `phase` to the transport. Use `edge` for the next
-  harmonic move and `reset` to restart the walk.
-- Set `record` to zero to read the stored chord at `focus`. Use `play` to gate
-  playback and `count` to control the number of pulses.
-- `tone` gives the audio difference between the two banks. Use `low` for
-  notes, `high` for accents and `slot` for pitch. `strength` measures
-  interference, `motion` marks changes and `shared` picks out common tones.

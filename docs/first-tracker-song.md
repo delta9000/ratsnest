@@ -5,13 +5,14 @@ The score (`.trk`) says when the notes play. The patch (`.patch`) supplies
 the clock and makes the sound.
 
 After the [quickstart build](../README.md#quickstart), run the commands
-below from the repository root. Create a directory for the two files.
+below from the repository root. Create a directory for the two files; git
+ignores this one.
 
 ```sh
-mkdir -p one-bar
+mkdir -p patches/mine
 ```
 
-Save this as `one-bar/one-bar.trk`.
+Save this as `patches/mine/one-bar.trk`.
 
 ```text
 track lead note vel
@@ -28,7 +29,7 @@ holds the note, just like an unwritten row. To make a rest, row 4 closes
 the gate with `off`. Pitch and velocity hold. Row 8 plays A3 again at 0.90.
 The `:4` gives it a length of four rows, so its gate closes on row 12.
 
-Save this as `one-bar/one-bar.patch`. The tracker finds its score relative
+Save this as `patches/mine/one-bar.patch`. The tracker finds its score relative
 to the file that declares it.
 
 ```text
@@ -58,8 +59,8 @@ Pass the **patch** to `check`, `render` or `play`. Checking it also parses
 the score and reports score errors at their `.trk` line and column.
 
 ```sh
-./build/ratsnest check one-bar/one-bar.patch
-./build/ratsnest render one-bar/one-bar.patch -d 2.2s --stats 250ms \
+./build/ratsnest check patches/mine/one-bar.patch
+./build/ratsnest render patches/mine/one-bar.patch -d 2.2s --stats 250ms \
   --tap gate=score.gate1 --tap voice=accent -o one-bar.wav
 ```
 
@@ -68,10 +69,14 @@ Listen to `one-bar.wav` in the repository root. The first note starts at
 and this render includes another 0.2 seconds.
 
 If the mix is silent, read the two tap tables. The `gate` tap prints
-values: `max 1.0000` in the windows of the first half of each second. The `voice` tap should peak near
+values: `max 1.0000` in the windows of the first half of each second.
+The `voice` tap should peak near
 −12 dBFS on the first note and −1 dBFS on the second. Its WAV,
 `one-bar.voice.wav`, lets you listen at the final amplifier. A bare
 `--tap score` reads `score.voct1`, the pitch control. A3 is exactly zero
 on that output even while the oscillator is sounding at 220 Hz.
 
-For more tracks, patterns and order lists, see the [tracker reference](reference/modules.md#tracker).
+For chords, drums, sections and a mix, work through
+[A song with the tracker](tutorials/03-a-song-with-the-tracker.md). All the
+notation is in [Tracker file format](reference/tracker-format.md), and the
+module's ports are under [`tracker`](reference/modules.md#tracker).

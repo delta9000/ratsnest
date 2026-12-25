@@ -34,21 +34,32 @@ std::string closest_name(std::string_view word, const std::vector<std::string>& 
   std::string best;
   size_t best_d = limit + 1;
   for (const auto& c : candidates) {
-    const size_t d = prefix_related(word, c) ? limit : edit_distance(word, c);
+    size_t d = prefix_related(word, c) ? limit : edit_distance(word, c);
+    if (std::ranges::is_permutation(word, c)) d = std::min(d, size_t{1});  // `ocs`: swapped letters are one slip
     if (d < best_d) { best_d = d; best = c; }
   }
   return best;
 }
 
 std::string did_you_mean(std::string_view word, const std::vector<std::string>& candidates,
-                         std::string fallback) {
+                         std::string fallback, const std::string& prefix) {
   const std::string best = closest_name(word, candidates);
-  return best.empty() ? fallback : " (did you mean '" + best + "'?)";
+  return best.empty() ? fallback : " (did you mean '" + prefix + best + "'?)";
 }
 
 std::string join(const std::vector<std::string>& names) {
   std::string s;
-  for (const auto& n : names) s += ", " + n;
+  for (size_t i = 0; i < names.size(); ++i) {
+    s += ", " + names[i];
+    // `gate1` starts a run while the names after it are gate2, gate3, ...
+    if (!names[i].ends_with('1')) continue;
+    const std::string stem = names[i].substr(0, names[i].size() - 1);
+    size_t n = 1;
+    while (i + n < names.size() && names[i + n] == stem + std::to_string(n + 1)) ++n;
+    if (n < 4) continue;
+    s += ".." + names[i + n - 1];
+    i += n - 1;
+  }
   return s.substr(std::min<size_t>(2, s.size()));
 }
 

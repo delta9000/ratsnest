@@ -37,6 +37,8 @@
 #  32  4:12  final lattice -- register locked, rotations converged, D pedal
 #  36  4:43  rhythms peel away
 #  38  4:59  master fade and silent tail
+#
+# Render: mise run render -- patches/shadow-lattice.patch -d 314s -o shadow-lattice.wav
 
 # ---- clock tree: sixteenths at 122 BPM ----
 master   = clock { bpm: 488 }
@@ -167,7 +169,7 @@ harm = vca { gain: 0 }
 prog.cv -> harm.in
 arr_harm.cv -> harm.cv
 
-# ---- seeded Turing pitch source, D natural minor. Base prob 0: only the
+# ---- seeded Turing pitch source, D minor pentatonic. Base prob 0: only the
 # mutation lane can unlock the register, so every return truly repeats.
 pitch_register = turing { len: 16, prob: 0, seed: 73 }
 eighth -> pitch_register.clock

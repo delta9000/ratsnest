@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # longwave -- render the five movements and assemble the hour.
 #
-# The movements overlap by 60 seconds. Each one's tail has already ramped its
-# clock to the NEXT movement's tempo, so the two grids agree before they ever
-# sound together: the crossfade is a metric modulation, not a beat-match.
+# The movements overlap by 60 seconds. The tails of I to III reach the NEXT
+# movement's tempo before the overlap, so the two grids agree before they ever
+# sound together: the crossfade is a metric modulation, not a beat-match. IV's
+# ritardando runs during its overlap, from exactly twice the coda's tempo.
 #
 # Offsets are integer bar counts of the INCOMING tempo, which is why movement
 # V starts at 3180.952 s and not 3180 -- 3180 is 834.75 bars at 63 BPM, and

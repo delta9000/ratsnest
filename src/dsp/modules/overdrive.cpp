@@ -17,16 +17,20 @@ constexpr InputInfo kIns[] = {{"in", 0.f},
                               {"tone", 0.5f},
                               {"level", 0.5f},
                               in_full("mix")};
-constexpr const char* kModels[] = {"tubescreamer", "klon", "rat",  "ds1",
-                                   "mxr",          "muff", "clean", nullptr};
-constexpr ConfigInfo kCfg[] = {{"model", kModels}};
+constexpr const char* kModels[] = {"midhump", "transparent", "hardclip", "scooped",
+                                   "bright",  "fuzz",        "clean",    nullptr};
+// What patches written before the names went generic say.
+constexpr const char* kOldModels[] = {"tubescreamer", "klon", "rat",   "ds1",
+                                      "mxr",          "muff", "clean", nullptr};
+constexpr ConfigInfo kCfg[] = {
+    {"model", kModels, ConfigKind::Number, 0.0, true, kOldModels}};
 constexpr OutputInfo kOuts[] = {{"out"}};
 constexpr int kBlock = 32;
 
 using waveshape::Curve;
 
 // A pedal voicing. Constants are approximate, after Yeh DAFx-07 and the
-// ElectroSmash circuit analyses (spec §5).
+// ElectroSmash circuit analyses (docs/attribution.md).
 struct Voice {
   float pre_hp;      // pre-emphasis highpass (Hz); 0 = bypass
   Curve curve;       // clip curve
@@ -36,28 +40,28 @@ struct Voice {
   float tone_hi;     // tone lowpass corner at tone=1 (Hz)
   float scoop_freq;  // mid-scoop peaking cut center (Hz); 0 = none
   float scoop_db;    // mid-scoop gain (dB, <= 0)
-  bool two_stage;    // Big Muff: two cascaded shapers
+  bool two_stage;    // fuzz: two cascaded shapers
   float inter_lp;    // inter-stage lowpass (Hz), only if two_stage
-  float post_lp;     // post-shape one-pole lowpass (Hz); 0 = none (RAT slew)
+  float post_lp;     // post-shape one-pole lowpass (Hz); 0 = none (a slow op-amp)
 };
 
 Voice voice_for(const std::string& m) {
   // drive_span in octaves of pre-gain across drive 0..1 (drive 0.5 -> 2^(span/2)).
   // Ranges run hot so a decaying source keeps grinding, not just the attack.
   //          pre_hp curve         asym  span  tlo    thi     scpF   scpDB  2st   inter  post
-  if (m == "klon")
+  if (m == "transparent")
     return {340.f, Curve::Soft, 0.05f, 9.f, 3000.f, 8000.f, 0.f, 0.f, false, 0.f, 0.f};
-  if (m == "rat")
+  if (m == "hardclip")
     return {90.f, Curve::Hard, 0.05f, 14.f, 500.f, 6000.f, 0.f, 0.f, false, 0.f, 6000.f};
-  if (m == "ds1")
+  if (m == "scooped")
     return {1100.f, Curve::Soft, 0.15f, 12.f, 800.f, 3000.f, 500.f, -8.f, false, 0.f, 0.f};
-  if (m == "mxr")
+  if (m == "bright")
     return {160.f, Curve::Soft, 0.12f, 11.f, 5000.f, 16000.f, 0.f, 0.f, false, 0.f, 0.f};
-  if (m == "muff")
+  if (m == "fuzz")
     return {120.f, Curve::Soft, 0.0f, 13.f, 1500.f, 4000.f, 800.f, -6.f, true, 1200.f, 0.f};
   if (m == "clean")
     return {0.f, Curve::Soft, 0.0f, 7.f, 2000.f, 12000.f, 0.f, 0.f, false, 0.f, 0.f};
-  // tubescreamer (default / unknown model)
+  // midhump, the default
   return {720.f, Curve::Soft, 0.12f, 10.f, 2000.f, 6000.f, 0.f, 0.f, false, 0.f, 0.f};
 }
 
@@ -66,7 +70,8 @@ class Overdrive final : public Module {
   void init(double rate, const Config& cfg) override {
     rate_ = static_cast<float>(rate);
     const float os_rate = rate_ * 4.0f;
-    voice_ = voice_for(cfg_str(cfg, "model", "tubescreamer"));
+    const char* model = kCfg[0].enum_name(cfg_str(cfg, "model", "midhump"));
+    voice_ = voice_for(model ? model : "");
 
     pre_state_.clear();
     tone_state_.clear();
@@ -121,8 +126,8 @@ class Overdrive final : public Module {
     const float xf = Biquad::process(x, pre_coeffs_, pre_state_);
 
     // Clean tap at input level (pre-drive). Input-level clean keeps `mix` a
-    // true dry/wet crossfade rather than a volume control (how a Klon/TS
-    // blends clean + clipped). It takes the same 4x round trip as the wet
+    // true dry/wet crossfade rather than a volume control (how the pedals
+    // blend clean + clipped). It takes the same 4x round trip as the wet
     // path, so the two meet in phase: a one-sample-delayed dry against the
     // old wet comb-filtered the blend.
     const float clean = dry_os_.process(in0, [](float v) { return v; });

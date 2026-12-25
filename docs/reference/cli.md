@@ -2,8 +2,9 @@
 
 The `ratsnest` binary (built to `build/ratsnest`) and the `mise` tasks that
 wrap it. `ratsnest` with no arguments prints this summary with every
-default. Exit status is 0 on success, 1 on a patch or file error, and 2 on a
-usage error.
+default, and `ratsnest <command> --help` (or `-h`) prints one command's part.
+Exit status is 0 on success, 1 on a patch or file error, and 2 on a
+usage error. The patch comes first, before any option.
 
 ```text
 ratsnest check    <patch> [--notes]
@@ -28,13 +29,18 @@ ratsnest check patches/first.patch
 Parses, expands subpatches and voice groups, and type-checks the patch
 without running it. Errors print as `file:line:col: error: ...`; a
 misspelled module, port, parameter, enum value or subpatch port comes with
-its closest valid name. A mistake in a `.trk` file reports against that file.
+its closest valid name. A slip in the text is one report for its line, so fix
+it and check again. A mistake in a `.trk` file reports against that file.
 Warns (without failing) when nothing is cabled into `out` (not for a file
 that declares `output`s), when a cable only
 adds to an input already resting at its maximum (`vel` on `fm`, `alloc` and
-`chord`; `mix` on the dynamics modules: write `vel: 0`), and about patterns
+`chord`; `mix` on the dynamics modules: write `vel: 0`), about patterns
 never played or notes left ringing in a tracker song
-([Warnings](tracker-format.md#warnings)). `render` and `play` print the same
+([Warnings](tracker-format.md#warnings)), and about these slips in the patch's
+own lines: an audio module or sub that nothing reads, an effect with nothing
+cabled in and no settings, a `sampler`, `tracker` or `plugin` with no `file:`,
+the same cable written twice, and `steps` or `values` in the wrong kind of note
+(`C4`, in Hz, where `v_oct` wants `C4v`). `render` and `play` print the same
 warnings. Exits 1 on any
 error. A clean check establishes that the patch is valid, not that it sounds
 right.
@@ -109,13 +115,13 @@ deterministic: the same patch, options and seeds give the same bytes
 
 | Option | Default | Meaning |
 |---|---|---|
-| `-d <dur>` | `10s` | Length of the take. |
+| `-d <dur>` | `10s` | Length of the take, up to what a 4 GB WAV holds at 32 bits (about 3 hours of stereo at 48 kHz). |
 | `-d song` | | Until every tracker song in the patch has ended, or, if it loops, first wrapped: the take stops on the sample before the last `end` rises. An error if no tracker has a length. |
 | `-d loop` | | One pass of the tracker's loop, to repeat seamlessly. |
 | `--tail <dur>` | `0` | Render this much more after `-d`, for the last releases and reverb. The default adds nothing, so `-d song` is exactly the song and a looping one does not run into its second pass. |
 | `--start <dur>` | `0` | Begin the take this far in. The patch still runs from zero (a stateful graph has no seek) and the skipped samples are discarded, so it costs the same time as rendering the whole span. Stats report absolute piece time. |
-| `-o <file.wav>` | `out.wav` | Output path. |
-| `--rate <hz>` | `48000` | Sample rate. Modules sound the same at any rate ([Signal conventions](patch-syntax.md#signal-conventions)). |
+| `-o <file.wav>` | `out.wav` | Output path; an existing file is replaced. Always a WAV, whatever the extension. A `.patch`, `.sub` or `.trk`, the patch itself and the `--midi` file are refused. |
+| `--rate <hz>` | `48000` | Sample rate, 8000 to 384000. Modules sound the same at any rate ([Signal conventions](patch-syntax.md#signal-conventions)). |
 | `--bits 16\|24\|32` | `32` | `32` is float and keeps headroom above 0 dBFS. `16`/`24` write integer PCM with TPDF dither from a fixed seed, so a take's bytes repeat. |
 | `--stats [<dur>]` | window `10s` | Print peak (dBFS), true peak (dBTP), integrated loudness (LUFS, ITU-R BS.1770-4 gating), loudness range (LU, EBU Tech 3342), RMS, DC and brightness (Hz), then a timeline of RMS, peak, LUFS and brightness per window. |
 | `--tap 'NAME=node->node'` | | The same, for what the patch's own cables carry from one node to another, after their gains. Either side may be left out: `--tap 'verb=->rev'` is all that enters `rev`. |
@@ -141,8 +147,8 @@ ratsnest render groove.patch -d loop --rate 44100 --bits 24 -o groove.wav
 
 A tap reads the endpoint itself, before any cable gain, and does not change
 the mix. It is stereo when the endpoint has `l`/`r` or `out_l`/`out_r`. It
-may name anything a cable source can: a sub's output, a voice member, a
-default port. Names reach into subs at any depth: `--tap g=band.gl_s`,
+may name anything a cable source can: a sub's output, a voice member (the sum
+of its voices), a default port. Names reach into subs at any depth: `--tap g=band.gl_s`,
 `--tap 'k=band.kick_s->band.bus'`, with sub params and cable depths applied.
 Each `NAME` must be distinct, non-empty, and free of `/`, `\`
 and `..`:
@@ -177,14 +183,14 @@ only makes controls: `adsr`, `alloc`, `bern`, `chord`, `clock`, `div`,
 a control that has passed through anything else (a `vca`, a `math`), ask with
 `--values`.
 
-Example `--stats` output:
+`ratsnest render patches/first.patch -d 4s -o f.wav --stats 2s` prints:
 
 ```text
-rendered 4.0s -> /tmp/f.wav
+rendered 4.0s -> f.wav
 peak   -6.7 dBFS   true peak   -6.2 dBTP   rms  -15.8 dBFS   dc -0.00018
-loudness  -13.8 LUFS integrated   range  0.8 LU   brightness  1240 Hz
-    0.0s  rms  -15.6  peak   -6.7  lufs  -13.7  bright  1310  |##############------|
-    2.0s  rms  -16.1  peak   -7.3  lufs  -14.1  bright  1165  |##############------|
+loudness  -13.8 LUFS integrated   range  0.8 LU   brightness  1096 Hz
+    0.0s  rms  -15.6  peak   -6.7  lufs  -13.7  bright  1070  |##############------|
+    2.0s  rms  -16.1  peak   -7.3  lufs  -14.1  bright  1124  |##############------|
 ```
 
 Brightness is the frequency of the sine whose sample-to-sample difference is
@@ -229,13 +235,14 @@ down.
 ratsnest play patches/first.patch --latency 256/48000
 ```
 
-Live output through PipeWire, with hot-reload.
+Live output through PipeWire, with hot-reload. A build without PipeWire (the
+`render-only` preset) has no `play`: it prints an error and exits 2.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--latency <N/RATE>` | PipeWire's choice | Requested buffer, e.g. `256/48000`. |
-| `--rate <hz>` | `48000` | Graph sample rate. A warning prints if the device runs at another rate. |
-| `--watch <mod[.port]>` | | Show that signal's current value in the status line. |
+| `--latency <N/RATE>` | PipeWire's choice | Requested buffer as frames/rate, e.g. `256/48000`. |
+| `--rate <hz>` | `48000` | Graph sample rate, 8000 to 384000. A warning prints if the device runs at another rate. |
+| `--watch <mod[.port]>` | | Show that signal's current value in the status line. Names a module: a voice member needs its number (`'harp.osc#0'`), and a sub's own ports have no name here, so watch the module behind one (`k.kosc`). |
 
 The status line shows a peak meter per side (a dB figure per channel past two), the xrun count, and the
 watched value. `play` also opens a PipeWire MIDI input port
@@ -252,7 +259,8 @@ boundary clamps output to ±1; nothing inside the graph does.
 - An edit that only changes values glides the changed inputs to their new
   bases. Inputs whose `glide` is false in `describe` (such as
   `tracker.clock`, `scene.request`, `bern.reset`) jump instead.
-- A structural edit (modules or cables added, removed or retyped) compiles
+- Any other edit (modules or cables added, removed or retyped, a config or a
+  cable depth changed) compiles
   a new graph and crossfades to it over 50 ms. Modules whose name and type
   are unchanged carry their state across (filter memory, envelope phase,
   sequencer and tracker position).
@@ -275,7 +283,9 @@ ratsnest describe fm       # one module
 JSON for each built-in module: `type`, `inputs` (each with `name`, `base`
 default, and `glide`), `configs` (each with `name`, `kind` — `number`,
 `text`, `enum`, `number_array`, `text_array`, `enum_array` — and `values`
-for enums), `outputs`, and `default_output`. Compile-time constructs
+for enums), `outputs`, and `default_output`. It leaves out config defaults
+([Modules](modules.md)) and the units inputs take
+([Units](patch-syntax.md#units)). Compile-time constructs
 (`voice`, `sub`, `param`, ...) are not modules and are not listed.
 
 ## `plugins`
@@ -287,14 +297,16 @@ ratsnest plugins "Surge XT" "FX A1 FX Type=Reverb 2"   # params after these sets
 ```
 
 Lists CLAP plugins on the search path, and with a file, each plugin's params
-with their range, current value and that value as a `p` base. See
+with their range, current value and that value as a `p` base. A
+`Name=value` that is refused is reported on stderr. With a file, exits 1 when
+no plugin in it could be loaded with the values given. See
 [CLAP reference](clap.md).
 
 ## Environment
 
 | Variable | Used by | Meaning |
 |---|---|---|
-| `CLAP_PATH` | `plugins`, `plugin` module | Extra CLAP search directories, searched before `~/.clap`, `/usr/lib/clap`, `/usr/local/lib/clap`. |
+| `CLAP_PATH` | `plugins`, `plugin` module | Extra CLAP search directories, separated by `:`, searched before `~/.clap`, `/usr/lib/clap`, `/usr/local/lib/clap`. |
 | `RATSNEST_PLUGIN_DIR` | `ratsnest.clap` | Folder of patches to expose as plugins. Falls back to `$XDG_CONFIG_HOME/ratsnest/plugins`, then `~/.config/ratsnest/plugins`. |
 | `RATSNEST_UPDATE_BASELINE` | `mstests` | Set to `1` to rewrite the render baseline (what `mise run baseline` does). |
 
@@ -307,7 +319,7 @@ with their range, current value and that value as a `p` base. See
 | `build` | `cmake --preset dev && cmake --build build` |
 | `test` | build, then `ctest --test-dir build --output-on-failure` |
 | `test-san` | the tests under ASan + UBSan in `build-san/` |
-| `ci` | warnings-as-errors build and tests in `build-ci/`, after `test-san` |
+| `ci` | `test-san`, then the warnings-as-errors build (`build-ci/`) and the PipeWire-free one (`build-render/`), each with its tests |
 | `check -- <patch or .trk>` | `ratsnest check` |
 | `check-all` | `ratsnest check` on every `.patch` and `.sub` under `patches/` |
 | `render -- <patch> [opts]` | `ratsnest render` |
