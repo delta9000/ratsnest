@@ -2,6 +2,8 @@
 #include <array>
 #include <sys/stat.h>
 #include <atomic>
+#include <cctype>
+#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <csignal>
@@ -15,6 +17,7 @@
 #include <unistd.h>
 #include <memory>
 #include <random>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -44,15 +47,14 @@
 
 namespace {
 
-int usage() {
-  std::fprintf(stderr,
+constexpr char kUsage[] =
       "usage:\n"
       "  ratsnest check  <patch> [--notes]   validate; errors print as file:line:col; with\n"
       "                                      trackers, print each song's length, or every\n"
       "                                      note and when it plays\n"
       "  ratsnest check  <song.trk> [--notes]  validate a tracker song on its own and\n"
       "                                      print its length and tracks, or every note\n"
-      "  ratsnest render <patch> [options]   offline render to a stereo WAV\n"
+      "  ratsnest render <patch> [options]   offline render to a WAV\n"
       "      -d <dur>          length (default 10s)\n"
       "      -d song           until every tracker song has ended, or first looped\n"
       "      -d loop           one pass of the tracker loop, to repeat seamlessly\n"
@@ -82,8 +84,52 @@ int usage() {
       "  ratsnest plugins [file [Name=v...]] installed CLAP plugins; with a file, its\n"
       "                                      plugin ids and params (for `plugin`),\n"
       "                                      after applying any `set:`-style values\n"
-      "durations: 90, 90s, 500ms, 2m.  Docs: docs/README.md (CLI: docs/reference/cli.md)\n");
+      "ratsnest <command> --help prints one command's part.  <patch>: a .patch or a .sub\n"
+      "durations: 90, 90s, 500ms, 2m.  Docs: docs/README.md (CLI: docs/reference/cli.md)\n";
+
+const std::vector<std::string> kCommands = {"check", "render", "play", "describe", "plugins"};
+
+bool is_help(const char* arg) { return !std::strcmp(arg, "--help") || !std::strcmp(arg, "-h"); }
+
+// The lines of kUsage about one command; empty for a command this build lacks.
+std::string usage_of(const std::string& cmd) {
+  std::istringstream lines(kUsage);
+  std::string part;
+  bool in = false;
+  for (std::string line; std::getline(lines, line);) {
+    if (!line.starts_with("   ")) in = line.starts_with("  ratsnest " + cmd + " ");
+    if (in) part += line + "\n";
+  }
+  return part;
+}
+
+// After the line saying what is wrong with a command's arguments. Always 2, a usage error.
+int see_help(const char* cmd) {
+  std::fprintf(stderr, "'ratsnest %s --help' lists what it takes\n", cmd);
   return 2;
+}
+
+// Says what is wrong with an argument the command did not take: an option it
+// lacks, one missing its value, or a stray word. Always false. The options are
+// those kUsage names, so the help and the suggestions cannot disagree.
+bool bad_option(const char* cmd, const std::string& arg) {
+  std::vector<std::string> known;
+  std::string word;
+  for (const char c : usage_of(cmd)) {
+    if (std::isalnum(static_cast<unsigned char>(c)) || c == '-') { word += c; continue; }
+    if (word.starts_with("-") && word.size() > 1 && std::isalpha(static_cast<unsigned char>(word.back())) &&
+        std::ranges::count(known, word) == 0)
+      known.push_back(word);
+    word.clear();
+  }
+  if (!arg.starts_with("-"))
+    std::fprintf(stderr, "error: unexpected argument '%s'\n", arg.c_str());
+  else if (std::ranges::count(known, arg) > 0)
+    std::fprintf(stderr, "error: %s needs a value\n", arg.c_str());
+  else
+    std::fprintf(stderr, "error: unknown option '%s'%s\n", arg.c_str(),
+                 ms::dsl::did_you_mean(arg, known, " (options: " + ms::dsl::join(known) + ")").c_str());
+  return false;
 }
 
 // ---- describe ---------------------------------------------------------------
@@ -135,7 +181,7 @@ void describe(const ms::dsp::ModuleInfo& m) {
 }
 
 int cmd_describe(int argc, char** argv) {
-  if (argc > 3) return usage();
+  if (argc > 3) return bad_option("describe", argv[3]), see_help("describe");
   if (argc == 3) {
     const auto* m = ms::dsp::find_module(argv[2]);
     if (!m) {
@@ -163,17 +209,18 @@ int cmd_describe(int argc, char** argv) {
 // One plugin's params, as a `plugin { params: [...] }` author needs them: the
 // name to list and the default as a normalized p-input base.
 // Any `Name=value` arguments are applied first, as `set:` would, so the
-// listing shows the names and values they lead to.
-void list_params(const clap_plugin_factory_t* f, const clap_plugin_descriptor_t* d,
+// listing shows the names and values they lead to. False if the plugin cannot
+// be made or refuses one; the reason goes to stderr, out of a piped listing.
+bool list_params(const clap_plugin_factory_t* f, const clap_plugin_descriptor_t* d,
                  const std::vector<std::string>& sets) {
   const clap_plugin_t* p = f->create_plugin(f, ms::dsp::clap::host(), d->id);
   if (!p || !p->init(p)) {
-    std::printf("    (cannot create)\n");
+    std::fprintf(stderr, "error: %s: cannot create the plugin\n", d->id);
     if (p) p->destroy(p);
-    return;
+    return false;
   }
-  if (const std::string err = ms::dsp::clap::apply(p, sets); !err.empty())
-    std::printf("    %s\n", err.c_str());
+  const std::string err = ms::dsp::clap::apply(p, sets);
+  if (!err.empty()) std::fprintf(stderr, "error: %s: %s\n", d->id, err.c_str());
   for (const auto& q : ms::dsp::clap::params(p)) {
     const double span = q.max - q.min;
     const std::string shown = ms::dsp::clap::text(p, q.id, q.value);
@@ -183,6 +230,7 @@ void list_params(const clap_plugin_factory_t* f, const clap_plugin_descriptor_t*
                 q.stepped ? "  stepped" : "");
   }
   p->destroy(p);
+  return err.empty();
 }
 
 int cmd_plugins(int argc, char** argv) {
@@ -195,6 +243,9 @@ int cmd_plugins(int argc, char** argv) {
     std::fprintf(stderr, "error: no plugin '%s' on the CLAP search path\n", argv[2]);
     return 1;
   }
+  if (files.empty())
+    std::fputs("no CLAP plugins in $CLAP_PATH, ~/.clap, /usr/lib/clap or /usr/local/lib/clap\n", stderr);
+  bool listed = false;  // some plugin in the one file took every value
   for (const auto& file : files) {
     std::string err;
     const auto* f = ms::dsp::clap::factory(file, err);
@@ -202,16 +253,10 @@ int cmd_plugins(int argc, char** argv) {
     for (uint32_t i = 0, n = f ? f->get_plugin_count(f) : 0; i < n; ++i) {
       const auto* d = f->get_plugin_descriptor(f, i);
       std::printf("  id: \"%s\"  (%s)\n", d->id, d->name);
-      if (one) list_params(f, d, sets);
+      if (one) listed |= list_params(f, d, sets);
     }
   }
-  return 0;
-}
-
-// A flag the command does not take, or one missing its value.
-bool bad_option(const char* arg) {
-  std::fprintf(stderr, "error: unknown option '%s', or it is missing its value\n", arg);
-  return false;
+  return one && !listed;
 }
 
 // ---- loading ----------------------------------------------------------------
@@ -224,34 +269,66 @@ void report(const std::string& patch, const ms::Diags& ds, const char* kind = "e
                  d.line, d.col, kind, d.msg.c_str());
 }
 
+// Why read_text_file refused `path`; for a missing file, with the nearest name
+// beside it.
+std::string why_unreadable(const std::filesystem::path& path) {
+  namespace fs = std::filesystem;
+  std::error_code ec;
+  const fs::file_status st = fs::status(path, ec);
+  if (fs::is_directory(st)) return "it is a directory";
+  if (fs::is_regular_file(st) || st.type() == fs::file_type::none) return "permission denied";
+  if (fs::exists(st)) return "it is not a regular file";
+  std::vector<std::string> names;
+  const fs::path dir = path.has_parent_path() ? path.parent_path() : ".";
+  for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
+    if (const auto ext = it->path().extension(); ext == ".patch" || ext == ".sub" || ext == ".trk")
+      names.push_back(it->path().filename().string());
+  std::ranges::sort(names);
+  return "no such file" + ms::dsl::did_you_mean(path.filename().string(), names);
+}
+
+// Reads a patch or song named on the command line; false after printing why not.
+bool read_source(const std::string& path, std::string& src) {
+  std::string why;
+  if (!ms::graph::read_text_file(path, src)) why = why_unreadable(path);
+  else if (src.find('\0') != std::string::npos) why = "it is not a text file";
+  if (!why.empty()) std::fprintf(stderr, "error: cannot read '%s': %s\n", path.c_str(), why.c_str());
+  return why.empty();
+}
+
+// read_source for a command that needs a patch: a song has no sound of its own.
+bool read_patch(const std::string& path, std::string& src) {
+  if (!path.ends_with(".trk")) return read_source(path, src);
+  std::fprintf(stderr, "error: '%s' is a tracker song, not a patch; 'ratsnest check' takes it alone,"
+               " and a patch plays it with tracker { file: \"...\" }\n", path.c_str());
+  return false;
+}
+
 // Reads and builds the patch; false after printing why it failed.
 bool build(const std::string& path, double rate, int seed, std::string& src, ms::graph::PatchBuild& b) {
-  if (!ms::graph::read_text_file(path, src)) {
-    std::fprintf(stderr, "error: cannot read '%s'\n", path.c_str());
-    return false;
-  }
+  if (!read_patch(path, src)) return false;
   b = ms::graph::build_patch(src, path, rate, /*instances=*/true, seed);
   if (!b.compiled.ok()) report(path, b.compiled.errors);
   report(path, b.warnings, "warning");
   return b.compiled.ok();
 }
 
-// Takes the built graph, warning if nothing reaches `out`.
-std::unique_ptr<ms::graph::Graph> take_graph(const std::string& path, ms::graph::PatchBuild& b) {
-  const auto& g = *b.compiled.graph;
+void warn_silent(const std::string& path, const ms::graph::Graph& g) {
   if (g.in_cables[static_cast<size_t>(g.out_node)].empty())
     std::fprintf(stderr, "%s: warning: nothing is cabled into 'out'; the patch is silent\n",
                  path.c_str());
+}
+
+// Takes the built graph, warning if nothing reaches `out`.
+std::unique_ptr<ms::graph::Graph> take_graph(const std::string& path, ms::graph::PatchBuild& b) {
+  warn_silent(path, *b.compiled.graph);
   return std::move(b.compiled.graph);
 }
 
 // A .trk on its own: its errors and warnings, then its shape or its notes.
 int check_song(const std::string& path, bool list) {
   std::string text;
-  if (!ms::graph::read_text_file(path, text)) {
-    std::fprintf(stderr, "error: cannot read '%s'\n", path.c_str());
-    return 1;
-  }
+  if (!read_source(path, text)) return 1;
   const ms::io::TrkParse p = ms::io::parse_trk(text);
   report(path, p.errors);
   if (!p.ok()) return 1;
@@ -263,8 +340,8 @@ int check_song(const std::string& path, bool list) {
 }
 
 int cmd_check(const std::string& path, int argc, char** argv) {
-  const bool song = path.ends_with(".trk"), notes = argc == 4 && !std::strcmp(argv[3], "--notes");
-  if (argc > 3 && !notes) return bad_option(argv[3]), usage();
+  const bool song = path.ends_with(".trk"), notes = argc > 3 && !std::strcmp(argv[3], "--notes");
+  if (argc > 3 + notes) return bad_option("check", argv[3 + notes]), see_help("check");
   if (song) return check_song(path, notes);
   std::string src;
   ms::graph::PatchBuild b;
@@ -306,8 +383,8 @@ bool rate_option(const char* s, double& rate) {
 
 // --bits: 16, 24 or 32.
 bool bits_option(const char* s, int& bits) {
-  bits = std::atoi(s);
-  if (bits == 16 || bits == 24 || bits == 32) return true;
+  for (const int b : {16, 24, 32})
+    if (std::to_string(b) == s) return bits = b, true;
   std::fprintf(stderr, "error: --bits takes 16, 24 or 32, not '%s'\n", s);
   return false;
 }
@@ -331,9 +408,10 @@ bool seed_option(const char* s, int& seed) {
 }
 
 // When argv[i] is `name` and a value follows, consumes both and returns the
-// value; otherwise returns nullptr and leaves i alone.
+// value; otherwise returns nullptr and leaves i alone. Another --option is no
+// value: `-o --stats` is a missing name, not a file called --stats.
 const char* option(int argc, char** argv, int& i, const char* name) {
-  if (std::strcmp(argv[i], name) != 0 || i + 1 >= argc) return nullptr;
+  if (std::strcmp(argv[i], name) != 0 || i + 1 >= argc || !std::strncmp(argv[i + 1], "--", 2)) return nullptr;
   return argv[++i];
 }
 
@@ -393,28 +471,42 @@ bool parse_render(int argc, char** argv, RenderOpts& o) {
     else if (tap_option(argc, argv, i, o.taps)) continue;
     else if (const char* v = option(argc, argv, i, "--midi")) o.midi_path = v;
     else if (!std::strcmp(argv[i], "--stats")) {
-      // The window length is optional: take the next word only if it is one.
+      // The window length is optional: the next word, unless it is an option.
       o.stats = true;
-      if (i + 1 < argc && parse_duration(argv[i + 1]) > 0.0)
+      if (i + 1 < argc && argv[i + 1][0] != '-')
         o.stats_window = parse_duration(argv[++i]);
     }
-    else return bad_option(argv[i]);
+    else return bad_option("render", argv[i]);
   }
   return ok;
 }
 
 struct Level {
-  ms::io::Window l, r;
+  std::vector<ms::io::Window> ch;
   double lufs = 0.0;
-  void add(float left, float right) {
-    l.add(left);
-    r.add(right);
+  void add(const float* frame) {
+    for (auto& w : ch) w.add(static_cast<double>(*frame++));
   }
-  Level next() const { return {l.next(), r.next()}; }
-  double peak() const { return std::max({-l.min, l.max, -r.min, r.max}); }
-  double rms() const { return std::sqrt((l.energy + r.energy) / 2.0 / static_cast<double>(l.n)); }
-  double dc() const { return (l.mean() + r.mean()) / 2.0; }
-  double bright(double rate) const { return ms::io::brightness(l.energy + r.energy, l.diff + r.diff, rate); }
+  Level next() const {
+    Level l;
+    for (const auto& w : ch) l.ch.push_back(w.next());
+    return l;
+  }
+  size_t frames() const { return ch[0].n; }
+  double peak() const {
+    double v = 0.0;
+    for (const auto& w : ch) v = std::max({v, -w.min, w.max});
+    return v;
+  }
+  template <class F> double sum(F&& of) const {
+    double v = 0.0;
+    for (const auto& w : ch) v += of(w);
+    return v;
+  }
+  double energy() const { return sum([](const auto& w) { return w.energy; }); }
+  double rms() const { return std::sqrt(energy() / static_cast<double>(ch.size() * frames())); }
+  double dc() const { return sum([](const auto& w) { return w.mean(); }) / static_cast<double>(ch.size()); }
+  double bright(double rate) const { return ms::io::brightness(energy(), sum([](const auto& w) { return w.diff; }), rate); }
 };
 
 double db(double v) { return 20.0 * std::log10(std::max(v, 1e-12)); }
@@ -444,7 +536,7 @@ struct MidiFeed {
 // instead of allocating a buffer for it.
 void skip_frames(ms::engine::Engine& engine, size_t skip, MidiFeed& midi, ms::engine::Runaway& watch) {
   constexpr size_t kChunk = 4096;
-  std::vector<float> sl(kChunk), sr(kChunk);
+  std::vector<float> sl(kChunk), sr(kChunk);  // the graph runs whole whatever is listened to
   for (size_t done = 0; done < skip;) {
     midi.deliver(engine, done);
     const size_t n = midi.span(done, std::min(kChunk, skip - done));
@@ -462,7 +554,10 @@ class RenderFile {
   // `control` prints values in place of levels.
   RenderFile(std::string path, size_t channels, bool stats, bool control = false)
       : path_(std::move(path)), channels_(channels), stats_(stats), control_(control),
-        samples_(kRenderBlock * channels) {}
+        samples_(kRenderBlock * channels) {
+    total_.ch.resize(std::max<size_t>(channels, 2));  // a mono take plays from both sides
+    window_ = total_;
+  }
   RenderFile(const RenderFile&) = delete;
   ~RenderFile() {
     if (file_) std::fclose(file_);
@@ -473,8 +568,8 @@ class RenderFile {
     bits_ = bits;
     rate_ = rate;
     if (stats_) {
-      programme_ = std::make_unique<ms::io::LoudnessMeter>(rate);
-      segment_ = std::make_unique<ms::io::LoudnessMeter>(rate);
+      programme_ = std::make_unique<ms::io::LoudnessMeter>(rate, total_.ch.size());
+      segment_ = std::make_unique<ms::io::LoudnessMeter>(rate, total_.ch.size());
     }
     struct stat st{};
     const bool exists = lstat(path_.c_str(), &st) == 0;
@@ -497,21 +592,21 @@ class RenderFile {
     return ms::io::write_wav_header(file_, frames, static_cast<int>(channels_), rate, bits_) || failed();
   }
 
-  void sample(size_t i, float left, float right) {
-    samples_[i * channels_] = left;
-    samples_[(i + 1) * channels_ - 1] = right;
+  // `frame`: one sample a channel, and at least two.
+  void sample(size_t i, const float* frame) {
+    std::copy_n(frame, channels_, &samples_[i * channels_]);
     if (stats_) {
-      programme_->add(left, right);
-      segment_->add(left, right);
-      total_.add(left, right);
-      window_.add(left, right);
+      programme_->add(frame);
+      segment_->add(frame);
+      total_.add(frame);
+      window_.add(frame);
     }
   }
 
   bool flush(size_t n, bool window_end) {
     if (stats_ && window_end) {
       window_.lufs = segment_->finish().integrated;
-      segment_ = std::make_unique<ms::io::LoudnessMeter>(rate_);
+      segment_ = std::make_unique<ms::io::LoudnessMeter>(rate_, total_.ch.size());
       windows_.push_back(window_);
       window_ = window_.next();
     }
@@ -545,7 +640,7 @@ class RenderFile {
       std::printf("%7.1fs  rms %6.1f  peak %6.1f  lufs %6.1f  bright %5.0f  |%s|\n",
                   at, rms, db(w.peak()), w.lufs,
                   w.bright(o.rate), meter(fill).c_str());
-      at += static_cast<double>(w.l.n) / o.rate;
+      at += static_cast<double>(w.frames()) / o.rate;
     }
   }
 
@@ -553,13 +648,12 @@ class RenderFile {
   // A control signal as numbers, a table per channel.
   void print_values(const RenderOpts& o) const {
     for (size_t c = 0; c < channels_; ++c) {
-      const auto side = c ? &Level::r : &Level::l;
-      const ms::io::Window& all = total_.*side;
+      const ms::io::Window& all = total_.ch[c];
       std::printf("min %9.4f   max %9.4f   mean %9.4f%s\n", all.min, all.max, all.mean(),
                   c ? "   (right)" : "");
       double at = o.start_sec;
       for (const Level& level : windows_) {
-        const ms::io::Window& w = level.*side;
+        const ms::io::Window& w = level.ch[c];
         std::printf("%7.1fs  start %9.4f  end %9.4f  min %9.4f  max %9.4f  mean %9.4f\n",
                     at, w.start, w.last, w.min, w.max, w.mean());
         at += static_cast<double>(w.n) / o.rate;
@@ -567,7 +661,7 @@ class RenderFile {
     }
   }
   bool failed() const {
-    std::fprintf(stderr, "error: cannot write '%s'\n", path_.c_str());
+    std::fprintf(stderr, "error: cannot write '%s': %s\n", path_.c_str(), std::strerror(errno));
     return false;
   }
 
@@ -586,17 +680,19 @@ class RenderFile {
 bool render_blocks(ms::engine::Engine& engine, const RenderOpts& o, size_t frames, size_t win,
                    std::deque<RenderFile>& files, MidiFeed& midi, size_t skip,
                    ms::engine::Runaway& watch) {
-  std::array<float, kRenderBlock> l{}, r{};
+  std::array<float, ms::dsp::kMaxChannels> frame{};
+  std::array<float*, ms::dsp::kMaxChannels> out{};
+  for (size_t c = 0; c < out.size(); ++c) out[c] = &frame[c];
   for (size_t start = 0; start < frames;) {
     midi.deliver(engine, skip + start);
     const size_t n = midi.span(skip + start, std::min({kRenderBlock, frames - start, win - start % win}));
     for (size_t i = 0; i < n; ++i) {
-      watch.process(engine, &l[i], &r[i], 1);
-      files.front().sample(i, l[i], r[i]);
+      watch.process(engine, out.data(), engine.channels(), 1);
+      files.front().sample(i, frame.data());
       for (size_t t = 0; t < o.taps.size(); ++t) {
         const auto& nodes = o.taps[t].nodes;
-        files[t + 1].sample(i, engine.output_value(static_cast<size_t>(nodes.front()), 0),
-                               engine.output_value(static_cast<size_t>(nodes.back()), 0));
+        files[t + 1].sample(i, std::array{engine.output_value(static_cast<size_t>(nodes.front()), 0),
+                                          engine.output_value(static_cast<size_t>(nodes.back()), 0)}.data());
       }
     }
     start += n;
@@ -623,7 +719,7 @@ bool render_files(ms::engine::Engine& engine, const RenderOpts& o, size_t frames
                   MidiFeed& midi, size_t skip, ms::engine::Runaway& watch) {
   std::deque<RenderFile> files;
   const bool balance = std::count_if(o.taps.begin(), o.taps.end(), [](const auto& t) { return !t.control; }) > 1;
-  files.emplace_back(o.out_path, 2, o.stats || balance);
+  files.emplace_back(o.out_path, engine.channels(), o.stats || balance);
   for (const auto& t : o.taps) {
     auto path = std::filesystem::path(o.out_path).replace_extension("." + t.name + ".wav");
     files.emplace_back(path.string(), t.nodes.size(), true, t.control);
@@ -636,6 +732,7 @@ bool render_files(ms::engine::Engine& engine, const RenderOpts& o, size_t frames
     if (!f.publish()) return false;
   std::printf("rendered %.1fs", o.seconds);
   if (o.start_sec > 0.0) std::printf(" from %.1fs", o.start_sec);
+  if (engine.channels() > 2) std::printf(", %zu channels", engine.channels());
   std::printf(" -> %s\n", o.out_path.c_str());
   files.front().print_stats(o);
   for (size_t t = 0; t < o.taps.size(); ++t) {
@@ -648,13 +745,25 @@ bool render_files(ms::engine::Engine& engine, const RenderOpts& o, size_t frames
   return true;
 }
 
-// What is wrong with -d, --start and --tail, or "".
+// What is wrong with -d, --start, --tail and --stats, or "".
 std::string bad_length(const RenderOpts& o) {
   // Negated so a NaN (an unparsable duration) fails too.
   if (o.span < 0 && !(o.seconds > 0.0)) return "-d needs a positive duration (90, 90s, 500ms, 2m), song or loop";
   if (!(o.start_sec >= 0.0 && o.tail >= 0.0)) return "--start and --tail need a duration >= 0 (90, 90s, 500ms, 2m)";
+  if (!(o.stats_window > 0.0)) return "--stats takes a positive window (90, 90s, 500ms, 2m), or none";
   if (o.span == kLoop && o.start_sec + o.tail > 0.0)
     return "-d loop writes exactly one pass; it takes no --start or --tail";
+  return "";
+}
+
+// Refuses an output that would replace the patch, or any other patch source or
+// the --midi file, with audio; "" if -o is fine.
+std::string bad_output(const std::string& patch, const RenderOpts& o) {
+  const std::string ext = std::filesystem::path(o.out_path).extension().string();
+  std::error_code ec;
+  if (ext == ".patch" || ext == ".sub" || ext == ".trk" || std::filesystem::equivalent(o.out_path, patch, ec) ||
+      std::filesystem::equivalent(o.out_path, o.midi_path, ec))
+    return "-o '" + o.out_path + "' would write audio over a source file; name a .wav";
   return "";
 }
 
@@ -679,8 +788,8 @@ std::string resolve_span(const std::string& patch, RenderOpts& o, const ms::grap
 
 int cmd_render(const std::string& patch, int argc, char** argv) {
   RenderOpts o;
-  if (!parse_render(argc, argv, o)) return usage();
-  for (const std::string& bad : {bad_length(o), ms::graph::check_taps(o.taps)})
+  if (!parse_render(argc, argv, o)) return see_help("render");
+  for (const std::string& bad : {bad_length(o), ms::graph::check_taps(o.taps), bad_output(patch, o)})
     if (!bad.empty()) { std::fprintf(stderr, "error: %s\n", bad.c_str()); return 2; }
 
   std::string src;
@@ -702,8 +811,8 @@ int cmd_render(const std::string& patch, int argc, char** argv) {
   if (!span_err.empty()) { std::fprintf(stderr, "error: %s\n", span_err.c_str()); return 1; }
   o.seconds += o.tail;
   const double count = std::round(o.seconds * o.rate);
-  if (!(count >= 1 && count <= (UINT32_MAX - 36u) / 8u)) {
-    std::fputs("error: duration must fit at least one frame and a stereo RIFF WAV\n", stderr);
+  if (!(count >= 1 && count <= (UINT32_MAX - 60u) / (4.0 * static_cast<double>(engine.channels())))) {
+    std::fputs("error: duration must fit at least one frame and a RIFF WAV (4 GB)\n", stderr);
     return 2;
   }
   if (!(o.start_sec * o.rate < static_cast<double>(std::numeric_limits<size_t>::max()) - count)) {
@@ -726,18 +835,25 @@ int cmd_render(const std::string& patch, int argc, char** argv) {
 std::atomic<bool> g_stop{false};
 void on_stop(int) { g_stop.store(true); }
 
-void render_trampoline(void* user, float* l, float* r, size_t frames, uint64_t now_ns) {
-  static_cast<ms::engine::RtRunner*>(user)->render(l, r, frames, now_ns);
+void render_trampoline(void* user, float* const* out, size_t channels, size_t frames, uint64_t now_ns) {
+  static_cast<ms::engine::RtRunner*>(user)->render(out, channels, frames, now_ns);
 }
 
 void print_status(ms::engine::RtRunner& run,
                   const ms::engine::PipewireOut& pw,
                   bool watching, bool available) {
-  auto bar = [](float v) {
-    return meter(static_cast<int>(std::clamp(v, 0.0f, 1.0f) * 20.0f));
-  };
-  std::string line = "\r  L |" + bar(run.peak_l()) + "|  R |" + bar(run.peak_r()) +
-                     "|  xruns " + std::to_string(pw.xruns());
+  std::string line = "\r";
+  if (pw.channels() == 2) {
+    auto bar = [](float v) {
+      return meter(static_cast<int>(std::clamp(v, 0.0f, 1.0f) * 20.0f));
+    };
+    line += "  L |" + bar(run.peak(0)) + "|  R |" + bar(run.peak(1)) + "|";
+  } else {  // no room for that many meters: dBFS
+    for (size_t c = 0; c < pw.channels(); ++c)
+      line += " " + std::to_string(std::max(-99L, std::lround(db(static_cast<double>(run.peak(c))))));
+    line += " dB";
+  }
+  line += "  xruns " + std::to_string(pw.xruns());
   if (watching) {
     float v = 0.0f, last = 0.0f;
     bool got = false;
@@ -815,8 +931,8 @@ class HotReload {
 // recreated with a 2s backoff; the graph keeps its state and resumes.
 class AudioOut {
  public:
-  AudioOut(ms::engine::RtRunner& runner, const char* latency, double rate)
-      : runner_(runner), latency_(latency), rate_(rate) {
+  AudioOut(ms::engine::RtRunner& runner, const char* latency, double rate, size_t channels)
+      : runner_(runner), latency_(latency), rate_(rate), channels_(channels) {
     open();
   }
   const ms::engine::PipewireOut& pw() const { return *pw_; }
@@ -830,6 +946,15 @@ class AudioOut {
     if (!sleep_unless_stopped(2000)) return Health::Interrupted;
     open();
     return Health::Reopened;
+  }
+
+  // A reload may play more or fewer channels: the stream is opened again.
+  void set_channels(size_t channels) {
+    if (channels == channels_) return;
+    channels_ = channels;
+    std::fprintf(stderr, "\nnow playing %zu channels\n", channels);
+    pw_.reset();
+    open();
   }
 
   void warn_rate_mismatch() {
@@ -846,7 +971,7 @@ class AudioOut {
   void open() {
     pw_ = std::make_unique<ms::engine::PipewireOut>(
         "ratsnest", &render_trampoline, &runner_, latency_,
-        static_cast<uint32_t>(rate_));
+        static_cast<uint32_t>(rate_), channels_);
     prev_ok_ = false;
     down_since_set_ = false;
   }
@@ -874,6 +999,7 @@ class AudioOut {
   ms::engine::RtRunner& runner_;
   const char* latency_;
   double rate_;
+  size_t channels_;
   std::unique_ptr<ms::engine::PipewireOut> pw_;
   bool prev_ok_ = false;
   bool down_since_set_ = false;
@@ -921,42 +1047,55 @@ struct PlayOpts {
   int seed = 0;
 };
 
+// --latency: frames/rate, as PipeWire reads it. PipeWire ignores anything else
+// without a word.
+bool latency_option(const char* s, const char*& latency) {
+  unsigned frames = 0, rate = 0;
+  int end = 0;
+  latency = s;
+  if (std::isdigit(static_cast<unsigned char>(*s)) && std::sscanf(s, "%u/%u%n", &frames, &rate, &end) == 2 &&
+      s[end] == '\0' && frames > 0 && rate > 0)
+    return true;
+  std::fprintf(stderr, "error: --latency needs frames/rate, such as 256/48000, not '%s'\n", s);
+  return false;
+}
+
 bool parse_play(int argc, char** argv, PlayOpts& o) {
   bool ok = true;
   for (int i = 3; i < argc && ok; ++i) {
     if (shared_option(argc, argv, i, o.rate, o.seed, ok)) continue;
-    else if (const char* v = option(argc, argv, i, "--latency")) o.latency = v;
+    else if (const char* v = option(argc, argv, i, "--latency")) { if (!latency_option(v, o.latency)) return false; }
     else if (const char* v = option(argc, argv, i, "--watch")) o.watch = v;
-    else return bad_option(argv[i]);
+    else return bad_option("play", argv[i]);
   }
   return ok;
 }
 
 int cmd_play(const std::string& patch, int argc, char** argv) {
   PlayOpts o;
-  if (!parse_play(argc, argv, o)) return usage();
+  if (!parse_play(argc, argv, o)) return see_help("play");
   std::string src;
-  if (!ms::graph::read_text_file(patch, src)) {
-    std::fprintf(stderr, "error: cannot read '%s'\n", patch.c_str());
-    return 1;
-  }
+  if (!read_patch(patch, src)) return 1;
 
   ms::engine::RtRunner runner(o.rate);
   ms::engine::Controller ctl(runner, o.rate, o.seed);
 
   auto first = ctl.load(src, patch);
   if (!first.ok) {
-    std::fputs("\n", stderr);
     report(patch, first.errors);
     return 1;
   }
   report(patch, first.warnings, "warning");
+  warn_silent(patch, *ctl.graph());
   if (o.watch != nullptr && !ctl.set_watch(o.watch)) {
-    std::fprintf(stderr, "error: cannot watch '%s' (unknown module or port)\n", o.watch);
+    std::vector<std::string> names;
+    for (const auto& n : ctl.graph()->nodes) names.push_back(n.name);
+    std::fprintf(stderr, "error: cannot watch '%s': unknown module or port%s\n", o.watch,
+                 ms::dsl::did_you_mean(o.watch, names).c_str());
     return 1;
   }
 
-  AudioOut out(runner, o.latency, o.rate);
+  AudioOut out(runner, o.latency, o.rate, ms::graph::channel_count(*ctl.graph()));
 
   // error() is only ever set by a definite failure (port/filter refused at
   // connect time, or a later ERROR state); unlike ok() it does not race the
@@ -981,6 +1120,7 @@ int cmd_play(const std::string& patch, int argc, char** argv) {
   while (!g_stop.load()) {
     reload.poll(ctl);
     ctl.drain_retired();
+    out.set_channels(ms::graph::channel_count(*ctl.graph()));
     print_status(runner, out.pw(), o.watch != nullptr, ctl.watch_available());
     const AudioOut::Health health = out.supervise();
     if (health == AudioOut::Health::Interrupted) break;
@@ -1003,17 +1143,32 @@ int cmd_play(const std::string&, int, char**) {
 }
 #endif
 
-}  // namespace
-
-int main(int argc, char** argv) {
-  if (argc < 2) return usage();
-  const std::string cmd = argv[1];
+int run(const std::string& cmd, int argc, char** argv) {
   if (cmd == "describe") return cmd_describe(argc, argv);
   if (cmd == "plugins") return cmd_plugins(argc, argv);
-  if (argc < 3) return usage();
+  if (argc < 3 || argv[2][0] == '-') {
+    if (argc < 3) std::fprintf(stderr, "error: %s needs a patch\n", cmd.c_str());
+    else std::fprintf(stderr, "error: %s takes its patch first, before any option, not '%s'\n", cmd.c_str(), argv[2]);
+    return see_help(cmd.c_str());
+  }
   const std::string patch = argv[2];
   if (cmd == "check") return cmd_check(patch, argc, argv);
   if (cmd == "render") return cmd_render(patch, argc, argv);
-  if (cmd == "play") return cmd_play(patch, argc, argv);
-  return usage();
+  return cmd_play(patch, argc, argv);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  if (argc < 2) return std::fputs(kUsage, stderr), 2;
+  const std::string cmd = argv[1];
+  if (is_help(argv[1]) || cmd == "help") return std::fputs(kUsage, stdout), 0;
+  if (std::ranges::count(kCommands, cmd) == 0) {
+    std::fprintf(stderr, "error: unknown command '%s'%s\n'ratsnest --help' lists them\n", argv[1],
+                 ms::dsl::did_you_mean(cmd, kCommands, " (commands: " + ms::dsl::join(kCommands) + ")").c_str());
+    return 2;
+  }
+  const std::string part = usage_of(cmd);
+  if (!part.empty() && std::any_of(argv + 2, argv + argc, is_help)) return std::fputs(part.c_str(), stdout), 0;
+  return run(cmd, argc, argv);
 }

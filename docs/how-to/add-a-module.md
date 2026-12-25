@@ -2,12 +2,13 @@
 
 The checklist for a change to `src/`: a new module, a fix that changes how
 something sounds, or a refactor. CI (`.github/workflows/ci.yml`) runs the
-complexity check, a warnings-as-errors build with every test, and the tests
-again under ASan and UBSan. Each step below is something one of those gates
-checks. The `live_smoke` test (`tests/live_smoke.sh`) starts a private,
-headless PipeWire and checks that `play` really sounds, hot-reloads, survives
-a bad save and takes MIDI from another client; it is skipped on a machine
-without `pipewire`, `wireplumber` and `pw-cat`, and CI installs them.
+complexity check, a warnings-as-errors build with every test, the tests again
+under ASan and UBSan, and a build and test without PipeWire. Each step below is
+something one of those gates checks. The `live_smoke` test
+(`tests/live_smoke.sh`) starts a private, headless PipeWire and checks that
+`play` really sounds, hot-reloads, survives a bad save and takes MIDI from
+another client; it is skipped on a machine without `pipewire`, `wireplumber`
+and `pw-cat`, and CI installs them.
 
 ## 1. Decide that it should be a module
 
@@ -19,8 +20,8 @@ fragile or expensive.
 
 ## 2. Write it
 
-Each module is one file in `src/dsp/modules/`. `sh.cpp` is a short example
-of the whole shape:
+Each module is one file in `src/dsp/modules/`. Copy a short one, such as
+`sh.cpp`. In outline:
 
 ```cpp
 constexpr InputInfo kIns[] = {{"in", 0.f}, {"trig", 0.f}};
@@ -39,7 +40,10 @@ const ModuleInfo sh_info{"sh", kIns, kCfg, kOuts, &make};
 
 Then declare `extern const ModuleInfo sh_info;` in `src/dsp/modules.h` and
 add `&sh_info` to the registry in `src/dsp/registry.cpp`. The build picks up
-new `.cpp` files on its own.
+new `.cpp` files on its own. If every output is a control signal (a gate, a
+pitch, an envelope), also add the name to `kControls` in `src/graph/tap.cpp`,
+so `render --tap` prints its values, and to the list under `--tap` in
+[`docs/reference/cli.md`](../reference/cli.md#render); no test catches this one.
 
 The rules that matter here:
 
@@ -54,11 +58,17 @@ The rules that matter here:
   `in_bpm`, `in_voct` from `src/dsp/module.h`. Mark an input discrete
   (`{"name", 0.f, false}`) when a ramp between two values would be wrong,
   such as a step address, a count or a reset; a reload then jumps it rather
-  than gliding. Today 27 inputs do (`ratsnest describe` shows `glide`),
-  including `tracker.clock` and `piano.gate`, while most gates glide.
+  than gliding. `./build/ratsnest describe <module>` shows each input's
+  `glide`: `tracker.clock` and `piano.gate` are discrete, most gates glide.
 - **Express times and frequencies in seconds and Hz,** not samples, so the
   module sounds the same at every rate. `tests/test_rate_invariance.cpp`
-  checks the built-in modules.
+  checks only the modules it names; add yours if it has a filter, a decay or
+  noise.
+- **Recover from bad input.** NaN, infinity or a huge value on an input may
+  not stay in the module's state. `tests/test_module_hostile.cpp` tries it on
+  every registered module, and `tests/test_reload_random.cpp` reloads each one
+  between random settings. `sanitize` and `sanitize_clamp` in
+  `src/dsp/mastering.h` do the usual cleaning.
 - **Implement `copy_state_from`** for anything a listener would hear reset
   on a reload: phases, filter memory, envelope stage, buffers.
 
@@ -73,6 +83,9 @@ mise run test          # build and every test
 mise run test-san      # the same under ASan + UBSan
 ```
 
+`mise run test` fails in `test_docs.cpp` until step 4 is done, and in
+`render_baseline` from the demo patch until step 6.
+
 ## 4. Document it
 
 - Add a `` ## `name` `` section to
@@ -82,7 +95,7 @@ mise run test-san      # the same under ASan + UBSan
 - Add a recipe to [`docs/how-to/recipes.md`](recipes.md) if it is used in
   combination with others.
 - Add a short demo patch in `patches/`. Every `.patch` and `.sub` there is
-  checked by ctest, and its sound joins the render baseline.
+  checked by ctest, and each `.patch` joins the render baseline.
 
 ## 5. Record where the idea came from
 
@@ -125,4 +138,5 @@ complexity over 15 is a hotspot and costs ten points.
 
 Conventional prefixes (`feat:`, `fix:`, `test:`, `docs:`, `chore:`), and the
 docs in the same commit as the behavior they describe. Run
-`mise run check-all` if you touched patches.
+`mise run check-all` if you touched patches, and `mise run ci` for the
+warnings-as-errors, sanitizer and PipeWire-free builds that CI runs.

@@ -46,7 +46,8 @@ seq = stepseq { steps: [0, 0.25, 0.58333], gates: [1, 0, 1] }
 - **Values:** a number (`0.5`, `-2`, `.25`), a number with a unit
   (`110hz`), a note name (`A4`, `C4v`), a bare word for an enum or a
   `param` (`saw`, `on`, `tune`), a quoted string (`"lib/kick.sub"`), or an
-  array of those (`[0, 0.25, C4v]`). A key names either an input, whose value
+  array of those (`[0, 0.25, C4v]`). Numbers take no exponent or leading `+`,
+  and `-` goes before a number only (`-A4v` is an error). A key names either an input, whose value
   becomes that input's *base*, or a config, which is fixed at compile time.
 - **Parameters:** each may appear once in a block. A name the type does not
   take is an error, for `voice`, `param`, `input`, `output` and `subdef` too.
@@ -65,6 +66,9 @@ seq = stepseq { steps: [0, 0.25, 0.58333], gates: [1, 0, 1] }
   lists work on it: `song.lead.[voct, gate] -> v.[voct, gate]`. See
   [`tracker`](modules.md#tracker).
 - **Comments:** `#` to the end of the line.
+- **Loops:** cables may form a loop, a module cabled to itself included. The
+  loop is one sample late where it returns to whichever of its modules is
+  declared first.
 - `->` is the only arrow; `=>` is reported as a typo. `#` cannot be a sharp
   sign: write `Cs4`.
 
@@ -76,7 +80,8 @@ bare `svf` its `lp`.
 
 `out` is the built-in sink and is never declared: cabling into
 `out.left`/`out.right` (or `out.in` for both sides) is how sound leaves the
-patch. `check` and `render` warn when nothing reaches `out`.
+patch. `check` and `render` warn when nothing reaches `out` (`check` not for
+a file that declares an [`output`](#output)).
 
 ## Units
 
@@ -84,14 +89,14 @@ Unit suffixes are `hz`, `khz`, `ms`, `s` and `bpm`, lowercase, written
 directly after the number (`2khz`, `250ms`). They are plain scale factors —
 `khz` ×1000, `ms` ×0.001, the rest ×1. Inputs that measure something declare
 it, and a suffix (or a note name) of the wrong kind is an error at its
-line:col: `osc { freq: 90bpm }`, `delay { time: 2hz }`, `clock { bpm: 2hz }`
+line:col: `vco { freq: 90bpm }`, `delay { time: 2hz }`, `clock { bpm: 2hz }`
 and `vco { freq: A4v }` (a v/oct note) all fail `check`. Frequency inputs
-(`freq`, `cutoff`, the eq `*_freq`, and the `rate` of `chorus`, `phaser`,
-`random` and `dust`) take `hz`/`khz`/`A4`, or a time, which is the period:
+(`freq`, `cutoff`, the eq `*_freq`, the `tight` and `top` of `tube`, and the
+`rate` of `chorus`, `crush`, `phaser`, `random` and `dust`) take `hz`/`khz`/`A4`, or a time, which is the period:
 `lfo { freq: 53s }` takes 53 seconds a cycle (a value or a constant, not a
 cable depth); times (`attack`, `decay`,
 `release`, `hold`, `rise`, `fall`, delay and echo `time`/`slew`) take
-`s`/`ms`; `bpm` takes `bpm`; `v_oct`/`voct` take `A4v`. A bare number fits
+`s`/`ms`; `bpm` takes `bpm`; `v_oct`/`voct` and the `in` and `root` of `retune` take `A4v`. A bare number fits
 any input, and inputs that declare nothing accept any suffix. A subpatch
 `param` or `input` default keeps its unit wherever it lands (`pitch = param
 { default: 220hz }` cabled to a `rise` fails), and a mismatch from an unfed
@@ -142,7 +147,7 @@ harp.pluck -> out.in : 0.45     # inside -> outside: straight sum of voices
 ```
 
 `name = voice { notes: <module> }` stamps every `name.<member>` declaration
-once per voice, as `name.<member>#i` (`#` starts a comment in source, so
+once per voice, as `name.<member>#i`, counting from 0 (`#` starts a comment in source, so
 instance names never collide with user names; `watch` shows `harp.osc#2`
 like any node). A mistake in a member is reported once, under the name you
 wrote. Voice count `n` is inherited from the module bound by
@@ -150,8 +155,10 @@ wrote. Voice count `n` is inherited from the module bound by
 (`gate1..N`; `voct`/`vel` follow the same convention — validation keys on
 `gate1`); an
 explicit `n:` on the `voice` block must match or it is a compile error.
+A `tracker` has the banks but no count, so a group bound to one gets a single
+voice.
 Without `notes:`, `bed = voice { n: 8 }` is eight copies of its members and
-nothing else: no bank, no gate to hold open.
+nothing else: no bank, no gate to hold open. `n` is a whole number, `1..16`.
 
 The copies are identical and run in step until a cable tells them apart.
 `<group>.spread`, read inside the group, is a constant per voice, evenly spaced
@@ -177,8 +184,8 @@ The depth that spaces `n` copies evenly around the cycle is `(n - 1) / (2 * n)`:
 land on the same phase.
 
 Each voice draws its own randomness: a member with a `seed` keeps it in voice
-1 and gets a different one, fixed by that seed, in each other voice. `piano`
-is the exception, since its seed builds the instrument.
+`#0` and gets a different one, fixed by that seed, in each other voice. `piano`
+and `guitar` are the exceptions: every voice keeps the seed as written.
 
 Cable resolution depends on where each endpoint lives:
 
@@ -194,6 +201,9 @@ Cable resolution depends on where each endpoint lives:
 4. **inside -> outside**: the outside port receives the straight sum of all
    instances. No hidden `1/n` normalization — gain staging is the author's
    job via cable depth, same as every other sum in the DSL.
+5. **one group -> another group**: every voice of the first feeds every voice
+   of the second, so each receives the sum. To keep voices separate, put both
+   members in one group.
 
 A mono gate/voct stream (a sequencer, `stepseq`, `turing.bit1..8`, …) can only
 express one held note at a time, so this is strum polyphony: each trigger
@@ -264,16 +274,18 @@ they are declared) — nest with file-based `sub { file: ... }` instead.
 ### `param`
 
 `tune = param { default: F1 }` — a subpatch parameter (config `default:`
-required). Referenced by bare name in any config value, as a constant cable
+required, and it cannot name another param). Referenced by bare name as any
+value in `{}` or inside an array, as a constant cable
 source (`tune -> osc.v_oct`), or as a cable depth (`a -> b.in : tune`).
 Where a config takes a word (`mode: soft`), its own words win over a param of
 the same name.
 Instantiation overrides replace the default before the body compiles; a
 `param` is a compile-time value, not a signal. `file` and `def` cannot be
-param names: in a `sub`'s braces they name the subpatch itself.
+param names: in a `sub`'s braces they name the subpatch itself. Where the
+default carries a unit, an override is a number, and any unit on it must fit.
 
 A param may hold a path, for the `file:` of a `sub`, `tracker`, `sampler`,
-`grains` or `plugin` in the body. **A path starts at the file it was typed
+`grains`, `place`, `stage` or `plugin` in the body. **A path starts at the file it was typed
 in**, however many subs pass it on: one given by a patch is relative to the
 patch, a `default:` is relative to the `.sub` declaring it. When there is
 no such file but there is one beside the `.sub` whose module reads it (where
@@ -286,15 +298,16 @@ A `rec`'s `file:` is an output, and starts in the working directory.
 read when no outside cable feeds the port — rule 4, nothing implicit
 beyond the declaration). Inside the body it is a source
 (`trig -> env.trig`); outside, a destination (`clk -> k.trig`). Multiple
-outside cables sum; depths multiply through the splice.
+outside cables sum; depths multiply through the splice. An input cannot be
+cabled straight to an `output`: put a module (a `vca`) between them.
 
 ### `output`
 
 `main = output {}` — a subpatch output port. Inside, a destination
 (`amp -> main.in`); outside, a source (`k.main -> mix.in1`). The first
 declared output is the instance's default (`k -> mix.in1`). Declaring
-`param`/`input`/`output` makes the file a subpatch: it cannot reference
-`out` outside a `demo.*` section, and compiled directly it plays as an
+`param`/`input`/`output` makes the file a subpatch, a `.patch` included: it
+cannot reference `out` outside a `demo.*` section, and compiled directly it plays as an
 implicit instantiation with defaults — `demo.*` declarations (with
 `demo.out` as the device sink) run only then, so every `.sub` can audition
 itself: `mise run play -- patches/lib/kick.sub`. A constant cabled into one of

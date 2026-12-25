@@ -79,7 +79,7 @@ size_t RtRunner::deliver_due_midi(uint64_t now_ns, size_t from, size_t frames) {
   TimedMidi m;
   for (size_t n = 0; n < kMidiRing && midi_ring_.try_peek(m); ++n) {
     const uint64_t ahead = m.at_ns > now_ns ? m.at_ns - now_ns : 0;
-    const auto due = static_cast<size_t>(ahead > 1'000'000'000u ? 0.0
+    const auto due = static_cast<size_t>(ahead > 1000000000u ? 0.0
         : static_cast<double>(ahead) * rate_ * 1e-9 + 0.5);  // nearest frame
     if (due > from) return std::min(frames, due - from);
     midi_ring_.try_pop(m);
@@ -90,30 +90,35 @@ size_t RtRunner::deliver_due_midi(uint64_t now_ns, size_t from, size_t frames) {
 
 // Runs the callback in segments split at kMaxBlock and at each MIDI event's
 // frame, so an event lands exactly where it was stamped.
-void RtRunner::render(float* l, float* r, size_t frames, uint64_t now_ns) {
+void RtRunner::render(float* const* out, size_t channels, size_t frames, uint64_t now_ns) {
+  std::array<float*, dsp::kMaxChannels> at{};
+  channels = std::min(channels, at.size());
   size_t done = 0;
   do {
     drain_commands();
     size_t n = std::min(frames - done, kMaxBlock);
     if (current_) n = deliver_due_midi(now_ns, done, n);
-    render_block(l + done, r + done, n);
+    for (size_t c = 0; c < channels; ++c) at[c] = out[c] + done;
+    render_block(at.data(), channels, n);
     done += n;
   } while (done < frames);
 }
 
-void RtRunner::render_block(float* l, float* r, size_t frames) {
+void RtRunner::render_block(float* const* out, size_t channels, size_t frames) {
   if (!current_) {
-    std::fill(l, l + frames, 0.0f);
-    std::fill(r, r + frames, 0.0f);
-    peak_l_.store(0.0f, std::memory_order_release);
-    peak_r_.store(0.0f, std::memory_order_release);
+    for (size_t c = 0; c < channels; ++c) {
+      std::fill_n(out[c], frames, 0.0f);
+      peak_[c].store(0.0f, std::memory_order_release);
+    }
     return;
   }
 
   drain_audio_in();  // current_ is non-null here (checked above)
-  current_->process(l, r, frames);
+  current_->process(out, channels, frames);
   if (old_) {
-    old_->process(scratch_l_.data(), scratch_r_.data(), frames);
+    std::array<float*, dsp::kMaxChannels> fading{};
+    for (size_t c = 0; c < channels; ++c) fading[c] = scratch_[c].data();
+    old_->process(fading.data(), channels, frames);
     for (size_t i = 0; i < frames; ++i) {
       const size_t p = fade_pos_ + i;
       const float t = p >= fade_samples_
@@ -121,8 +126,7 @@ void RtRunner::render_block(float* l, float* r, size_t frames) {
           : static_cast<float>(p) / static_cast<float>(fade_samples_);
       // Migrated graphs are often identical or strongly correlated. A linear
       // fade preserves their gain and the float headroom of each graph.
-      l[i] = l[i] * t + scratch_l_[i] * (1.0f - t);
-      r[i] = r[i] * t + scratch_r_[i] * (1.0f - t);
+      for (size_t c = 0; c < channels; ++c) out[c][i] = out[c][i] * t + fading[c][i] * (1.0f - t);
     }
     fade_pos_ += frames;
     // Fade done: retire. With the queue full, old_ lingers at zero gain and
@@ -130,16 +134,13 @@ void RtRunner::render_block(float* l, float* r, size_t frames) {
     if (fade_pos_ >= fade_samples_ && retired_.try_push(old_)) old_ = nullptr;
   }
 
-  float pk_l = 0.0f, pk_r = 0.0f;
-  for (size_t i = 0; i < frames; ++i) {
-    pk_l = std::max(pk_l, std::abs(l[i]));
-    pk_r = std::max(pk_r, std::abs(r[i]));
-  }
   const float release = 3.0f * static_cast<float>(frames) / static_cast<float>(rate_);
-  env_l_ = std::max(pk_l, env_l_ - release);
-  env_r_ = std::max(pk_r, env_r_ - release);
-  peak_l_.store(env_l_, std::memory_order_release);
-  peak_r_.store(env_r_, std::memory_order_release);
+  for (size_t c = 0; c < channels; ++c) {
+    float pk = 0.0f;
+    for (size_t i = 0; i < frames; ++i) pk = std::max(pk, std::abs(out[c][i]));
+    env_[c] = std::max(pk, env_[c] - release);
+    peak_[c].store(env_[c], std::memory_order_release);
+  }
 
   if (watch_node_ != kWatchOff)
     watch_.try_push(current_->output_value(watch_node_, watch_slot_));

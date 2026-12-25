@@ -1,0 +1,46 @@
+# A palm-muted riff through the amp kit: three strings, summed as one guitar,
+# a gate and a pedal, the high-gain head, then a miked 4x12.
+# `lib/metal-amp.sub` is itself only `tube`s, a `tonestack` and a `poweramp`;
+# open it to rewire the amp.
+clk = clock { bpm: 600 }        # sixteenths at 150
+riff = stepseq { steps: [E2v, E2v, E2v, E2v, E2v, G2v, E2v, E2v, A2v, E2v, E2v, Bb2v, E2v, A2v, G2v, E2v],
+                 vels:  [.6, .6,  1, .6, .6,  1, .6, .6,  1, .6, .6,   1, .6,  1,  1, .6] }
+clk -> riff.clock
+
+# Root, fifth, octave. `vel` .6 is a chug: damped, and the fifth stays out.
+root  = string { seed: 3, damping: 0, brightness: 0.55, position: 0.15 }
+fifth = string { seed: 5, damping: 0, brightness: 0.55, position: 0.15 }
+high  = string { seed: 9, damping: 0, brightness: 0.55, position: 0.15 }
+riff.cv -> root.v_oct
+riff.cv -> fifth.v_oct
+riff.cv -> high.v_oct
+0.58333 -> fifth.v_oct
+1 -> high.v_oct
+riff.gate -> root.strike
+riff.gate -> fifth.strike
+riff.gate -> high.strike
+open = math { op: add, b: -0.6 }
+riff.vel -> open.a
+hold = math { op: mult, b: 1 }  # 0 on a chug, 0.4 on a chord
+open -> hold.a
+0.2 -> root.damping
+0.2 -> fifth.damping
+0.2 -> high.damping
+hold -> root.damping : 1.4
+hold -> fifth.damping : 1.4
+hold -> high.damping : 1.4
+chord = vca { gain: 0 }
+fifth -> chord.in
+high -> chord.in
+hold -> chord.cv : 2.5
+
+noise_gate = gate { threshold: -45, release: 60ms }
+root -> noise_gate.in_l : 0.35
+chord -> noise_gate.in_l : 0.35
+pedal = overdrive { model: midhump, drive: 0.15, tone: 0.3, level: 0.6 }
+amp = sub { file: "lib/metal-amp.sub", depth: 0.8, presence: 0.2 }
+cab = sub { file: "lib/cab-4x12.sub" }
+noise_gate.out_l -> pedal.in
+pedal -> amp.in
+amp -> cab.in
+cab -> out.in : 0.5

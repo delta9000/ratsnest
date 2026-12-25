@@ -3,7 +3,7 @@
 # The string is a ~12 ms noise burst (exp fall, 36 ms to -60 dB) ringing a
 # tuned feedback delay; the quantized melody drives the delay's v_oct pitch
 # input so it stays in tune.
-# Two echo delays are hand-tuned to the tempo (no clock-sync module yet):
+# Two echo delays are set by hand to the tempo (the `tempo` module can compute these):
 #   250 ms = a dotted eighth at 180 BPM -- gallops against the quarter plucks
 #   1 s    = three beats -- a slow polyrhythmic wash that laps the bar line
 # A soft kick and offbeat-accented hats anchor the grid, and the kick

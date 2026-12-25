@@ -34,6 +34,8 @@ root -> key.root                 # a quant's root moves per section
 hats -> hat_coin.prob            # hat density per section
 ```
 
+`key` (a `quant`) and `hat_coin` (a `bern`) stand for modules in your patch.
+
 `mode: addr` is required: the default mode steps on a clock and ignores the
 address. Use `fade: 0` for anything carrying pitch or gates, so the change is
 instant; leave the default short fade on audio and levels. One `switch` holds
@@ -50,11 +52,12 @@ mise run play -- patches/keepsake.patch
 
 Edit the `scene` line and save:
 
-- `request: 2` queues section 2 for the next bar. Another request replaces
-  it; `request: -1` cancels.
+- `request: 2` queues section 2 for the next bar. Sections count from 0, so
+  that is the third. Another request replaces it; `request: -1` cancels.
 - `hold: 1` repeats the current section instead of moving on.
-- A rising edge on `launch` restarts the requested section, even the current
-  one.
+- `launch: 1` queues the section in `request` again, even the current one. Use
+  it to return to a section you already requested, since saving the same
+  `request` twice does nothing. Set it back to 0 before the next launch.
 
 Requests and holds jump rather than glide on reload, and the scene keeps its
 place across every save, so you can rework a section's sound while the piece
@@ -66,5 +69,6 @@ runs.
 mise run render -- patches/keepsake.patch -d 40 --stats 9.6 -o keepsake.wav
 ```
 
-Offline, the form plays straight through. Set the stats window to a
-section's length to read each section's level on its own line.
+Offline, the form plays straight through. Four bars at 100 BPM last 9.6 s, so
+here the 4, 8 and 4 bar sections read as one, two and one lines. The fifth line
+is the form starting again.

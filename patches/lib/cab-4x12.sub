@@ -1,0 +1,66 @@
+# cab-4x12.sub -- a miked guitar cabinet fitted to a real one, for metal and
+# anything else that needs weight and bite. Mono in, mono out, last in the
+# chain after the amp.
+#
+#   amp = sub { file: "lib/metal-amp.sub" }
+#   cab = sub { file: "lib/cab-4x12.sub" }
+#   amp -> cab.in
+#   cab -> gtr_s.in
+#
+# Against `cabinet.sub`, which is drawn from data sheets: 10 dB of low-end
+# thump at 100-200 Hz, a 9 dB peak at 3-5 kHz, and a cliff above 6 kHz.
+#
+# Fitted to the difference between captures of the same amp with and without
+# its cabinet (four pairs, which agree within 0.3 dB; docs/attribution.md).
+# The fit is 1.1 dB rms from 60 Hz to 6 kHz. The capture does not name the
+# cabinet or the mic. It is linear: no speaker breakup, no room.
+#
+# Params, in dB around the real cabinet:
+#   thump   the 100 Hz resonance; -4 for tight, down-tuned riffs
+#   edge    the 3.3 kHz bite, as if moving the mic; -4 is duller, off center
+
+thump = param { default: 0 }
+edge  = param { default: 0 }
+
+in   = input {}
+main = output {}
+
+box = eq { hp_freq: 120hz, lp_freq: 10khz,
+           mid1_freq: 99hz, mid1_gain: 4.9, mid1_q: 1.53,
+           mid2_freq: 149hz, mid2_gain: 9.8, mid2_q: 0.56 }
+cone = eq { lp_freq: 10khz,
+            mid1_freq: 3290hz, mid1_gain: 12.4, mid1_q: 1.1,
+            mid2_freq: 1558hz, mid2_gain: -4.6, mid2_q: 1.57 }
+breakup = eq { lp_freq: 11.5khz,
+               mid1_freq: 4935hz, mid1_gain: 8.7, mid1_q: 9.24,
+               mid2_freq: 6331hz, mid2_gain: 15.5, mid2_q: 3.05 }
+cliff = eq { lp_freq: 11.5khz,
+             mid1_freq: 6945hz, mid1_gain: -18.3, mid1_q: 7.64,
+             mid2_freq: 8066hz, mid2_gain: -24, mid2_q: 1.7 }
+thump -> box.mid1_gain
+edge  -> cone.mid1_gain
+
+in -> box.in_l
+box.out_l -> cone.in_l
+cone.out_l -> breakup.in_l
+breakup.out_l -> cliff.in_l
+cliff.out_l -> main.in : 0.5
+
+# Audition: a power-chord riff through a distortion pedal.
+# `mise run play -- patches/lib/cab-4x12.sub`
+demo.clk = clock { bpm: 560 }
+demo.riff = stepseq { steps: [E2v, E2v, G2v, E2v, E2v, A2v, E2v, Bb2v, A2v, G2v],
+                      lens:  [1, 1, 2, 1, 1, 2, 1, 1, 2, 4] }
+demo.clk -> demo.riff.clock
+demo.low = string { seed: 3, damping: 0.6, position: 0.15 }
+demo.fifth = string { seed: 5, damping: 0.6, position: 0.15 }
+demo.riff.cv -> demo.low.v_oct
+demo.riff.cv -> demo.fifth.v_oct
+0.58333 -> demo.fifth.v_oct
+demo.riff.gate -> demo.low.strike
+demo.riff.gate -> demo.fifth.strike
+demo.dirt = overdrive { model: hardclip, drive: 0.6 }
+demo.low -> demo.dirt.in : 0.5
+demo.fifth -> demo.dirt.in : 0.5
+demo.dirt -> in : 0.5
+main -> demo.out.in : 0.5

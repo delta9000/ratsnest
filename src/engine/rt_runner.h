@@ -56,8 +56,7 @@ class RtRunner {
   size_t command_capacity() const { return commands_.write_available(); }
   bool push(const Command& c) { return commands_.try_push(c); }
   bool try_retire(Engine*& e) { return retired_.try_pop(e); }
-  float peak_l() const { return peak_l_.load(std::memory_order_acquire); }
-  float peak_r() const { return peak_r_.load(std::memory_order_acquire); }
+  float peak(size_t channel) const { return peak_[channel].load(std::memory_order_acquire); }
   bool try_watch_value(float& v) { return watch_.try_pop(v); }
 
   // Producer side of the MIDI ring: lock-free, allocation-free. Called from
@@ -88,13 +87,17 @@ class RtRunner {
   // now_ns: CLOCK_MONOTONIC time of the block's first frame, 0 if unknown.
   // A MIDI event lands on the frame its at_ns falls on, so notes keep the
   // spacing they were played with instead of snapping to block starts.
-  void render(float* l, float* r, size_t frames, uint64_t now_ns = 0);
+  void render(float* const* out, size_t channels, size_t frames, uint64_t now_ns = 0);
+  void render(float* l, float* r, size_t frames, uint64_t now_ns = 0) {
+    float* const out[] = {l, r};
+    render(out, 2, frames, now_ns);
+  }
 
  private:
   void drain_commands();
   void drain_audio_in();
   size_t deliver_due_midi(uint64_t now_ns, size_t from, size_t frames);
-  void render_block(float* l, float* r, size_t frames);
+  void render_block(float* const* out, size_t channels, size_t frames);
 
   double rate_;
   size_t glide_samples_;  // 20ms
@@ -108,9 +111,9 @@ class RtRunner {
   Engine* old_ = nullptr;  // non-null while crossfading or awaiting retire room
   size_t fade_pos_ = 0;
   uint32_t watch_node_ = kWatchOff, watch_slot_ = 0;
-  std::atomic<float> peak_l_{0.0f}, peak_r_{0.0f};
-  float env_l_ = 0.0f, env_r_ = 0.0f;
-  std::array<float, kMaxBlock> scratch_l_{}, scratch_r_{};
+  std::array<std::atomic<float>, dsp::kMaxChannels> peak_{};
+  std::array<float, dsp::kMaxChannels> env_{};
+  std::array<std::array<float, kMaxBlock>, dsp::kMaxChannels> scratch_{};
 };
 
 }  // namespace ms::engine

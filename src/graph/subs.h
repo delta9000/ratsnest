@@ -54,11 +54,16 @@ void embed_tracker_files(dsl::PatchAst& ast, const std::string& patch_dir,
                          const FileReader& read, std::vector<std::string>& files,
                          Diags& errors, Diags& warnings);
 
+// Mistakes that compile, in the patch's own statements (not its subs'): a
+// module nothing reads, an effect nothing feeds, a player with no file, a
+// cable written twice, notes in the wrong unit. See graph/lint.cpp.
+void warn_written(const dsl::PatchAst& ast, const SubOutputs& subs, Diags& warnings);
+
 // Patch text to graph: parse, expand subpatches against the patch file's
 // directory, compile. `ast` keeps the expanded patch for a second compile;
 // `files` lists the subpatch and tracker files it names, whether or not they
-// could be read. Errors are in compiled.errors; `warnings` are the trackers'
-// and cables an input at its maximum would clamp away.
+// could be read. Errors are in compiled.errors; `warnings` are the trackers',
+// cables an input at its maximum would clamp away, and warn_written's.
 // `seed` 1..kMaxSeed moves every random stream in the patch on together, for
 // another take of the same piece; 0 plays the seeds as written.
 constexpr int kMaxSeed = 9999;

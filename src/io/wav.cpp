@@ -26,32 +26,52 @@ bool tag_eq(const uint8_t* p, const char* t) {
   return p[0] == static_cast<uint8_t>(t[0]) && p[1] == static_cast<uint8_t>(t[1]) &&
          p[2] == static_cast<uint8_t>(t[2]) && p[3] == static_cast<uint8_t>(t[3]);
 }
-// Writes a canonical 44-byte header for `format` (1 = PCM, 3 = float).
+// Everything before the samples, for `format` (1 = PCM, 3 = float): canonical
+// 44 bytes, or 68 with WAVE_FORMAT_EXTENSIBLE past two channels.
+constexpr uint32_t kPlain = 16, kExtensible = 40;
+uint32_t fmt_bytes(int channels) { return channels > 2 ? kExtensible : kPlain; }
 void put_header(std::FILE* f, uint16_t format, uint16_t ch, int rate, uint16_t bits,
                 uint32_t data_bytes) {
   const uint16_t block = static_cast<uint16_t>(ch * (bits / 8));
   std::fwrite("RIFF", 1, 4, f);
-  put_u32(f, 36 + data_bytes);
+  put_u32(f, 20 + fmt_bytes(ch) + data_bytes);
   std::fwrite("WAVE", 1, 4, f);
   std::fwrite("fmt ", 1, 4, f);
-  put_u32(f, 16);
-  put_u16(f, format);
+  put_u32(f, fmt_bytes(ch));
+  put_u16(f, ch > 2 ? 0xFFFE : format);
   put_u16(f, ch);
   put_u32(f, static_cast<uint32_t>(rate));
   put_u32(f, static_cast<uint32_t>(rate) * block);
   put_u16(f, block);
   put_u16(f, bits);
+  if (ch > 2) {
+    put_u16(f, 22);
+    put_u16(f, bits);
+    put_u32(f, wave_channel_mask(ch));
+    put_u16(f, format);  // the SubFormat GUID starts with the format code
+    std::fwrite("\x00\x00\x00\x00\x10\x00\x80\x00\x00\xAA\x00\x38\x9B\x71", 1, 14, f);
+  }
   std::fwrite("data", 1, 4, f);
   put_u32(f, data_bytes);
 }
 
 }  // namespace
 
+uint32_t wave_channel_mask(size_t channels) {
+  switch (channels) {
+    case 2: return 0x3;
+    case 4: return 0x33;
+    case 6: return 0x3F;
+    case 8: return 0x63F;
+    default: return 0;
+  }
+}
+
 bool write_wav_header(std::FILE* f, size_t frames, int channels, int rate, int bits) {
   if (bits != 16 && bits != 24 && bits != 32) return false;
   if (channels < 1 || channels > UINT16_MAX / 4 || rate < 1) return false;
   const auto block = static_cast<unsigned>(channels * (bits / 8));
-  if (static_cast<unsigned>(rate) > UINT32_MAX / block || frames > (UINT32_MAX - 36u) / block)
+  if (static_cast<unsigned>(rate) > UINT32_MAX / block || frames > (UINT32_MAX - 20u - fmt_bytes(channels)) / block)
     return false;
   put_header(f, bits == 32 ? 3 : 1, static_cast<uint16_t>(channels), rate,
              static_cast<uint16_t>(bits), static_cast<uint32_t>(frames * block));

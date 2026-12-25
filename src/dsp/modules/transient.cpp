@@ -6,7 +6,7 @@
 
 // Transient shaper by differential envelopes: a fast and a slow follower
 // disagree at an onset (attack) and in a decay (sustain); the gap, in dB,
-// scales the gain. Concept-generic; see docs/attribution.md.
+// scales the gain. Concept-inspired; see docs/attribution.md.
 
 namespace ms::dsp {
 namespace {

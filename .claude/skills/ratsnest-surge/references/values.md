@@ -14,7 +14,7 @@ All `p1`..`p8` inputs are Surge's normalized 0..1. Confirm any value with
 | 0.485 | 523 (default) |
 | 0.50 | 587 |
 | 0.60 | 1245 |
-| 0.68 | 3300 |
+| 0.68 | 2270 |
 
 A native filter in the same units: `lane -> ladder.v_oct : 10.83` with
 `cutoff: 13.75`.
@@ -41,7 +41,7 @@ drum and resonator engines.
 
 Chords' "Type" picks the chord along 0..1. `engine-room.trk` uses sus4 .2,
 m .3, m7 .4, m9 .5, m11 .6, 6/9 .7, maj9 .8 and maj7 .9, which assumes
-Plaits' chord order. That mapping is **unverified**: pitch-check it before
+the original engine's chord order. That mapping is **unverified**: pitch-check it before
 you rely on a specific chord.
 
 ## FX types ("FX A1 FX Type=...")

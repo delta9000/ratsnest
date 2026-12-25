@@ -5,14 +5,16 @@ informed by the software below and remain subject to their original notices.
 Paper and algorithm acknowledgements that do not involve copied software are
 listed in `docs/attribution.md`.
 
-## Mutable Instruments Rings and stmlib — MIT
+## Mutable Instruments Rings, Clouds and stmlib — MIT
 
-Applies to `src/dsp/resonate.h`, `src/dsp/modules/modal.cpp`, and
-`src/dsp/modules/string.cpp`.
+Rings and stmlib apply to `src/dsp/resonate.h`, `src/dsp/modules/modal.cpp`,
+and `src/dsp/modules/string.cpp`; Clouds applies to
+`src/dsp/modules/grains.cpp`.
 
-### Rings
+### Rings and Clouds
 
-Copyright 2015 Emilie Gillet.
+Copyright 2015 Emilie Gillet (Rings).
+Copyright 2014 Emilie Gillet (Clouds).
 
 Author: Emilie Gillet (emilie.o.gillet@gmail.com)
 
@@ -428,3 +430,82 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Emscripten and musl — MIT
+
+Applies only to the browser compiler (`web/`), whose published JavaScript and
+WebAssembly include Emscripten 4.0.23's runtime and parts of the musl C
+library. They also include parts of LLVM's libc++ and compiler-rt, under the
+Apache License 2.0 with LLVM Exceptions
+(<https://llvm.org/LICENSE.txt>). None of these is vendored.
+
+Copyright (c) 2010-2014 Emscripten authors
+(<https://github.com/emscripten-core/emscripten/blob/4.0.23/AUTHORS>).
+Copyright © 2005-2020 Rich Felker, et al. (musl)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+## MIT KEMAR HRTF measurements — free use, citation requested
+
+`src/dsp/hrtf_table.inc` is computed from these measurements by
+`tools/hrtf.py` (what was changed: `docs/attribution.md`).
+
+> This HRTF data is Copyright 1994 by the MIT Media Lab. It is provided
+> without any usage restrictions.
+
+The authors ask to be cited when the data is used for research or commercial
+applications: Bill Gardner and Keith Martin, "HRTF Measurements of a KEMAR
+Dummy-Head Microphone", MIT Media Lab Perceptual Computing Technical Report
+#280, May 1994. Terms: https://sound.media.mit.edu/resources/KEMAR/hrtfdoc.txt
+
+## University of Iowa Musical Instrument Samples — free use
+
+Applies to `src/dsp/guitar_nylon.inc`, network weights fitted to these
+recordings. No audio from the set is included. The collection's page
+(<https://theremin.music.uiowa.edu/MIS.html>) states:
+
+> The University of Iowa Musical Instrument Samples (MIS) are created by
+> Lawrence Fritts, Director of the Electronic Music Studios and Professor of
+> Composition at the University of Iowa. Since 1997, these recordings have been
+> freely available on this website and may be downloaded and used for any
+> projects, without restrictions.
+
+## Meta Open Sound, Meta Steel Guitar — CC0 1.0
+
+Applies to `src/dsp/guitar_steel.inc`, network weights fitted to these
+recordings. No audio from the set is included. The set is dedicated to the
+public domain under Creative Commons CC0 1.0 Universal
+(<https://github.com/facebookincubator/Meta-open-sound>,
+<https://creativecommons.org/publicdomain/zero/1.0/>).
+
+## Black And Green Guitars — CC0 1.0
+
+Applies to `src/dsp/guitar_electric.inc`, network weights fitted to these
+recordings by Brian Wood, published by Karoryfer Lecolds. No audio from the set
+is included. Public domain under Creative Commons CC0 1.0 Universal
+(<https://github.com/sfzinstruments/karoryfer.black-and-green-guitars>).
+
+## Guitar-TECHS — CC BY 4.0
+
+Applies to `src/dsp/guitar_electric.inc`, network weights fitted in part to this
+dataset's direct-input single notes and palm mutes (player 1). No audio from it
+is included; `docs/attribution.md` says what was done with it. By Hegel Emmanuel
+Pedroza Villalobos, Termeh Taheri, Wallace Abreu, Ryan Corey and Iran R. Roman
+(<https://zenodo.org/records/14963133>), under Creative Commons Attribution 4.0
+International (<https://creativecommons.org/licenses/by/4.0/>).

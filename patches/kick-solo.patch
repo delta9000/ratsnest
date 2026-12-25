@@ -1,5 +1,5 @@
 # Solo kick for auditioning — steady quarter notes at 120 BPM.
-# Identical design to the kick in power-metal.patch.
+# The power-metal.patch kick, tuned lower with a shorter body and less click.
 clk = clock { bpm: 120 }
 
 # Body: sine that thuds short, with a near-instant pitch collapse (a click,

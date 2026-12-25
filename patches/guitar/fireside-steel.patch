@@ -1,0 +1,47 @@
+# fireside-steel -- the same tune on steel strings, a brighter guitar with a pick.
+clk = clock { bpm: 336 }   # sixteenths at 84 BPM
+trk = tracker { file: "fireside.trk" }
+clk -> trk.clock
+g6 = guitar { strings: steel, string: 6, release: 0.9s }
+trk.s6.gate -> g6.gate
+trk.s6.voct -> g6.voct
+trk.s6.vel -> g6.vel
+g5 = guitar { strings: steel, string: 5, release: 0.9s }
+trk.s5.gate -> g5.gate
+trk.s5.voct -> g5.voct
+trk.s5.vel -> g5.vel
+g4 = guitar { strings: steel, string: 4, release: 0.9s }
+trk.s4.gate -> g4.gate
+trk.s4.voct -> g4.voct
+trk.s4.vel -> g4.vel
+g3 = guitar { strings: steel, string: 3, release: 0.9s }
+trk.s3.gate -> g3.gate
+trk.s3.voct -> g3.voct
+trk.s3.vel -> g3.vel
+g2 = guitar { strings: steel, string: 2, release: 0.9s }
+trk.s2.gate -> g2.gate
+trk.s2.voct -> g2.voct
+trk.s2.vel -> g2.vel
+g1 = guitar { strings: steel, string: 1, release: 0.9s }
+trk.s1.gate -> g1.gate
+trk.s1.voct -> g1.voct
+trk.s1.vel -> g1.vel
+
+room = reverb { model: hall, size: 0.45, decay: 0.45, mix: 0.2, predelay: 0.008s }
+g6 -> room.in_l : 0.77
+g6 -> room.in_r : 0.92
+g5 -> room.in_l : 0.80
+g5 -> room.in_r : 0.89
+g4 -> room.in_l : 0.83
+g4 -> room.in_r : 0.86
+g3 -> room.in_l : 0.86
+g3 -> room.in_r : 0.83
+g2 -> room.in_l : 0.89
+g2 -> room.in_r : 0.80
+g1 -> room.in_l : 0.92
+g1 -> room.in_r : 0.77
+bus = limiter { threshold: -1 }
+room.out_l -> bus.in_l : 1.4
+room.out_r -> bus.in_r : 1.4
+bus.out_l -> out.left
+bus.out_r -> out.right

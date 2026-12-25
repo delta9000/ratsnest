@@ -29,6 +29,10 @@ struct ConfigInfo {
   ConfigKind kind = ConfigKind::Number;
   double def = 0.0;  // a Number config's default, where code outside the module needs it
   bool per_voice = true;  // a `seed`: each voice of a group draws its own stream
+  const char* const* old_vals = nullptr;  // former names, in enum_vals' order: they load, but are never listed
+
+  // The current name of enum value `v`, which may be an old one; else null.
+  const char* enum_name(std::string_view v) const;
 };
 struct OutputInfo { const char* name; };
 
@@ -107,6 +111,10 @@ struct ModuleInfo {
   int output_index(std::string_view name) const;
   const ConfigInfo* config(std::string_view name) const;
 };
+
+// The `out` module's channels: input `ch1` is number kFirstChannel, and its
+// outputs are the channels in order.
+inline constexpr size_t kMaxChannels = 16, kFirstChannel = 4;
 
 const ModuleInfo* find_module(std::string_view type);
 std::span<const ModuleInfo* const> all_modules();

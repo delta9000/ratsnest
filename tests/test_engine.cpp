@@ -82,7 +82,8 @@ TEST_CASE("device boundary contains overload and non-finite samples") {
 TEST_CASE("audio device safety clamps and sanitizes its final buffers") {
   float l[4] = {2.0f, -2.0f, NAN, 0.5f};
   float r[4] = {-4.0f, 4.0f, INFINITY, -0.5f};
-  engine::clamp_device_buffer(l, r, 4);
+  engine::clamp_device_buffer(l, 4);
+  engine::clamp_device_buffer(r, 4);
   CHECK(l[0] == 1.0f);
   CHECK(l[1] == -1.0f);
   CHECK(l[2] == 0.0f);

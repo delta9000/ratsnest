@@ -19,10 +19,14 @@ working patch that matches a file in `patches/tutorial/`.
 4. [A patch that plays itself](tutorials/04-a-patch-that-plays-itself.md):
    mutating melodies, chance, seeds, slow drift.
 
+Only want to see how a score drives a patch?
+[Your first tracker song](first-tracker-song.md) is two notes in one bar,
+rendered and measured, without the other tutorials.
+
 ## How-to guides
 
-- [Render and measure a patch](how-to/render-and-measure.md): takes, stats,
-  taps, MIDI files, other sample rates.
+- [Render and measure a patch](how-to/render-and-measure.md): takes, whole
+  songs, seamless loops, stats, taps, MIDI files, other sample rates.
 - [Play a patch live and edit it while it runs](how-to/play-live.md):
   hot-reload, watching values, outside audio, recording a take.
 - [Play from a MIDI keyboard](how-to/play-a-midi-keyboard.md): mono and
@@ -30,6 +34,9 @@ working patch that matches a file in `patches/tutorial/`.
 - [Arrange and mix a song](how-to/arrange-and-mix-a-song.md): a form
   tracker for section levels, channel strips, kick ducking, sends, a keyed
   master.
+- [Place sounds around you](how-to/place-sounds-around-you.md): 3D sound on
+  headphones, close to the ear, a whole mix on a stage, your own ears, any
+  set of speakers.
 - [Perform a piece in scenes](how-to/perform-with-scenes.md): sections you
   jump between live, on the bar.
 - [Write a subpatch](how-to/write-a-subpatch.md): turn a voice into a
@@ -42,6 +49,8 @@ working patch that matches a file in `patches/tutorial/`.
   banks.
 - [Recipes](how-to/recipes.md): flanger, sidechain ducking, multiband
   compression, sympathetic strings, guitar pedals, song buses and more.
+- [Build or serve the browser compiler](../web/README.md): the WebAssembly
+  version at [delta9000.github.io/ratsnest](https://delta9000.github.io/ratsnest/).
 - [Add a module or change the engine](how-to/add-a-module.md): the
   contributor checklist.
 
@@ -51,7 +60,8 @@ working patch that matches a file in `patches/tutorial/`.
   units, note names, voice groups, subpatches.
 - [Modules](reference/modules.md): every module's ports, configs and
   behavior.
-- [Tracker file format](reference/tracker-format.md): the `.trk` song format.
+- [Tracker file format](reference/tracker-format.md): the `.trk` song format,
+  with a [cheat sheet](reference/tracker-format.md#cheat-sheet).
 - [Subpatch library](reference/subpatch-library.md): the voices and buses in
   `patches/lib/`.
 - [Command line](reference/cli.md): `check`, `render`, `play`, `describe`,
@@ -70,6 +80,8 @@ working patch that matches a file in `patches/tutorial/`.
   expansion, the graph, hot-reload, the audio thread.
 - [Sound quality](explanation/audio-quality.md): headroom, true peak,
   aliasing, sample-rate independence, the render baseline.
+- [Spatial sound](explanation/spatial.md): how a direction and a distance
+  become two ear signals, and what the model leaves out.
 - [The tracker](explanation/tracker.md): why songs live in a `.trk` file.
 - [Patch craft](explanation/patch-craft.md): hard-won lessons about patches
   that measure well and sound wrong.

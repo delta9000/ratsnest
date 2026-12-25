@@ -1,5 +1,6 @@
 """Package only the example sources and their text dependencies."""
 import json
+import re
 from pathlib import Path
 
 def example(title, seconds, cue, path, *files):
@@ -7,6 +8,8 @@ def example(title, seconds, cue, path, *files):
     # Drop the native invocation and listening notes above the program.
     if path.startswith("etudes/"):
         source = source[source.index("t = transport"):]
+    # The page has no command line, so drop the native render command too.
+    source = re.sub(r"^# \./build/ratsnest render .*\n", "", source, flags=re.M)
     return dict(title=title, seconds=seconds, cue=cue,
                 files={"score.patch": source, **{
                     f: (Path("patches") / f).read_text() for f in files}})
@@ -17,5 +20,5 @@ print(json.dumps([
     example("First Light", 10, "Two saws drift past each other. Change 110.7hz to 111hz and compile again.", "first.patch"),
     example("Berlin", 32, "Three square waves count to eight. Listen for the slow changes beneath the repeating steps.", "berlin.patch"),
     example("Fifth Mirror", 84, "Twelve slots double as twelve pitches. At 62 seconds the chord plays a rhythm back.", "fifth-mirror.patch", "fifth-mirror.trk", "lib/talbot-net.sub", master),
-    example("The Other Staircase", 72, "The pitch rises as the pulses multiply. At 36 seconds, 48 pulses meet in one high E.", "other-staircase.patch", "other-staircase.trk", master)
+    example("The Other Staircase", 72, "The pitch rises as the pulses multiply. At 31 seconds, 48 pulses meet in one high E.", "other-staircase.patch", "other-staircase.trk", master)
 ]))

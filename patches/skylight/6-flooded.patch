@@ -262,7 +262,7 @@ duck_r -> tape_r.in : 0.5
 music_s = sub { file: "../lib/strip.sub", gain: 0.3 }
 tape_l -> music_s.in_l
 tape_r -> music_s.in_r
-# The tubescreamer's mid hump strips the low end off the tape, so the bass and
+# The overdrive's mid hump strips the low end off the tape, so the bass and
 # the heartbeat's fundamentals (~57 and ~46 Hz) also go round it, low-passed:
 # the floor under the water.
 floor_f = svf { cutoff: 140 }

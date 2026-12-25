@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdint>
 #include "dsp/modules.h"
+#include "dsp/util.h"
 #include "dsp/voice_bank.h"
 
 // midi: pure event -> CV with real note identity. No I/O — events arrive via
@@ -324,5 +325,9 @@ class Midi final : public Module {
 
 std::unique_ptr<Module> make() { return std::make_unique<Midi>(); }
 }  // namespace
-const ModuleInfo midi_info{"midi", {}, kCfg, kOuts, &make, /*wants_midi=*/true};
+const ModuleInfo midi_info{"midi", {}, kCfg, kOuts, &make, /*wants_midi=*/true, false,
+                           [](const Config& c) {
+                             const std::string e = count_error(c, "voices", 1, kMaxVoices);
+                             return e.empty() ? count_error(c, "channel", 0, 16) : e;
+                           }};
 }  // namespace ms::dsp

@@ -95,5 +95,6 @@ class Phaser final : public Module {
 std::unique_ptr<Module> make() { return std::make_unique<Phaser>(); }
 }  // namespace
 
-const ModuleInfo phaser_info{"phaser", kIns, kCfg, kOuts, &make};
+const ModuleInfo phaser_info{"phaser", kIns, kCfg, kOuts, &make, false, false,
+                             [](const Config& c) { return count_error(c, "stages", 2, kMaxStages); }};
 }  // namespace ms::dsp

@@ -43,9 +43,9 @@ the sound."
 one voice and a long rest. Never let two share a clock.
 
 ```text
-l1 = lfo { wave: saw, freq: 0.0498hz }    # 20.1 s
-l2 = lfo { wave: saw, freq: 0.0510hz }    # 19.6 s
-l3 = lfo { wave: saw, freq: 0.0327hz }    # 30.6 s
+l1 = lfo { wave: saw, freq: 20.1s }       # a time is the period
+l2 = lfo { wave: saw, freq: 19.6s }
+l3 = lfo { wave: saw, freq: 30.6s }
 ```
 
 Use `logic { op: cmp }` against a constant to turn each ramp into a rare gate,
@@ -60,16 +60,21 @@ if the events overlap constantly, raise the comparator thresholds.
 pitch and volume and rhythm... it's not about the sound, but the way the sound
 moves." Panning is composed and modulated exactly like cutoff.
 
-**The lens.** Patch the position before the timbre. Two `mix` channels per voice
-at opposite pans, crossfaded by an LFO; or `stereo.balance` under a slow ramp.
-The movement is the melody.
+**The lens.** Patch the position before the timbre: `stereo.balance` under a slow
+LFO, or, for headphones, `place` with its `az` on a ramp so the voice circles the
+head. `stage` does it for up to 16 parts and four or more speakers
+(`docs/how-to/place-sounds-around-you.md`). The movement is the melody.
 
 ```text
-mv = xfade { mix: 0.5 }
-voice -> mv.a
-voice -> mv.b
-orbit = lfo { wave: sine, freq: 0.043hz }
-orbit -> mv.mix : 0.5
+mv = stereo {}
+voice -> mv.in_[l, r]
+orbit = lfo { wave: sine, freq: 23s }
+orbit -> mv.balance
+
+far = place { dist: 1 }               # or: round the head, once in 31 s
+voice -> far.in
+ring = lfo { wave: saw, freq: 31s }
+ring -> far.az : 180
 ```
 
 Give each voice a different orbit period. Nothing should arrive anywhere at the
@@ -103,7 +108,7 @@ one you have.
 
 ## Alessandro Cortini — the instrument as bandmate
 
-**Method.** Music Easel patches built around a single-oscillator drone gated by
+**Method.** West-coast patches built around a single-oscillator drone gated by
 the pulser into the low-pass gate. Deliberately minimal; the instrument is "an
 empty canvas" and a collaborator, not an executor of a prior idea.
 
@@ -236,9 +241,10 @@ make my own sounds and try to break the machines."
 
 **The lens.** Find ratsnest's honest failure modes and compose with them.
 Upward `grains.pitch` aliases by design. Rich `fm` `waves` alias when pushed. A
-`delay` above feedback 1 self-oscillates. `math { op: wrap }` on audio is a
-fault that sounds like an instrument. `pulse` at `pw: 0.05` carries DC that a
-low-pass passes straight through — normally a bug, occasionally a bass.
+`delay` above feedback 1 grows and holds whatever was last played into it.
+`math { op: wrap }` on audio is a fault that sounds like an instrument. `pulse`
+at `pw: 0.05` carries DC that a low-pass passes straight through — normally a
+bug, occasionally a bass.
 
 ---
 

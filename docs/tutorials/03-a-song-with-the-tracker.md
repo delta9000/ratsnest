@@ -104,7 +104,8 @@ pattern line 16 bass
 `from harm` lets the bass's cells say `t1`, `t2` and `t3`: the root, third
 and fifth of whatever chord `harm` is playing on that row. `t1-24` is the
 root two octaves (24 semitones) down. The second value in each cell is the
-velocity, 0 to 1. `off` ends the note.
+velocity, 0 to 1. `off` ends the note. In a one-bar pattern the row number is
+enough, counted from `00`.
 
 The bass pattern is one bar long and the chords are four, so layer them.
 Change the order line to:
@@ -115,7 +116,7 @@ order chords+line*2
 
 `chords+line` plays both at once. The first pattern sets the length, and
 `line` loops inside it, so the same bar of bass plays under all four chords
-and follows each one.
+and follows each one. The `*2` repeats the whole group.
 
 In the patch, add a bass voice:
 
@@ -166,7 +167,7 @@ hat  -> out.left : 0.15
 hat  -> out.right : 0.2
 ```
 
-and add the beat to the order: `order chords+line+beat*2`.
+and add the beat to the order: `order chords+line+beat*2`. Render again.
 
 ## An arrangement
 
@@ -192,14 +193,14 @@ and listen to the form:
 mise run render -- patches/mine/first-song.patch -d song --tail 4s -o song.wav --stats 4s
 ```
 
-The `--stats` timeline shows the quiet intro for the first eight seconds and
+The `--stats` timeline shows a quieter intro for the first eight seconds and
 the song ending at forty.
 
 ## Mix and master
 
 Each part has been going straight to `out`. A finished song goes through a
-mastering chain. Replace every `-> out...` line with cables into
-`lib/master-chain.sub`:
+mastering chain. Delete all five `-> out...` cables, and add these
+lines, which send every part through `lib/master-chain.sub` instead:
 
 ```text
 master = sub { file: "../lib/master-chain.sub", key_bus: 0.3 }
@@ -223,9 +224,8 @@ soft clipper and a true-peak limiter. The compressor listens to its key
 inputs, `side_l` and `side_r`, not to the music it compresses. Cabling the
 kick there makes the whole mix dip a little on every kick, the familiar
 dance-music pump. `key_bus: 0.3` mixes some of the bus itself into the key,
-so the compressor also works in the intro, where there is no kick. With
-nothing on the key and `key_bus` at its default of 0, the compressor would
-never act.
+so a loud passage with no kick is compressed too. With nothing on the key and
+`key_bus` at its default of 0, the compressor would never act.
 
 To see it work, play the song and watch the compressor's gain reduction, in
 dB, in the status line:
@@ -234,26 +234,35 @@ dB, in the status line:
 mise run play -- patches/mine/first-song.patch --watch master.glue.gr
 ```
 
-Render it with `--stats` as before, then try raising every level into the
-master: the louder it gets, the harder the limiter works, and the true peak
-stays under 0 dBTP.
+It reads 0 through the intro, which has no kick and is too quiet to trigger
+the compressor, then jumps to about 7 on each kick.
+
+Press Ctrl-C, render it with `--stats` as before, then try raising every
+level into the master: the louder it gets, the harder the limiter works, and
+the true peak stays under 0 dBTP. Put the levels back afterwards.
 
 ## Edit it while it plays
+
+The song stops after forty seconds, and saving does not restart it. To give
+yourself time, loop it first: add `|:` before `verse*2`, and the song repeats
+from there forever.
+
+```text
+order intro |: verse*2 verse^5 verse
+```
 
 ```sh
 mise run play -- patches/mine/first-song.patch
 ```
 
 While it plays, change a chord in the `.trk` (try `F3 A3 D4` in bar 2) and
-save. The tracker reloads the file and keeps its place in the song. Change a
-velocity in the hat lane, or add `|:` before `verse` in the order line to
-loop from there forever
-(`order intro |: verse*2 verse^5 verse`).
+save. The tracker reloads the file and keeps its place in the song. Then
+change a velocity in the hat lane.
 
 ## What you have
 
-Your files should match `patches/tutorial/first-song.patch` and
-`first-song.trk`. You have:
+With those last edits undone, your files should match
+`patches/tutorial/first-song.patch` and `first-song.trk`. You have:
 
 - written chords, a bassline and drums as a `.trk` file,
 - reused one bar of bass across a progression with chord tones,

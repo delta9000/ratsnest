@@ -11,6 +11,7 @@ IEE Proceedings G, Dec 1983, transcribed from Laurent de Soras's hiir
 
 Usage: tools/design_halfband.py   (prints both stages and their attenuation)
 """
+import argparse
 import cmath
 import math
 
@@ -63,5 +64,7 @@ def report(name, n, tbw):
 
 
 if __name__ == "__main__":
+    argparse.ArgumentParser(description=__doc__,
+                            formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
     report("kStage1", 8, 0.04)
     report("kStage2", 4, 0.27)

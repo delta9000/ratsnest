@@ -32,9 +32,10 @@ narrow `eq` cut in the pad at the lead's centre, not a broad shelf.
   It is the peak anchor; everything else stages under it.
 - Premaster peak should land ≈ −3 dBFS before the mastering chain.
 - `mix` `lvlN` CVs are **additive** to the `levels:` config. A lane fade and a
-  kick duck on the same channel simply sum.
+  kick duck on the same channel simply sum. More than eight channels, stereo
+  parts or sends: use `patches/lib/strip.sub` per part instead.
 - `drive { amount: 0.1 }` is already a ~2× boost into the curve. On a full mix
-  that's a limiter, not glue. Use `overdrive { model: klon, mix: 0.5 }` or the
+  that's a limiter, not glue. Use `overdrive { model: transparent, mix: 0.5 }` or the
   master `clipper` instead.
 
 ## Sidechain ducking — three layers
@@ -57,7 +58,11 @@ kick_drive -> glue.side_l : 0.7
 kick_drive -> glue.side_r : 0.7
 ```
 
-The duck envelope is a `func { rise: 0.004, fall: 0.84, curve: exp }` on the
+A negative cable onto `lvlN` subtracts a fixed amount, so it ducks a quiet
+section deeper than a loud one. With strips, use `patches/lib/duck.sub`: its
+`gain` into each strip's `duck` dips by `depth_db` at any level.
+
+The duck envelope above is a `func { rise: 0.004, fall: 0.84, curve: exp }` on the
 quarter clock — not the kick audio. That gives you a clean, adjustable shape
 and no bleed. If the arrangement drops the kick, gate the duck envelope with
 the kick's arrangement lane or the breakdown will pump against nothing.
@@ -104,8 +109,14 @@ Techniques that work:
   panned apart (`permafrost`'s two freeze clouds at ±0.45).
 - **Width automation.** `arr_wide.cv -> field.width : 0.5` opens the breakdown
   and closes the drop. Narrow = loud.
-- **Check `stereo.corr`.** Route the master through a `stereo` and `scope` its
-  `corr` output. Below 0 means phase problems in mono.
+- **Check `stereo.corr`.** Route the master through a `stereo` and render with
+  `--values corr=field.corr`. Below 0 means phase problems in mono.
+
+Beyond left and right: `stage` places up to 16 parts by direction, height and
+distance for headphones or any speakers, `place` does one. Keep kick and bass
+near `az: 0`; let one or two parts come close (`dist` 0.12–0.3) and leave the
+rest at 1.5–4 m, or nothing reads as close. Level does not rise inside 1 m by
+default, so automate `dist` freely. See `docs/how-to/place-sounds-around-you.md`.
 
 ## The mix bus order
 
@@ -131,7 +142,7 @@ mise run render -- patches/x.patch -d 120s -o /tmp/x.wav --stats 4s
 | RMS steps at the wrong second | grid/div error, not a mix problem |
 | crest (peak − RMS) < 6 dB | over-limited; back off drive |
 | crest > 18 dB in a dense section | something is too transient, or too quiet |
-| DC ≠ 0 | pulse at `pw != 0.5`, `math{abs}`, or a folder — add `dcblock` |
+| DC ≠ 0 | pulse at `pw != 0.5`, `math { op: abs }`, or a folder — add `dcblock` |
 | peak > limiter threshold | something bypasses the chain |
 | flat, unchanging RMS for a whole section | nothing in the arrangement moved, unless `bright` did |
 | `bright` (Hz) falling | the section darkens: a filter closing, highs leaving; compare windows, not absolute values |

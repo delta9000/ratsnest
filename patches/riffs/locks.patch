@@ -1,7 +1,7 @@
 # locks -- Surge XT driven per step by the tracker. 124 BPM, F# minor,
 # 72 bars (~2:19).
 #
-# Three Surge instances, every one of them moved by ratsnest:
+# Four Surge instances, every one of them moved by ratsnest:
 #   bass   Classic saw + sub through Surge's vintage ladder, mono with
 #          fingered portamento. The tracker locks cutoff and resonance per
 #          step (cva, cvb), the form lane opens it per section, and a

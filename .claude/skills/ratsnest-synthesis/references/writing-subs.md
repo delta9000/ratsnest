@@ -76,9 +76,9 @@ score's path resolves from the `.sub`, not from the patch
   the splice — same arithmetic as everywhere else.
 - **An unpatched `input` reads its `default:` and nothing else.** There is no
   normalling into a subpatch either.
-- **Cabling an input replaces nothing.** If the sub's body has `0.7 -> x` as a
-  base and you cable `x`, they sum. This is why cabling `accent` on the kit
-  voices needs an explicit floor cable — see `lib-voices.md`.
+- **Cabling an input replaces its `default:`.** `0.4 -> k.accent` gives 0.4,
+  not 1.1; for movement around a floor, cable the floor too (`lib-voices.md`).
+  A constant cabled inside the body still sums with yours.
 - **Stamped internals stay addressable**: `0.1 -> k.kosc.v_oct` reaches inside.
   The declared interface is the stable surface, not a wall — but if you find
   yourself reaching in routinely, that thing wants to be an `input`.
@@ -107,9 +107,9 @@ track you write six months later.
 - **Inputs are the things that move inside a song** (`trig`, `accent`, `cv`).
 - **Expose the envelope as an `aux` output.** Ducking, sends and follower
   tricks all want it, and rebuilding it outside is wasteful.
-- **One contract across a family.** The eight kit voices all take
-  `trig`/`accent`/`tune`/`decay` and give `main`, which is why they are
-  interchangeable in a groove. If you write a ninth, match it.
+- **One contract across a family.** The kit voices all take
+  `trig`/`accent`/`tune`/`decay`/`dyn` and give `main`, which is why they are
+  interchangeable in a groove. If you write another, match it.
 
 ## Gotchas specific to subpatch levels
 

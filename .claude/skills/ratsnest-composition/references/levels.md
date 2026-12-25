@@ -3,7 +3,9 @@
 Every other staging rule in this library is relative — "kick channel ~0.85",
 "premaster ≈ −3 dBFS". That is useless on the first pass unless you know what
 comes out of a module in the first place. These are measured: each source
-patched straight to `out.in` at unity, 4 s render, `--stats`.
+patched straight to `out.in` at unity, 4 s render, struck or gated at 2 Hz,
+`--stats` (peak and RMS in dBFS). Renders are float, so peaks above 0 are real
+overs.
 
 ## Sources at their defaults
 
@@ -11,28 +13,29 @@ patched straight to `out.in` at unity, 4 s render, `--stats`.
 |---|---|---|---|
 | `vco { wave: sine }` | 0.0 | −3.0 | 3.0 |
 | `vco { wave: tri }` | 0.0 | −4.8 | 4.8 |
-| `vco { wave: saw }` | −0.1 | −4.8 | 4.7 |
-| `vco { wave: pulse }` | 0.0 | −0.0 | **0.0** |
+| `vco { wave: saw }` | +1.3 | −4.8 | 6.1 |
+| `vco { wave: pulse }` | +1.4 | −0.0 | **1.4** |
 | `lfo` at audio rate | 0.0 | −3.0 | 3.0 |
 | `noise { color: white }` | −0.0 | −4.8 | 4.8 |
 | `noise { color: pink }` | −2.2 | −14.6 | 12.4 |
 | `random { rate: 8hz }` | −0.4 | −5.1 | 4.7 |
-| `fm {}` bare, gated | −0.0 | −7.4 | 7.4 |
-| `lpg` struck, saw in | −0.9 | −14.1 | 13.2 |
+| `fm {}` bare, gated | −0.0 | −7.5 | 7.5 |
+| `lpg` struck, saw in | −0.8 | −14.1 | 13.3 |
 | `modal {}` struck | −2.1 | −25.2 | 23.1 |
-| `string {}` struck | −7.8 | −31.6 | 23.8 |
+| `string {}` struck | −7.4 | −31.7 | 24.3 |
 
-**Every oscillator is full-scale.** A `vco` is ±1 — it is not a "line level"
+**Every oscillator is full-scale.** A `vco` is ±1, and band-limited saw and pulse
+edges overshoot that by over 1 dB. It is not a "line level"
 you top up, it is the ceiling. Any voice that reaches `out` at unity is already
 at the limit, so the cable depth out of a voice is the *only* thing standing
 between you and a clipped mix.
 
 Three that surprise people:
 
-- **`pulse` has zero crest.** A square is its own peak everywhere. It reads
-  −0.0 dBFS RMS, so it is ~5 dB "louder" than a saw at the same peak and will
-  dominate any mix you level by peak.
-- **Pink noise is 10 dB quieter than white** at the same peak. Swapping
+- **`pulse` has almost no crest** (what there is comes from the band-limited
+  edges). It reads −0.0 dBFS RMS, so it is ~5 dB "louder" than a saw at the same
+  peak and will dominate any mix you level by peak.
+- **Pink noise is 10 dB quieter than white** in RMS, only 2 dB in peak. Swapping
   `color:` changes the level, not just the tilt.
 - **Struck resonators are 20+ dB down in RMS** with high crest. `modal` at
   −25.2 RMS next to a saw at −4.8 is not "quiet", it is a percussive source
@@ -42,28 +45,32 @@ Three that surprise people:
 
 ## What processors do to the level
 
-Saw in at unity (−0.1 peak / −4.8 RMS):
+Saw (220 Hz) in at unity (+1.3 peak / −4.8 RMS):
 
 | Chain | peak | RMS | change |
 |---|---|---|---|
-| `fold { fold: 1 }` | −0.1 | −4.8 | none at fold 1 |
-| `drive { amount: 0.5 }` | −0.0 | −0.9 | **+3.9 dB RMS, crest 4.7 → 0.9** |
-| `overdrive {}` defaults | 0.0 | −6.8 | −2 dB, and +0.0067 DC |
-| `ladder { cutoff: 400, res: 0.9 }` | −6.1 | −13.8 | −9 dB |
+| `drive { amount: 0.5 }` | −0.0 | −0.9 | **+3.9 dB RMS, crest 6.1 → 0.9** |
+| `overdrive {}` defaults | +1.7 | −6.6 | −2 dB |
+| `ladder { cutoff: 400 }` | −6.3 | −11.4 | −7 dB |
+| `ladder { cutoff: 400, res: 0.9 }` | +2.4 | −5.2 | resonance gives it back, and the peak goes over |
 
-`drive { amount: 0.5 }` flattens crest from 4.7 dB to 0.9 dB. That is the
+`drive { amount: 0.5 }` flattens crest from 6.1 dB to 0.9 dB. That is the
 measurement behind "on a full mix that's a limiter, not glue" — it is not
 subtle and it is not a warmth control.
 
 ## Wet returns
 
-Wet-only effects fed a unity saw come back at roughly source level:
+Wet-only effects fed a unity 220 Hz saw (both inputs, where there are two) come
+back at source level or above:
 
 | Return | peak | RMS |
 |---|---|---|
-| `reverb { mix: 1, decay: 0.8 }` | 0.0 | −3.4 |
-| `delay { mix: 1, feedback: 0.35 }` | 0.0 | −3.1 |
-| `chorus {}` | −0.9 | −9.0 |
+| `reverb { mix: 1, decay: 0.8 }` | +10.9 | −0.8 |
+| `delay { mix: 1, feedback: 0.35 }` | +4.3 | −2.2 |
+| `chorus {}` | 0.0 | −9.0 |
+
+A held tone builds up in a tank; short notes come back lower. A mono send into
+one `reverb` input returns 6 dB less than into both.
 
 So a send at depth 1 into a `mix: 1` return, mixed at level 1, **doubles your
 signal**. Sends want 0.2–0.5 and returns want 0.3–0.6; that is why those
@@ -75,14 +82,14 @@ Eight saws, each at cable depth 0.11, identical pitch vs. slightly detuned:
 
 | n | identical (RMS) | detuned (RMS) | peak (both) |
 |---|---|---|---|
-| 1 | −24.0 | −24.0 | −19.3 |
-| 4 | −12.0 | −18.3 | −7.2 |
-| 8 | −5.9 | −15.3 | −1.2 |
+| 1 | −24.0 | −24.0 | −17.8 |
+| 4 | −11.9 | −17.9 | −5.8 |
+| 8 | −5.9 | −14.9 | +0.2 |
 
 Read off exactly:
 
-- **Correlated sources sum N×** (+12.0 dB at n=4, +18.1 at n=8 — linear).
-- **Decorrelated sources sum √N×** (+5.7 dB at n=4, +8.7 at n=8).
+- **Correlated sources sum N×** (+12 dB at n=4, +18 at n=8).
+- **Decorrelated sources sum √N×** (+6 dB at n=4, +9 at n=8).
 - **Peak sums N× either way.** Detuning buys you RMS headroom, never peak
   headroom.
 

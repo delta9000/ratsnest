@@ -1,6 +1,6 @@
 # tin-orchestra.trk -- "Tin Orchestra". A gamelan-shaped piece in a pelog-
 # like five-note set (C Db Eb G Ab = 1 2 3 5 6), 16 rows per bar, 56 bars,
-# tempo moving 76 -> 108 -> 60 BPM (the form drives the transport).
+# tempo moving 76 -> 108 -> 56 BPM (the form drives the transport).
 # Levels and tempo in tin-orchestra-form.trk; the patterns below the line
 # are generated from the two balungan by tools in the album's thread and
 # then edited by hand.

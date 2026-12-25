@@ -9,6 +9,8 @@
 #   49-56 outro     A groove, lead out, final hit
 # Dynamics: every drum hit's vel drives the kit accent AND a post-VCA, so a
 # ghost (.2) sits ~17 dB under an accent (1.0).
+#
+# Render: mise run render -- patches/tracker/dorian-sidestep.patch -d song --tail 4s -o dorian-sidestep.wav
 
 clk = transport { bpm: 112, division: 4, swing: 0.16 }   # (1+.16)/2 = 58%
 song = tracker { file: "dorian-sidestep.trk" }

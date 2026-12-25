@@ -15,6 +15,13 @@ unisons, dampers and pedal itself; `patches/piano/` has a MIDI patch, a
 keyboard sweep and a pedalled nocturne. Its `vel` base is 0, and `alloc`'s and
 `chord`'s is 1, so declare those `vel: 0` when a tracker owns velocity.
 
+For a guitar, use `guitar { strings: nylon }`, `steel` or `electric`, learned
+from recordings, one module per string (`patches/guitar/fireside.patch`). The
+acoustics need no body or EQ after them; the electric is a bare pickup signal
+that wants an amp and a cabinet (`patches/guitar/chug.patch`). `mute` is the
+palm; `bend` (semitones) and `vibrato` (cents) are the fretting hand
+(`patches/guitar/lead.patch`). Its `vel` base is 0 too.
+
 Excitation → resonance → shaping, with the shaping *inside* the resonance:
 `damping` is the envelope. That is the whole reason these voices sound alive.
 
@@ -95,11 +102,11 @@ bore = modal { modes: 32, freq: A3, structure: 0.22, brightness: 0.55,
                damping: 0.55, position: 0.5 }
 ```
 
-**Prepared / detuned.** Two strings on the same strike, one 15 cents off, plus
+**Prepared / detuned.** Two strings on the same strike, one 2 cents off, plus
 a third at high `structure` for the rattle of an object on the string:
 
 ```text
-0.0013 -> b.v_oct                # ~2 cents: slow beat, one instrument
+0.0013 -> b.v_oct                # 1.6 cents: slow beat, one instrument
 prep = string { seed: 4, damping: 0.6, structure: 0.94, position: 0.5, freq: A2 }
 a.out -> prep.in : 0.15
 ```

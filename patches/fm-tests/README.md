@@ -14,7 +14,7 @@ hot-reload; the header comment in each file says what it exercises.
 |---|-------|-----------|-----------|
 | 01 | `free-additive` | `algo: free`, 6 carriers, `out` sum | drawbar organ / harmonic stack |
 | 02 | `triad-pairs` | `algo: triad`, 3 C:M pairs | chorused two-op stack |
-| 03 | `dual-ep` | `algo: dual`, feedback tine, `vel_sens` + live `vel`, `curve: log` | Rhodes electric piano |
+| 03 | `dual-ep` | `algo: dual`, feedback tine, `vel_sens` + live `vel`, `curve: log` | tine electric piano |
 | 04 | `cascade-bright` | `algo: cascade` (deep stack), `curve: exp` | aggressive bright lead |
 | 05 | `crown-bells` | `algo: crown`, inharmonic ratios, long tails | struck-metal bells |
 | 06 | `weave-evolve` | `algo: weave`, feedback + routing, staggered envelopes | evolving pad |
@@ -27,6 +27,8 @@ hot-reload; the header comment in each file says what it exercises.
 | 13 | `custom-exotic` | `custom` route, two converging chains, Kahn topo order | dense two-path timbre |
 | 14 | `sync-off-drift` | `sync: off` vs `on` (repeated strikes) | phase-drift transients |
 | 15 | `custom-route` | validated custom route, extra carriers | mixed FM/additive voice |
+| 16 | `waveforms` | `waves:` with `abs` and `fold` modulators | electric piano with extra bite |
+| 17 | `keyscale` | `key_level`, `key_rate` | bells that thin and shorten up the keyboard |
 
 ## Suggested tweak points (hot-reload while playing)
 
@@ -35,4 +37,4 @@ hot-reload; the header comment in each file says what it exercises.
 - **Inharmonicity:** nudge `ratios[]` off integers (e.g. `1.41`, `3.14`).
 - **Feedback:** raise a `fb[]` entry (0..1) — sine → saw by ~0.6–0.8; only past ~0.9 does it turn to noise.
 - **Decay:** lengthen `t3`/`t4`; use `curve: log` for a natural percussive fall.
-- **14/15:** flip `sync: off`→`on` (14) or fix the `route` (15) to hear the contrast.
+- **Sync:** in 14, flip `sync: off`→`on` to hear every strike become identical.

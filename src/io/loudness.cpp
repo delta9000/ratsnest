@@ -1,5 +1,6 @@
 #include "io/loudness.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <numbers>
@@ -49,7 +50,7 @@ double lufs(double mean_square) {
                            : -std::numeric_limits<double>::infinity();
 }
 
-// Mean-square power (L + R) of every `len`-sample window starting on a
+// Mean-square power (all channels) of every `len`-sample window starting on a
 // multiple of `hop`, from per-hop sums of the K-weighted power.
 std::vector<double> windows(const std::vector<double>& hops, size_t per, size_t hop) {
   std::vector<double> out;
@@ -93,27 +94,31 @@ double percentile(std::vector<double>& v, double p) {
 }  // namespace
 
 struct LoudnessMeter::State {
-  explicit State(double rate)
+  struct Channel { Biquad shelf, highpass; ms::dsp::TruePeak4x tp{}; };
+  State(double rate, size_t n)
       : hop(static_cast<size_t>(std::max(1.0, std::round(rate * 0.1)))),
-        fl{shelf(rate), highpass(rate)}, fr{shelf(rate), highpass(rate)} {}
+        channels(n, Channel{shelf(rate), highpass(rate)}) {}
   size_t hop, count = 0;
-  Biquad fl[2], fr[2];
-  ms::dsp::TruePeak4x tp_l, tp_r;
+  std::vector<Channel> channels;
   std::vector<double> hops;
   double acc = 0.0;
   float peak = 0.0f;
   Loudness finish();
 };
 
-LoudnessMeter::LoudnessMeter(double rate) : state_(std::make_unique<State>(rate)) {}
+LoudnessMeter::LoudnessMeter(double rate, size_t channels)
+    : state_(std::make_unique<State>(rate, channels)) {}
 LoudnessMeter::~LoudnessMeter() = default;
 
-void LoudnessMeter::add(float left, float right) {
+void LoudnessMeter::add(const float* frame) {
   State& s = *state_;
-  const double yl = s.fl[1].step(s.fl[0].step(left));
-  const double yr = s.fr[1].step(s.fr[0].step(right));
-  s.acc += yl * yl + yr * yr;
-  s.peak = std::max({s.peak, s.tp_l.push(left), s.tp_r.push(right)});
+  double power = 0.0;
+  for (State::Channel& c : s.channels) {
+    const double y = c.highpass.step(c.shelf.step(static_cast<double>(*frame)));
+    power += y * y;
+    s.peak = std::max(s.peak, c.tp.push(*frame++));
+  }
+  s.acc += power;
   if (++s.count == s.hop) {
     s.hops.push_back(s.acc);
     s.acc = 0.0;
@@ -125,14 +130,14 @@ Loudness LoudnessMeter::finish() { return state_->finish(); }
 
 Loudness measure_loudness(const float* l, const float* r, size_t frames, double rate) {
   LoudnessMeter meter(rate);
-  for (size_t i = 0; i < frames; ++i) meter.add(l[i], r[i]);
+  for (size_t i = 0; i < frames; ++i) meter.add(std::array{l[i], r[i]}.data());
   return meter.finish();
 }
 
 Loudness LoudnessMeter::State::finish() {
   // Flush the interpolator so a crest in the last samples is still seen.
-  for (int i = 0; i < ms::dsp::TruePeak4x::kLag; ++i)
-    peak = std::max({peak, tp_l.push(0.0f), tp_r.push(0.0f)});
+  for (Channel& c : channels)
+    for (int i = 0; i < ms::dsp::TruePeak4x::kLag; ++i) peak = std::max(peak, c.tp.push(0.0f));
 
   Loudness out;
   out.true_peak = 20.0 * std::log10(std::max(static_cast<double>(peak), 1e-12));

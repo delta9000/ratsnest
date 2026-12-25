@@ -3,6 +3,8 @@
 # ratchets (`x*3`), ghosts that change every pass (`x?.5`), and a bass whose
 # notes are cut mid-row (`off@.5`). Delays and ratchets scale with the
 # swung row they sit in. Change `seed` to hear another set of ghosts.
+#
+# Render: mise run render -- patches/tracker/rollcall.patch -d song -o rollcall.wav
 
 clk = transport { bpm: 132, division: 4, swing: 0.16 }
 song = tracker { file: "rollcall.trk", seed: 3 }

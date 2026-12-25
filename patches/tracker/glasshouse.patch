@@ -7,6 +7,8 @@
 # channel a `strip.sub` summed straight into the master (no `mix` slots),
 # the pump a relative `duck.sub` per depth. Sends are post-fader by
 # construction; the reverb's lane rides its return strip.
+#
+# Render: mise run render -- patches/tracker/glasshouse.patch -d song --tail 4s -o glasshouse.wav
 
 clk = clock { bpm: 432 }            # sixteenths at 108
 bar = div { by: 16 }

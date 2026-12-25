@@ -30,7 +30,7 @@ bar -> two_bar.in
 
 | Element | Modules | Starting values |
 |---|---|---|
-| chord stab | 3× `vco { wave: saw }` + `func` + `vca` + `ladder` | m7 voicing, fall 0.3 s, cutoff 240, res 0.45 |
+| chord stab | 3× `vco { wave: saw }` + `func` + `vca` + `ladder` | m7 voicing, fall 1.5 s (`exp`), cutoff 240, res 0.45 |
 | saturation | `drive { mode: soft }` | amount 0.28 — **before** the send |
 | echo | 2× `delay` + 2× `tempo` | dotted 8th & dotted quarter, fb .68/.55, tone 1900/1250 |
 | plate | `reverb` | decay .86, damp .5, mix 1, predelay 38 ms, bandwidth .82 |
@@ -56,7 +56,7 @@ st_c = vco { freq: 220hz, wave: saw }
 D3v -> st_a.v_oct
 F3v -> st_b.v_oct
 C4v -> st_c.v_oct
-0.004 -> st_b.v_oct              # ~7 cents of drift, not a chorus
+0.004 -> st_b.v_oct              # +5 and -4 cents: drift, not a chorus
 -0.003 -> st_c.v_oct
 
 stab_env = func { rise: 0.004, fall: 1.5, curve: exp }
@@ -92,10 +92,10 @@ hiss -> hiss_hp.in
 ### 3. Dotted-eighth time from `tempo` — and zero the base
 
 The skank. `delay`'s `time` base is 0.4 s and cables **sum**, so the config
-must be `time: 0ms` or the dotted eighth becomes 0.775 s of nothing in
-particular. Two taps at different beat values interleave into a polyrhythm the
-sequencer never played — dotted eighth against dotted quarter lands a repeat on
-nearly every sixteenth without a single extra note.
+must be `time: 0ms` or the dotted eighth becomes 0.769 s of nothing in
+particular. A dotted eighth does not divide the bar, so over three bars its
+repeats land on every sixteenth without a single extra note. The dotted-quarter
+tap lands on every second one of them: a slower accent in a darker tone.
 
 ```text
 # ---- echo: dotted 8th + dotted quarter, filtered feedback ----
@@ -190,7 +190,7 @@ mixer.out_r -> out.right
 
 For the tick, take `dub-techno.patch`'s hat wholesale: `euclid { steps: 16,
 hits: 5, rot: 3 }` on the eighth clock, holed by `bern { prob: 0.78 }`, into a
-0.038 s `func` on high-passed noise, ducked −0.12 by the quarter.
+0.11 s `exp` `func` on high-passed noise, ducked −0.12 by the quarter.
 
 ## Arrangement
 
@@ -252,7 +252,7 @@ the echo does not stop.
    `sub_track` drive the sub off the reverb tail alone. The track now has a
    pulse with no percussion in it.
 5. **Detune the two echo taps to non-integer beat values** — `beats: 0.7` and
-   `beats: 1.43`. The repeats drift off the grid and reconverge every ~30 bars.
+   `beats: 1.43`. The repeats drift off the grid and reconverge every 25 bars.
 
 ## Listening
 

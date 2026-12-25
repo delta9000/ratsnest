@@ -32,9 +32,11 @@ class Parser {
         cable();
         continue;
       }
-      err(cur().line, cur().col, "expected a module declaration or cable");
+      err(cur().line, cur().col, "expected a module declaration or cable (a cable has one '->', and a line of its own)");
       sync();
     }
+    std::stable_sort(r_.errors.begin(), r_.errors.end(),
+                     [](const Diag& a, const Diag& b) { return a.line < b.line; });
     return std::move(r_);
   }
 
@@ -45,7 +47,18 @@ class Parser {
   }
   bool at(Tok k) const { return cur().kind == k; }
   const Token& next() { const Token& t = cur(); if (!at(Tok::End)) ++i_; return t; }
-  void err(int l, int c, std::string msg) { r_.errors.push_back({l, c, std::move(msg), {}}); }
+  // One report a line: what follows a bad character or name is its echo.
+  void err(int l, int c, std::string msg) {
+    if (std::none_of(r_.errors.begin(), r_.errors.end(), [&](const Diag& d) { return d.line == l; }))
+      r_.errors.push_back({l, c, std::move(msg), {}});
+  }
+  // `440 hz`: the unit is part of the number.
+  void split_unit(int line) {
+    constexpr std::string_view kUnits[] = {"hz", "khz", "ms", "s", "bpm"};
+    if (std::ranges::count(kUnits, cur().text) == 0 || cur().line != line || peek(1).kind == Tok::Equals) return;
+    err(line, cur().col, "a unit is written against its number, with no space: 440hz");
+    next();
+  }
   void sync() { while (!at(Tok::End) && !at(Tok::Newline)) next(); }
   bool expect(Tok k, const char* what) {
     if (at(k)) { next(); return true; }
@@ -75,13 +88,22 @@ class Parser {
       return nullptr;
     }
     m.type = next().text;
+    if (at(Tok::Ident) && peek(1).kind == Tok::Colon) {
+      err(cur().line, cur().col, "expected '{' before the settings of '" + m.name + "'");
+      sync();
+      return nullptr;
+    }
     if (at(Tok::LBrace)) {
       const Token& open = next();
       const std::string where = std::to_string(open.line) + ":" + std::to_string(open.col);
       while (!at(Tok::RBrace) && !at(Tok::End)) {
         ParamDecl p;
         const Token& pn = cur();
-        if (!at(Tok::Ident)) { err(pn.line, pn.col, "expected parameter name"); sync(); return nullptr; }
+        if (!at(Tok::Ident)) {
+          err(pn.line, pn.col, "expected parameter name (no quotes; a decimal is written 0.5, not 0,5)");
+          sync();
+          return nullptr;
+        }
         p.name = next().text; p.line = pn.line; p.col = pn.col;
         if (!expect(Tok::Colon, "':' after parameter name")) return nullptr;
         if (!value(p.value)) return nullptr;
@@ -103,7 +125,8 @@ class Parser {
     if (at(Tok::Number)) {
       v.kind = Value::Kind::Num;
       v.unit = cur().unit;
-      v.num = next().num;
+      v.num = cur().num;
+      split_unit(next().line);
       return true;
     }
     if (at(Tok::Ident)) {
@@ -149,9 +172,10 @@ class Parser {
       cbl.src.unit = cur().unit;
       cbl.src.literal = next().num;
       cbl.src.line = first.line; cbl.src.col = first.col;
+      split_unit(first.line);
     } else if (!endpoint(cbl.src, from)) { return; }
     const Token& arrow = cur();
-    if (!expect(Tok::Arrow, "'->'")) return;
+    if (!expect(Tok::Arrow, "'->' for a cable (or '=' to declare a module)")) return;
     if (!at(Tok::Ident)) {
       err(arrow.line, arrow.col, "expected destination module after '->'");
       sync();
@@ -162,7 +186,8 @@ class Parser {
       next();
       if (at(Tok::Number)) {
         cbl.depth_unit = cur().unit;
-        cbl.depth = next().num;
+        cbl.depth = cur().num;
+        split_unit(next().line);
       } else if (at(Tok::Ident)) {
         cbl.depth_ident = next().text;
       } else {

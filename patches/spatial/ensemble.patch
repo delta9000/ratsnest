@@ -1,0 +1,89 @@
+# ensemble -- a small band on a sound stage: kick and bass ahead, hats to the
+# right, three pad voices spread wide behind the band, a bell that circles
+# the room, and a shaker that comes up to the left ear every eight bars.
+# The whole mix is the one `stage` at the bottom: move a part by editing its
+# `az` (degrees, right is positive), `el` and `dist` (metres), and the stage by
+# `width`, `depth`, `turn`, `room` and `decay`. 104 BPM, E minor.
+
+clk = transport { bpm: 104, division: 4 }
+beat = div { by: 4 }
+bar = div { by: 16 }
+clk.clock -> beat.in
+clk.clock -> bar.in
+
+kick = sub { file: "../lib/kit/kick.sub", tune: 48hz }
+beat -> kick.trig
+
+hats = euclid { steps: 16, hits: 7, rot: 2 }
+clk.clock -> hats.clock
+hat = sub { file: "../lib/kit/hat.sub", decay: 0.12 }
+hats -> hat.trig
+
+line = stepseq { steps: [E2v, E2v, G2v, E2v, C2v, C2v, D2v, B1v], gates: [1, 1, 0, 1, 1, 0, 1, 1] }
+half = div { by: 2 }
+clk.clock -> half.in
+half -> line.clock
+b_osc = vco { freq: 220hz, wave: saw }
+line -> b_osc.v_oct
+b_env = func { rise: 0.004, fall: 0.32, curve: exp }
+line.gate -> b_env.trig
+b_low = ladder { cutoff: 160, res: 0.2 }
+b_osc -> b_low.in : 0.5
+b_env -> b_low.cutoff : 700
+bass = vca { gain: 0 }
+b_low -> bass.in
+b_env -> bass.cv
+
+# Pad: a voice group has no slots of its own, so each voice is a `place`,
+# spread from left to right; the group's sum joins the stage at in_l, in_r,
+# and its room feed at room_in.
+roots = stepseq { steps: [E3v, E3v, C3v, D3v] }
+bar -> roots.clock
+pad = voice { n: 3 }
+pad.osc = vco { freq: 220hz, wave: saw }
+pad.low = svf { cutoff: 900, res: 0.05 }
+pad.slow = lfo { freq: 0.11hz }
+pad.at = place { az: 180, el: 20, dist: 3 }
+roots -> pad.osc.v_oct
+pad.osc -> pad.low.in
+pad.spread -> pad.osc.v_oct : 0.58333     # a fifth either side
+pad.spread -> pad.slow.phase : 0.33
+pad.slow -> pad.low.cutoff : 450
+pad.low -> pad.at.in : 0.13
+pad.spread -> pad.at.az : -65             # 115 left, behind, 115 right
+
+tune = stepseq { steps: [B4v, G4v, E4v, Fs4v, B4v, D5v, G4v] }
+ring = euclid { steps: 16, hits: 3, rot: 5 }
+clk.clock -> ring.clock
+ring -> tune.clock
+bell = modal { modes: 24, structure: 0.35, damping: 0.72, brightness: 0.45 }
+tune -> bell.v_oct
+ring -> bell.strike
+orbit = lfo { freq: 14s, wave: saw }
+
+grain = noise { color: blue, seed: 4 }
+s_env = func { rise: 0.012, fall: 0.06 }
+clk.clock -> s_env.trig
+shaker = vca { gain: 0 }
+grain -> shaker.in
+s_env -> shaker.cv
+near = lfo { freq: 18.4615s, phase: 0.5 }  # eight bars
+
+mix = stage { size: [9, 12, 4.5], decay: 0.9, room: 0.35,
+              dist1: 1.4,
+              az2: -8, dist2: 1.5,
+              az3: 42, el3: 10, dist3: 1.8,
+              el4: 25, dist4: 2,
+              az5: -75, dist5: 1.1 }
+kick -> mix.in1 : 0.95
+bass -> mix.in2 : 1.2
+hat -> mix.in3 : 0.5
+pad.at.[l, r, room] -> mix.[in_l, in_r, room_in]
+bell -> mix.in4 : 0.5
+orbit -> mix.az4 : 180
+shaker -> mix.in5 : 0.1
+near -> mix.dist5 : 0.95                  # 0.15 m .. 2 m
+
+lim = limiter { threshold: -1 }
+mix.[l, r] -> lim.[in_l, in_r]
+lim.[out_l, out_r] -> out.[left, right]

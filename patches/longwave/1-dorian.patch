@@ -14,8 +14,9 @@
 #
 # TEMPO is one lattice, 63/84/126/168 = 3:4:6:8, so every seam is a metric
 # modulation and not a beat-match. A movement's tail ramps its clock to the
-# next movement's tempo, which means the crossfade never has to align two
-# different grids -- by the time they overlap they share one.
+# next movement's tempo before the crossfade, so the two never have to align
+# different grids. IV is the exception: its 126 -> 63 ramp starts with the
+# crossfade, from exactly twice the coda's tempo.
 #
 # MODE rotates on a fixed D, except the finale, which lifts the tonic to F.
 # F lydian and D dorian are the SAME SEVEN PITCHES, so the two most exposed

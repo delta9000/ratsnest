@@ -1,0 +1,72 @@
+# metal-amp.sub -- a high-gain tube head, tuned against a real one on its
+# lead channel. Mono in, mono out, no cabinet: put `cab-4x12.sub` after it.
+#
+#   amp = sub { file: "lib/metal-amp.sub", gain: 0 }
+#   cab = sub { file: "lib/cab-4x12.sub" }
+#   gtr -> amp.in
+#   amp -> cab.in
+#
+# Feed it a clean guitar whose hard low E peaks near -10 dBFS, and turn `input`
+# if yours differs. Sum the strings first: a chord has to go through one amp.
+# For tight modern riffing put a pedal in front, as players do:
+#   ped = overdrive { model: midhump, drive: 0.15, tone: 0.3, level: 0.6 }
+# with `depth: 0.8, presence: 0.2` to give back the lows it takes and tame its bite,
+# and a `gate` before the amp, because this much gain lifts any noise.
+#
+# Built from the amp kit, so any stage can be swapped or rewired: four `tube`s
+# (the third biased cold, which is where the grind comes from), `tonestack`,
+# `poweramp`. Lows are cut before the gain and put back after it by `bass` and
+# `depth`; that order is what keeps palm mutes tight.
+#
+# Fitted by rendering the same guitar through this and through a capture of
+# the real head (docs/attribution.md). On notes left out of the fit, half-octave
+# levels over time differ by 2.5 dB rms and the average spectrum by 1.3 dB;
+# a capture of a close relative of that head differs from it by 4.5 and 2.2.
+input    = param { default: 0 }     # dB, to match your guitar's level
+gain     = param { default: 0 }     # dB around the captured amp; -20 is crunch
+bass     = param { default: 1 }
+mid      = param { default: 0.16 }
+treble   = param { default: 0.45 }
+presence = param { default: 0.7 }
+depth    = param { default: 0.43 }
+master   = param { default: 0 }     # dB into the power amp: more is squashier
+sag      = param { default: 0.23 }
+
+in   = input {}
+main = output {}
+
+v1 = tube { stage: warm, drive: 11.3, tight: 15hz, top: 2.6khz }
+v2 = tube { stage: bright, drive: 24.7, tight: 1085hz, top: 11khz }
+v3 = tube { stage: cold, drive: 44.5, tight: 290hz, top: 7khz }
+v4 = tube { stage: warm, drive: 37, tight: 15hz, top: 18khz }
+tone = tonestack { model: modern, bass: bass, mid: mid, treble: treble }
+power = poweramp { drive: master, presence: presence, depth: depth, sag: sag }
+input -> v1.drive
+gain -> v2.drive
+
+in -> v1.in
+v1 -> v2.in
+v2 -> v3.in
+v3 -> v4.in
+v4 -> tone.in
+tone -> power.in
+power -> main.in
+
+# Audition: a chugging riff, with the cabinet on the end.
+# `mise run play -- patches/lib/metal-amp.sub`
+demo.clk = clock { bpm: 600 }
+demo.riff = stepseq { steps: [E2v, E2v, G2v, E2v, E2v, A2v, E2v, Bb2v, A2v, G2v],
+                      lens:  [1, 1, 2, 1, 1, 2, 1, 1, 2, 4] }
+demo.clk -> demo.riff.clock
+demo.low = string { seed: 3, damping: 0.6, position: 0.15 }
+demo.fifth = string { seed: 5, damping: 0.6, position: 0.15 }
+demo.riff.cv -> demo.low.v_oct
+demo.riff.cv -> demo.fifth.v_oct
+0.58333 -> demo.fifth.v_oct
+demo.riff.gate -> demo.low.strike
+demo.riff.gate -> demo.fifth.strike
+demo.low -> in : 0.35
+demo.fifth -> in : 0.35
+demo.cab = sub { file: "cab-4x12.sub" }
+main -> demo.cab.in
+demo.cab -> demo.out.in : 0.5

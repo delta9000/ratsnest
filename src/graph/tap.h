@@ -39,4 +39,8 @@ std::string check_taps(const std::vector<Tap>& taps);
 std::string add_taps(PatchBuild& b, std::string src, const std::string& patch_path,
                      double rate, std::vector<Tap>& taps);
 
+// Whether every output of module type `type` is a control: a pitch, a gate, a
+// knob, an envelope.
+bool control_type(std::string_view type);
+
 }  // namespace ms::graph

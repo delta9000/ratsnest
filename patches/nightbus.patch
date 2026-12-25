@@ -2,7 +2,7 @@
 #
 # Built from the `bass-music` genre card, with its central discipline kept:
 # the bass is split in two and never mixed into one oscillator. A pure sine
-# sub carries 30-100 Hz and never moves; everything above 150 Hz does all the
+# sub carries 30-100 Hz and never moves; everything above about 125 Hz does all the
 # modulating. Half-time drums (kick on 1 and the "a" of 3, snare on 3) leave
 # the space and the bass fills it.
 #
@@ -11,7 +11,7 @@
 # in one place instead of sweeping. Nastier, and rarely done.
 #
 # Leaning Burial rather than Rusko: vinyl-ish noise bed, pad in the gaps,
-# space over aggression. The growl only replaces the wobble at DROP 2.
+# space over aggression. The growl only takes over from the wobble at DROP 2.
 #
 # Drum voices are the physical kit subpatches (`patches/lib/kit/*.sub`), one
 # `sub` instance each -- no drum synthesis in this file.
@@ -24,10 +24,10 @@
 # Arrangement (28 four-bar blocks at 140 BPM, 6.857 s each = 192 s):
 #   0-1   intro    atmos + pad, filtered growl breathing, no drums
 #   2-3   build    half-time drums enter
-#   4-11  DROP 1   sub + wobble; resonance snarl; formants morph slowly
+#   4-11  DROP 1   sub + wobble; resonance snarl
 #   12-13 break    bass gone, pad and plate only
-#   14-15 rebuild  growl fades up, wobble subdivision doubles
-#   16-23 DROP 2   FM growl replaces the wobble; formants stepped per bar
+#   14-15 rebuild  drums, sub, wobble and growl fade up
+#   16-23 DROP 2   FM growl leads, wobble tucked under; formants morph
 #   24-25 half     half density, sub carries it
 #   26-27 fade     guard
 #
@@ -78,7 +78,7 @@ arr_pad.cv  -> l_pad.in
 arr_atms.cv -> l_atms.in
 arr_main.cv -> l_main.in
 
-# === NOTE LANE — one pitch per bar, D minor, gates carry the rhythm ===
+# === NOTE LANE — a one-bar D F D C line in D minor, gates carry the rhythm ===
 note = stepseq { gates: [1,0,0,0, 0,0,1,0, 1,0,0,0, 0,1,0,0],
                  steps: [D1v, D1v, D1v, D1v, D1v, D1v, F1v, F1v,
                          D1v, D1v, D1v, D1v, C1v, C1v, C1v, C1v] }
@@ -193,7 +193,7 @@ f3.bp -> x2.b
 vow -> x2.mix : 0.25
 
 # Dirt last, then DC-block it.
-grind = overdrive { model: rat, drive: 0.45, tone: 0.55, mix: 1 }
+grind = overdrive { model: hardclip, drive: 0.45, tone: 0.55, mix: 1 }
 x2 -> grind.in
 gdc = dcblock { cutoff: 25hz }
 grind -> gdc.in_l
@@ -210,7 +210,7 @@ pad_a = vco { wave: saw, freq: 220hz }
 pad_b = vco { wave: saw, freq: 220hz }
 note.cv -> pad_a.v_oct
 note.cv -> pad_b.v_oct
-1.0   -> pad_a.v_oct                       # up two octaves from the bass note
+1.0   -> pad_a.v_oct                       # up one octave from the bass note
 1.007 -> pad_b.v_oct                       # ...and detuned
 pad_lp = ladder { cutoff: 700hz, res: 0.25 }
 pad_a -> pad_lp.in : 0.4

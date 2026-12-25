@@ -78,7 +78,7 @@ constexpr std::string_view kControls[] = {
 // Whether every cable into the tap's capture nodes comes from one of those.
 bool is_control(const Graph& g, const Tap& tap) {
   const auto control = [&](const Cable& c) {
-    return std::ranges::count(kControls, g.nodes[static_cast<size_t>(c.src_mod)].info->type) > 0;
+    return control_type(g.nodes[static_cast<size_t>(c.src_mod)].info->type);
   };
   return std::ranges::all_of(tap.nodes, [&](int n) { return std::ranges::all_of(g.in_cables[static_cast<size_t>(n)], control); });
 }
@@ -118,6 +118,8 @@ std::vector<Channel> channels(const PatchBuild& b, const std::string& endpoint) 
 size_t lines(const std::string& s) { return static_cast<size_t>(std::count(s.begin(), s.end(), '\n')); }
 
 }  // namespace
+
+bool control_type(std::string_view type) { return std::ranges::count(kControls, type) > 0; }
 
 // Without '=', find returns npos and npos + 1 wraps to 0: the endpoint is
 // the whole argument, as is the name.
