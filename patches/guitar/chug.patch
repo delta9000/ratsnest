@@ -1,0 +1,53 @@
+# chug -- a palm-muted riff on the electric, played twice and panned apart. The
+# guitar is a clean pickup signal; the distortion and the cabinet make the tone.
+clk = clock { bpm: 560 }   # sixteenths at 140 BPM
+trk = tracker { file: "chug.trk" }
+clk -> trk.clock
+
+# left: every string of one take into one amp, so the chords grind together
+lamp = overdrive { model: rat, drive: 0.6, tone: 0.55 }
+lcab = sub { file: "../lib/cabinet.sub" }
+l6 = guitar { strings: electric, string: 6, seed: 1, release: 0.06s }
+trk.s6.gate -> l6.gate
+trk.s6.voct -> l6.voct
+trk.s6.vel -> l6.vel
+trk.s6.cva -> l6.mute
+l6 -> lamp.in
+l5 = guitar { strings: electric, string: 5, seed: 1, release: 0.06s }
+trk.s5.gate -> l5.gate
+trk.s5.voct -> l5.voct
+trk.s5.vel -> l5.vel
+trk.s5.cva -> l5.mute
+l5 -> lamp.in
+l4 = guitar { strings: electric, string: 4, seed: 1, release: 0.06s }
+trk.s4.gate -> l4.gate
+trk.s4.voct -> l4.voct
+trk.s4.vel -> l4.vel
+trk.s4.cva -> l4.mute
+l4 -> lamp.in
+lamp -> lcab.in
+lcab -> out.left : 0.35
+
+# right: every string of one take into one amp, so the chords grind together
+ramp = overdrive { model: rat, drive: 0.6, tone: 0.55 }
+rcab = sub { file: "../lib/cabinet.sub" }
+r6 = guitar { strings: electric, string: 6, seed: 2, release: 0.06s }
+trk.s6.gate -> r6.gate
+trk.s6.voct -> r6.voct
+trk.s6.vel -> r6.vel
+trk.s6.cva -> r6.mute
+r6 -> ramp.in
+r5 = guitar { strings: electric, string: 5, seed: 2, release: 0.06s }
+trk.s5.gate -> r5.gate
+trk.s5.voct -> r5.voct
+trk.s5.vel -> r5.vel
+trk.s5.cva -> r5.mute
+r5 -> ramp.in
+r4 = guitar { strings: electric, string: 4, seed: 2, release: 0.06s }
+trk.s4.gate -> r4.gate
+trk.s4.voct -> r4.voct
+trk.s4.vel -> r4.vel
+trk.s4.cva -> r4.mute
+r4 -> ramp.in
+ramp -> rcab.in
+rcab -> out.right : 0.35

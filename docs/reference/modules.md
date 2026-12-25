@@ -1419,15 +1419,17 @@ board.r -> out.right
 
 ## `guitar`
 
-`guitar { strings: nylon, seed: 1 }` — one string of an acoustic guitar,
-learned from recordings. `strings` is `nylon` (a classical guitar) or `steel`
-(a steel-string acoustic). Inputs `gate` (rising edge = pluck; falling = the
+`guitar { strings: nylon, seed: 1 }` — one string of a guitar, learned
+from recordings. `strings` is `nylon` (a classical guitar), `steel` (a
+steel-string acoustic) or `electric` (the clean signal of a magnetic pickup:
+add the amp and the cabinet yourself). Inputs `gate` (rising edge = pluck; falling = the
 finger damps the string), `voct` (A3 = 0; open strings run from E2 at -1.417 to
 E4 at 0.583), `vel` 0 (`0..1`; **base 0, so cable velocity in**, or write
 `vel: 0.6`), `string` 0 (`1` = high E to `6` = low E, `0` = whichever plays the
 note lowest on the neck), `decay` 1 (ring time multiplier, `0.05..8`), `body` 1
-(the thump of the box, `0..4`), `noise` 1 (finger or pick noise, `0..4`) and
-`release` 0.12 s (how long a damped note takes to fall 60 dB). Output `out`.
+(the thump of the box, `0..4`), `noise` 1 (finger or pick noise, `0..4`),
+`release` 0.12 s (how long a damped note takes to fall 60 dB) and `mute` 0
+(`0..1`: a palm resting on the strings at the bridge). Output `out`.
 
 Two small neural networks run once, at the pluck. One writes the level, the
 decay and the beating of up to 80 partials from the string, the fret and the
@@ -1435,7 +1437,7 @@ velocity; the other writes the kick to six body resonances and ten bands of
 pluck noise. After that the note is a bank of decaying sine waves, so nothing
 neural runs per sample.
 
-- `vel`, `string`, `decay`, `body` and `noise` are read at the pluck.
+- `vel`, `string`, `decay`, `body`, `noise` and `mute` are read at the pluck.
 - `voct` bends the ringing string: vibrato and slides work under a held gate,
   and each partial changes level with the body's response as it moves. A jump
   of more than half a semitone in one sample plucks instead (a tracker slur,
@@ -1443,12 +1445,18 @@ neural runs per sample.
 - The same pitch differs from string to string, as on the instrument. Give each
   string its own `guitar` and its own track to play real fingerings
   (`patches/guitar/fireside.patch`, and `fireside-steel.patch` for steel).
+- `mute` at 1 is a recorded palm mute; the settings between are the network's
+  own guess. A mute shortens the ring and darkens it, least on the low E, which
+  keeps its pick edge. Only the electric was recorded muted, so nylon and steel borrow
+  the change it makes to the electric's strings.
+- For distortion, sum the strings of one guitar before the amp, so that chords
+  grind (`patches/guitar/chug.patch`, a double-tracked palm-muted riff).
 - No two plucks are identical. `seed` picks the instrument's own unevenness
   from fret to fret and the order of the variation; a render repeats exactly.
 
 A hard low E peaks near -10 dBFS. A note costs less as its high partials die,
-and nothing once it is silent. Bends and damping are written by hand, not
-learned: the recordings hold only single notes left to ring.
+and nothing once it is silent. Bends and `release` are written by hand, not
+learned.
 [Attribution](../attribution.md) lists the recordings; `tools/train_guitar.py`
 repeats the training.
 

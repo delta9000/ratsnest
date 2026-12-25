@@ -4,6 +4,7 @@
     pip install numpy scipy soundfile "jax[cpu]" optax
     tools/train_guitar.py nylon DIR --fetch   # University of Iowa, 790 MB
     tools/train_guitar.py steel DIR --fetch   # Meta Steel Guitar, 309 MB clone
+    tools/train_guitar.py electric DIR --fetch  # Karoryfer's Gretsch and Guitar-TECHS, 890 MB
 
 DIR holds the recordings; --fetch gets them first. A few minutes on four cores
 after that. Every sixth (string, fret) is held out of training and scored; the
@@ -17,6 +18,7 @@ held-out scores are the ones docs/attribution.md quotes. The stages:
   attack   shared body modes, then a net for their kicks and ten noise bands
 """
 import argparse
+import os
 import re
 import subprocess
 import urllib.parse
@@ -24,6 +26,7 @@ from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from pathlib import Path
 
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # the pool below already fills the cores
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -33,13 +36,18 @@ from scipy.signal import butter, resample_poly, sosfiltfilt
 
 SITE = "https://theremin.music.uiowa.edu/"
 META = "https://github.com/facebookincubator/meta-open-sound"
+GRETSCH = "https://github.com/sfzinstruments/karoryfer.black-and-green-guitars"
+TECHS = "https://zenodo.org/records/14963133/files/"
 RATE = 48000
 STRINGS = ["sulE", "sulA", "sulD", "sulG", "sulB", "sul_E"]
 OPEN = np.array([40, 45, 50, 55, 59, 64])
-VEL = {"pp": 0.25, "mf": 0.6, "ff": 1.0, "Vel01": 0.25, "Vel02": 0.6, "Vel03": 1.0}
+VEL = {"pp": 0.25, "mf": 0.6, "ff": 1.0, "p": 0.25, "f": 1.0, "Vel01": 0.25, "Vel02": 0.6, "Vel03": 1.0}
 PARTIALS, WIN, HOP, FRAMES = 80, 4096, 512, 300
 TABLE, LOG_LO, LOG_HI = 160, np.log(60.0), np.log(16000.0)
 HIDDEN, LATENT = 32, 4
+# How far a pluck's partials stray from starting in step, where that is less
+# than all the way: set so that the recorded plucks' crest factor comes out.
+STRAY = {"electric": 0.25}
 
 
 def fetch_nylon(raw):
@@ -53,6 +61,18 @@ def fetch_nylon(raw):
 
 def fetch_steel(raw):
     subprocess.run(["git", "clone", "--depth", "1", META, str(raw)], check=True)
+
+
+def fetch_electric(raw):
+    git = ["git", "-C", str(raw / "gretsch")]
+    subprocess.run(["git", "clone", "--depth", "1", "--no-checkout", GRETSCH, str(raw / "gretsch")], check=True)
+    # Its .gitattributes calls every file text, which would corrupt the WAVs.
+    (raw / "gretsch/.git/info").mkdir(exist_ok=True)
+    (raw / "gretsch/.git/info/attributes").write_text("* -text\n")
+    subprocess.run([*git, "checkout", "HEAD", "--", "."], check=True)
+    for name in ("P1_singlenotes", "P1_techniques"):
+        subprocess.run(["curl", "-sfL", "--retry", "3", "-o", str(raw / f"{name}.zip"), f"{TECHS}{name}.zip?download=1"], check=True)
+        subprocess.run(["unzip", "-qo", str(raw / f"{name}.zip"), "*/directinput_*", "-x", "__MACOSX*", "-d", str(raw)], check=True)
 
 
 def midi_of(name):
@@ -131,6 +151,31 @@ def load_nylon(path):
     return notes
 
 
+def load_electric(path):
+    """Two guitars. The Gretsch has three dynamics and gives the sound its
+    pickup; its notes don't name their string, so each goes to its lowest place
+    on the neck. The Ibanez has every fret of every string, ringing and palm
+    muted, one every four seconds. Its muted notes keep their level against the
+    ringing ones, which also lend them their pitch."""
+    if path.name.startswith("twang"):
+        _, note, dyn, take = path.stem.split("_")
+        if take not in ("rr1", "rr2"):
+            return []
+        midi = midi_of(note[0].upper() + note[1:]) - 12  # named an octave high
+        x, rate = sf.read(path)
+        string = max(s for s in range(6) if OPEN[s] <= midi)
+        return [(string, midi, VEL[dyn], trim(resample_poly(x, RATE, rate)))]
+    x, _ = sf.read(path)
+    x, notes = sosfiltfilt(RUMBLE, x), []
+    for i in range(6 * 23):
+        y = x[int(max(0, 4 * i - 0.15) * RATE):int((4 * i + 3.35) * RATE)]
+        notes.append((i // 23, OPEN[i // 23] + i % 23, VEL["mf"], y[max(0, np.argmax(np.abs(y) > 0.1 * np.abs(y).max()) - 48):]))
+    if "PalmMute" not in path.name:
+        return [(*n, n[3], 0, 1) for n in notes]
+    ringing = load_electric(next(path.parents[3].glob("**/directinput_allsinglenotes.wav")))
+    return [(*n, r[3], 1, 1) for n, r in zip(notes, ringing)]
+
+
 def fit_pitch(x, f0, stiff, reach=1.4):
     """f0 and stiffness (within `reach` times `stiff`) that put the most log
     energy on k f0 sqrt(1 + B k^2)."""
@@ -153,7 +198,7 @@ def fit_pitch(x, f0, stiff, reach=1.4):
 
 def open_stiffness(note):
     """(string, stiffness of the open string) read from one fretted note."""
-    string, midi, _, x = note
+    string, midi, _, x = note[:4]
     fret = midi - OPEN[string]
     _, _, stiff = fit_pitch(x, hertz(midi), 6e-5 * 2 ** (fret / 6), reach=12)
     return string, stiff / 2 ** (fret / 6)  # it doubles every six frets
@@ -187,12 +232,14 @@ def residual(x, freqs, onset, win=2048, hop=512):
 
 
 def analyse(note, open_stiff):
-    string, midi, vel, x = note
+    string, midi, vel, x = note[:4]
+    # What sets the pitch and the level; palm muted; from a second guitar.
+    like, muted, other = note[4:] or (x, 0, 0)
     fret = midi - OPEN[string]
     if fret < 0:
         return None
-    x = x[:RATE * 4] / np.sqrt((x[:RATE // 2] ** 2).mean()) * 0.1
-    cents, f0, stiff = fit_pitch(x, hertz(midi), open_stiff[string] * 2 ** (fret / 6))
+    x = x[:RATE * 4] / np.sqrt((like[:RATE // 2] ** 2).mean()) * 0.1
+    cents, f0, stiff = fit_pitch(like, hertz(midi), open_stiff[other][string] * 2 ** (fret / 6))
     if abs(cents) >= 40:
         return None
     k = np.arange(1, PARTIALS + 1)
@@ -211,7 +258,7 @@ def analyse(note, open_stiff):
         gap = int((f[i] - f0 / 2) / df)
         floor[i] = np.median(spec[max(0, frames - 40):, max(0, gap - 3):gap + 4])
     onset = int(np.argmax(np.abs(x) > 0.1 * np.abs(x).max()))
-    return dict(string=string, midi=midi, fret=fret, vel=vel, f0=f0, f=f, level=level, floor=floor, frames=frames,
+    return dict(string=string, midi=midi, fret=fret, vel=vel, muted=muted, other=other, f0=f0, f=f, level=level, floor=floor, frames=frames,
                 onset=onset, rest=residual(x, f[(f > 0) & (f < 13000)], onset))
 
 
@@ -222,18 +269,18 @@ def table(t, log_hz):
     return t[i] + (u - i) * (t[i + 1] - t[i])
 
 
-def string_net(p, string, fret, f, k, z, vel):
+def string_net(p, string, fret, f, k, z, vel, muted, other):
     """One partial: level dB, slow mode over fast dB, both decays, beat, phase."""
     lk, lf = jnp.log(k), jnp.log(f)
     pluck = (jax.nn.sigmoid(p["pluck"]) * 0.35 + 0.04) * 2.0 ** (fret / 12)
     comb = jnp.sin(jnp.pi * k * pluck) ** 2
     x = jnp.concatenate([p["embed"][string], jnp.array([fret / 12, lk / 3, k / 30, jnp.log(comb + 0.02) / 3,
                          jnp.sin(jnp.pi * lk / 2), jnp.cos(jnp.pi * lk / 2)]), z, jnp.array([vel])])
-    for w, b in p["net"][:-1]:
-        x = jax.nn.soft_sign(x @ w + b)
+    for n, (w, b) in enumerate(p["net"][:-1]):
+        x = jax.nn.soft_sign(x @ w + b + (muted * p["mute"] if n == 0 else 0))
     o = x @ p["net"][-1][0] + p["net"][-1][1]
     slow = jnp.exp(0.7 * o[1] + table(p["damp"], lf))
-    return -30 + 10 * (o[0] + table(p["body"], lf)), 6 * o[3], slow, slow * (1 + jnp.exp(o[2] + 1)), 6 * jnp.pi * jnp.tanh(o[4]), o[5]
+    return -30 + 10 * (o[0] + table(p["body"], lf) + other * table(p["other"], lf)), 6 * o[3], slow, slow * (1 + jnp.exp(o[2] + 1)), 6 * jnp.pi * jnp.tanh(o[4]), o[5]
 
 
 POINTS = 17
@@ -260,7 +307,7 @@ def train_strings(notes, steps=1800, batch=40):
         return [jax.random.normal(key, (i, o)) * scale / np.sqrt(i), jnp.zeros(o)]
     p = dict(net=[layer(keys[0], 10 + LATENT, HIDDEN), layer(keys[1], HIDDEN, HIDDEN), layer(keys[2], HIDDEN, 6, 0.1)],
              embed=jax.random.normal(keys[3], (6, 3)) * 0.3, pluck=jnp.array(0.0), body=jnp.zeros(TABLE),
-             damp=jnp.linspace(-0.5, 2.0, TABLE), z=jnp.zeros((len(notes), LATENT)))
+             damp=jnp.linspace(-0.5, 2.0, TABLE), mute=jnp.zeros(HIDDEN), other=jnp.zeros(TABLE), z=jnp.zeros((len(notes), LATENT)))
     at = np.unique(np.r_[np.arange(12), np.geomspace(12, 280, 30).astype(int)])
     col = lambda name: np.array([n[name] for n in notes])  # noqa: E731
     f, level = col("f"), col("level")[:, :, at]
@@ -271,12 +318,12 @@ def train_strings(notes, steps=1800, batch=40):
     clear = np.clip((truth.max(-1) - 20 * np.log10(floor) - 6) / 10, 0.02, 1)
     loud = np.clip((level.max(-1) / peak * 1e3) ** 0.35, 0.02, 1)
     weight = ((f > 0) & (f < 12000))[..., None] * (clear * loud)[..., None] * (at[None] < col("frames")[:, None] - 10)[:, None]
-    data = [jnp.array(a) for a in (col("string"), col("fret").astype(float), np.where(f > 0, f, 16000.0), floor, col("vel"), truth, weight)]
+    data = [jnp.array(a) for a in (col("string"), col("fret").astype(float), np.where(f > 0, f, 16000.0), floor, col("vel"), col("muted"), col("other"), truth, weight)]
     t, k = jnp.array(at * HOP / RATE), jnp.arange(1.0, PARTIALS + 1)
 
     def miss(p, i, z):
-        string, fret, fs, fl, vel, y, w = (d[i] for d in data)
-        guess = jax.vmap(lambda f, k, l: envelope_db(string_net(p, string, fret, f, k, z, vel), t, l))(fs, k, fl)
+        string, fret, fs, fl, vel, muted, other, y, w = (d[i] for d in data)
+        guess = jax.vmap(lambda f, k, l: envelope_db(string_net(p, string, fret, f, k, z, vel, muted, other), t, l))(fs, k, fl)
         return guess - y, w
 
     def loss(p, key):
@@ -287,7 +334,7 @@ def train_strings(notes, steps=1800, batch=40):
         z = p["z"][ix] * (jax.random.uniform(drop, (batch, 1)) > 0.4)
         e, w = jax.vmap(lambda i, z: miss(p, i, z))(ix, z)
         fit = (((jnp.sqrt(e ** 2 + 1) - 1) * w).sum((1, 2)) / w.sum((1, 2))).mean()
-        rough = sum((jnp.diff(p[c], 2) ** 2).sum() for c in ("body", "damp"))
+        rough = sum((jnp.diff(p[c], 2) ** 2).sum() for c in ("body", "damp", "other"))
         return fit + 0.004 * rough + 0.02 * (p["z"] ** 2).mean() + 1e-4 * sum((w[0] ** 2).sum() for w in p["net"])
 
     held = np.array([held_out(n["string"], n["midi"]) for n in notes])
@@ -309,7 +356,10 @@ def train_strings(notes, steps=1800, batch=40):
         e, w = miss(p, i, jnp.zeros(LATENT))
         return (jnp.abs(e) * w).sum() / w.sum()
     scores = np.array(jax.lax.map(mean_miss, jnp.arange(len(notes))))
-    print(f"strings: mean miss per partial {scores[~held].mean():.2f} dB trained, {scores[held].mean():.2f} dB held out")
+    muted = col("muted") == 1
+    for name, some in (("strings", ~muted), ("palm mutes", muted)):
+        if some.any():
+            print(f"{name}: mean miss per partial {scores[some & ~held].mean():.2f} dB trained, {scores[some & held].mean():.2f} dB held out")
     return jax.tree.map(np.array, p)
 
 
@@ -391,18 +441,20 @@ def train_attack(notes, pre=48, span=3360, keep=24000):
     mean, scale = y[~held].mean(0), np.r_[np.full(levels, 6.0), np.full(bands, 0.4)]
     x = np.array([[n["fret"] / 12, n["vel"], *np.eye(6)[n["string"]]] for n in notes])
     goal, keys = (y - mean) / scale, jax.random.split(jax.random.PRNGKey(0), 2)
-    q = [jax.random.normal(keys[0], (8, 16)) * 0.4, jnp.zeros(16), jax.random.normal(keys[1], (16, y.shape[1])) * 0.05, jnp.zeros(y.shape[1])]
+    q = [jax.random.normal(keys[0], (8, 16)) * 0.4, jnp.zeros(16), jax.random.normal(keys[1], (16, y.shape[1])) * 0.05, jnp.zeros(y.shape[1]), jnp.zeros((2, 16))]
+    tags = np.array([[n["muted"], n["other"]] for n in notes], float)
 
-    def net(q, x):
-        return jax.nn.soft_sign(x @ q[0] + q[1]) @ q[2] + q[3]
+    def net(q, x, tags):
+        return jax.nn.soft_sign(x @ q[0] + q[1] + tags @ q[4]) @ q[2] + q[3]
 
     def loss(q):
-        e = net(q, x[~held]) - goal[~held]
+        e = net(q, x[~held], tags[~held]) - goal[~held]
         return (jnp.sqrt(1 + e ** 2) - 1).mean() + 3e-3 * ((q[0] ** 2).mean() + 30 * (q[2] ** 2).mean())
     q = [np.array(a) for a in descend(loss, q, 5e-3, 1500)]
-    miss = np.abs((np.array(net(q, x)) - goal) * scale)[:, :levels]
+    miss = np.abs((np.array(net(q, x, tags)) - goal) * scale)[:, :levels]
     print(f"attack: mean miss {miss[~held].mean():.2f} dB trained, {miss[held].mean():.2f} dB held out")
-    return dict(w0=q[0], b0=q[1], w1=q[2] * scale, b1=q[3] * scale + mean, hz=hz, decay=decay, phase=phase,
+    # What the second guitar adds stays here: the module plays the first.
+    return dict(mute=q[4][0], w0=q[0], b0=q[1], w1=q[2] * scale, b1=q[3] * scale + mean, hz=hz, decay=decay, phase=phase,
                 noise_hz=np.sqrt(edges[1:] * edges[:-1]), noise_width=np.diff(edges))
 
 
@@ -432,6 +484,11 @@ def write(path, strings, stiff, p, a):
     pluck = 0.35 / (1 + np.exp(-p["pluck"])) + 0.04
     fields = dict(stiff=stiff, pluck=[pluck], embed=p["embed"], w0=w0.T, b0=b0, w1=w1.T, b1=b1, w2=w2.T, b2=b2,
                   body=p["body"], damp=p["damp"], **{f"attack_{k}": v.T for k, v in a.items()})
+    for name, v in (("mute", p["mute"]), ("attack_mute", fields.pop("attack_mute"))):
+        if v.any():  # last, so that a guitar without muted notes can leave them out
+            fields[name] = v
+    if strings in STRAY:
+        fields["stray"] = [STRAY[strings]]
     lines.append(f"constexpr GuitarNet k{strings.capitalize()} = {{")
     for name, values in fields.items():
         v = np.asarray(values, float).ravel()
@@ -442,8 +499,10 @@ def write(path, strings, stiff, p, a):
     Path(path).write_text("\n".join(lines) + "\n")
 
 
-SETS = {"nylon": (fetch_nylon, load_nylon, "**/*.mono.aif"),
-        "steel": (fetch_steel, load_steel, "**/INSGuitarSteel_*.ogg")}
+SETS = {"nylon": (fetch_nylon, load_nylon, ["**/*.mono.aif"]),
+        "steel": (fetch_steel, load_steel, ["**/INSGuitarSteel_*.ogg"]),
+        "electric": (fetch_electric, load_electric,
+                     ["**/green/ord/*.wav", "**/directinput_allsinglenotes.wav", "**/directinput_PalmMute.wav"])}
 
 
 def main():
@@ -453,19 +512,21 @@ def main():
     ap.add_argument("--out")
     ap.add_argument("--fetch", action="store_true")
     args = ap.parse_args()
-    fetch, load, pattern = SETS[args.strings]
+    fetch, load, patterns = SETS[args.strings]
     if args.fetch:
         fetch(args.dir)
     with ProcessPoolExecutor() as pool:
-        notes = [n for some in pool.map(load, sorted(args.dir.glob(pattern)), chunksize=4) for n in some]
-        clear = [n for n in notes if 2 <= n[1] - OPEN[n[0]] <= 10 and n[2] > 0.5]
-        reads = np.array(list(pool.map(open_stiffness, clear, chunksize=4)))
-        stiff = np.array([np.median(reads[reads[:, 0] == s, 1]) for s in range(6)])
-        print("open strings' stiffness", " ".join(f"{v:.1e}" for v in stiff))
+        notes = [n for some in pool.map(load, sorted(p for g in patterns for p in args.dir.glob(g)), chunksize=4) for n in some]
+        stiff = []
+        for other in (0, 1):  # each guitar has strings of its own
+            clear = [n for n in notes if (n[4:] or (0, 0, 0))[1:] == (0, other) and 2 <= n[1] - OPEN[n[0]] <= 10 and n[2] > 0.5]
+            reads = np.array(list(pool.map(open_stiffness, clear, chunksize=4))).reshape(-1, 2)
+            stiff.append([np.median(reads[reads[:, 0] == s, 1]) if len(reads) else 0 for s in range(6)])
+            print("open strings' stiffness", " ".join(f"{v:.1e}" for v in stiff[-1]))
         notes = [n for n in pool.map(partial(analyse, open_stiff=stiff), notes, chunksize=4) if n]
     print(f"{len(notes)} notes, {sum(held_out(n['string'], n['midi']) for n in notes)} held out")
     out = args.out or f"src/dsp/guitar_{args.strings}.inc"
-    write(out, args.strings, stiff, train_strings(notes), train_attack(notes))
+    write(out, args.strings, stiff[0], train_strings(notes), train_attack(notes))
 
 
 if __name__ == "__main__":
