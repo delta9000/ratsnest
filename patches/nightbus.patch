@@ -237,7 +237,7 @@ drums = mix { levels: [0, 0, 0, 0], pans: [0, 0.05, -0.45, 0.35] }
 kick  -> drums.in1
 snare -> drums.in2
 hat   -> drums.in3
-rim   -> drums.in4
+rim   -> drums.in4 : 1.49
 l_drum -> drums.lvl1 : 0.90
 l_drum -> drums.lvl2 : 0.62
 l_drum -> drums.lvl3 : 0.34
@@ -249,7 +249,7 @@ dly = delay { time: 0ms, feedback: 0.42, tone: 2600, mix: 1, slew: 0.2 }
 edly.seconds -> dly.time
 wob_out  -> dly.in : 0.22
 grwl_out -> dly.in : 0.26
-rim      -> dly.in : 0.30
+rim      -> dly.in : 0.45
 
 plate = reverb { decay: 0.80, damp: 0.38, mix: 1, predelay: 0.02,
                  bandwidth: 0.9, mod_rate: 0.4, mod_depth: 14 }

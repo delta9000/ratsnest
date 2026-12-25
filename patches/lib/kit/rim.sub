@@ -1,10 +1,6 @@
 # kit/rim.sub -- woody rimshot clonk: a sparse three-mode bank, bright hard
 # strike through a fast VCA crack. Sparse-cluster placement per the metal
 # ratio approach (docs/attribution.md); kit voice contract.
-#
-# Trap: a brighter strike puts less energy into the low mode, more than `dyn`
-# 0.5 makes up, so accent 0 peaks 5 dB over accent 1. `dyn: 1` puts soft
-# accents under loud ones.
 tune   = param { default: 480hz }
 decay  = param { default: 0.3 }     # 0..1 ring amount onto modal.damping
 dyn    = param { default: 0.5 }    # how far a soft accent drops: 0.5 = 6 dB, 1 = to silence
@@ -29,13 +25,19 @@ camp = vca { gain: 0 }
 body -> camp.in
 cenv -> camp.cv : 1.2
 
+# A brighter strike rings the low mode less: 11 dB from accent 0 to 1, close to
+# a straight line in gain. Undo it, so that `dyn` alone sets how accents drop.
+even = vca { gain: 0.27 }
+camp -> even.in
+acc -> even.cv : 0.73
+
 lvl = vca { gain: 1 }
-camp -> lvl.in
+even -> lvl.in
 acc -> lvl.cv : dyn        # gain = 1 - dyn * (1 - acc)
 dyn -> lvl.cv : -1
-# 15x makeup: three sparse modes through two multiplied vca stages leave
-# the raw voice ~24 dB quieter than its siblings.
-lvl -> main.in : 15
+# 19x makeup: three sparse modes through multiplied vca stages leave the raw
+# voice ~26 dB quieter than its siblings.
+lvl -> main.in : 19.2
 
 # Audition: `mise run play -- patches/lib/kit/rim.sub`
 demo.clk = clock { bpm: 120 }

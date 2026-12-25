@@ -29,10 +29,9 @@ a soft accent drops: the output gain is 1 − dyn × (1 − accent), so the defa
 
 On most of them the accent also sets how bright the strike is, which moves the
 level too. From accent 0 to 1 at the default `dyn`, the peak rises 6 dB on
-`clap`, `hat_model` and `brush`, 10 to 14 dB on `kick`, `hat`, `crash` and
-`ride`, and 4 to 5 dB on `snare` and `tom`. On `rim` it *falls* 5 dB: a soft
-accent is the louder one. Set `dyn: 1` on `rim`, `snare` and `tom` when a
-pattern relies on ghost notes.
+`clap`, `hat_model`, `brush` and `rim`, 10 to 14 dB on `kick`, `hat`, `crash`
+and `ride`, and 4 to 5 dB on `snare` and `tom`. Set `dyn: 1` on `rim`, `snare`
+and `tom` when a pattern relies on ghost notes.
 
 ## `lib/bass.sub`
 
