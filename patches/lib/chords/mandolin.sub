@@ -49,8 +49,8 @@ v.t -> box.in
 box.l -> bl.a
 box.r -> br.a
 
-bl -> l.in : 0.0386
-br -> r.in : 0.0386
+bl -> l.in : 0.0299
+br -> r.in : 0.0299
 
 # Audition: one minor seventh, struck again and again.
 demo.beat = clock { bpm: 40 }

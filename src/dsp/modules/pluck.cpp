@@ -221,7 +221,7 @@ class Pluck final : public Module {
     period_ = static_cast<float>(rate_ / f);
     pickup_ = clamp_nan(ins[12], 0.0f, 0.5f);
     const double mute = clamp_nan(ins[9], 0.0f, 1.0f);
-    // Fitted to 37 recorded steel-string notes: thicker, lower strings hold
+    // Fitted to 37 recorded classical-guitar notes: thicker, lower strings hold
     // their fundamental longer and lose their top sooner.
     const double slow = std::sqrt(f / 220.0) / clamp_nan(ins[7], 0.02f, 100.0f) + 16.0 * mute * mute;
     const double fast = 3.1e-5 / f / clamp_nan(ins[8], 0.05f, 20.0f) + 3e-6 * mute;

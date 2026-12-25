@@ -1355,7 +1355,7 @@ comb's longest period are rescaled so a pluck sounds the same at any rate.
 ## `pluck`
 
 `pluck { seed: 1 }` — a guitar string: pulled aside, let go, and losing its
-overtones at the rate measured on recorded guitars. `string` is the synthetic
+overtones at the rate measured on a recorded classical guitar. `string` is the synthetic
 cousin, with a harp-to-drum range; `pluck` is for something that should pass as
 strings. Inputs `in` 0 (audio driven into the string), `freq` 220 Hz, `v_oct`,
 `strike` (a rising edge plucks), `vel` 0.8 (level, and brightness with it),
@@ -1363,9 +1363,9 @@ strings. Inputs `in` 0 (audio driven into the string), `freq` 220 Hz, `v_oct`,
 multiples of 1 / position go missing), `hardness` 0.5 (0 is a thumb, 0.5 a
 fingernail, 0.7 a pick), `decay` 8 s (time for the fundamental of A3 to fall
 60 dB; lower strings ring longer, higher ones shorter), `highs` 1 (how long
-the overtones last, `0.05..20`), `mute` 0 (a hand on the string: 0.3 is a palm
+the overtones last, `0.05..20`; 8 is a steel string), `mute` 0 (a hand on the string: 0.3 is a palm
 mute, 0.7 stops it), `stiffness` 1 (stretches the overtones; 0 is a perfect
-harmonic series, 1 a steel string), `noise` 0.3 (the scrape of the pluck),
+harmonic series), `noise` 0.3 (the scrape of the pluck),
 `pickup` 0 (0 hears the bridge, as an acoustic guitar's body does; above 0 it
 is a magnet that share of the string from the bridge, 0.12 near the bridge,
 0.24 near the neck, `0..0.5`). Output `out`.

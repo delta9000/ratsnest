@@ -580,7 +580,7 @@ for the phase change written on each accent.
 
 ## `lib/guitar-body.sub`
 
-the box of a steel-string guitar, for a `pluck`: 46 resonances fitted to 37 recorded notes.
+the box of a steel-string guitar, for a `pluck`: 49 resonances fitted to chords built from 59 recorded notes. Give the `pluck` `hardness` 0.85, `highs` 8 and `stiffness` 0.8.
 
 **Inputs:** `in`
 
