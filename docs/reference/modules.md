@@ -19,7 +19,7 @@ defaults to 1; what it does on reload and in a voice group is in
 
 | Area | Modules |
 |---|---|
-| Sources | `vco`, `additive`, `talbot`, `lfo`, `noise`, `dust`, `random`, `sampler`, `modal`, `string`, `piano`, `guitar`, `bass`, `fm` |
+| Sources | `vco`, `additive`, `talbot`, `lfo`, `noise`, `dust`, `random`, `sampler`, `modal`, `string`, `piano`, `guitar`, `bass`, `drum`, `fm` |
 | Tone/dynamics | `vca`, `adsr`, `func`, `lpg`, `svf`, `ladder`, `fold`, `drive`, `overdrive`, `tube`, `tonestack`, `poweramp`, `crush` |
 | Routing | `math`, `xfade`, `mix`, `logic`, `switch`, `sh`, `quant`, `retune`, `follow` |
 | Sequencing | `transport`, `scene`, `phrase`, `clock`, `div`, `euclid`, `bern`, `turing`, `stepseq`, `tracker`, `tempo`, `alloc`, `chord`, `midi` |
@@ -1573,6 +1573,61 @@ trk.bass.gate -> b.gate
 trk.bass.voct -> b.voct
 trk.bass.vel -> b.vel
 b -> out.in
+```
+
+## `drum`
+
+`drum { kind: kick, seed: 1 }` — one drum or cymbal of a hard-hit rock kit,
+learned from recordings. `kind` is `kick`, `snare`, `tom` (high), `floor` (the
+low tom), `hat`, `ride` or `crash`. Output `out`. Inputs, the first four read
+at the stroke:
+
+| Input | Default | |
+|---|---|---|
+| `gate` | 0 | a rising edge is a stroke; its length does nothing |
+| `vel` | 0 | `0..1`; **base 0, so cable velocity in**, or write `vel: 0.8` |
+| `open` | 0 | the hat's opening, 0 shut tight .. 1 wide open |
+| `stroke` | 0 | `ride`: 1 is the bell. `hat`: 1 is the foot closing it, no stick |
+| `attack` | 1 | the snap of the stick, `0..4` |
+| `voct` | 0 | tunes the drum and its click, against the recorded pitch |
+| `decay` | 1 | ring time multiplier, `0.05..8` |
+| `damp` | 0 | `0..1`: a hand on the drum. 1 chokes a crash |
+
+Use one `drum` for each drum of the kit, however fast it plays. A stroke adds
+to whatever still rings, so rolls and double kicks build up as they do on a
+real drum, and nothing is cut off.
+
+- `vel` runs from ghost notes to full strokes, about 9 dB for each halving, and
+  changes the tone as well as the level. Below the softest stroke recorded (12
+  to 25 dB down) the sound only gets quieter.
+- `open` also works after the stroke: one `hat` plays every opening, and a
+  closed stroke after an open one shuts it.
+- `voct`, `decay`, `damp` and `open` move the ringing drum. The noise in a
+  drum (the wires, the wash of a cymbal) stays where it is when `voct` moves.
+- No two strokes are identical. `seed` changes the variation; a render repeats
+  exactly.
+- Every hit sounds 32 samples after its gate (0.7 ms), always.
+
+How it works: a small neural network runs once per stroke and writes how much
+energy goes into each tone and each of 32 bands of noise. A drum has 8 to 20
+tones and a cymbal 128 or 192; they ring and die by themselves, so nothing
+neural runs per sample. The first 11 to 32 ms are a recorded stroke, the
+nearest in loudness of 10 to 14 stored per drum.
+
+A full stroke peaks between -3 and +3 dBFS on every drum, so a kit needs a
+`mix`: the hat 10 dB down, for a start (`patches/drums/rock.patch`). The drums
+were recorded close and dry; give them a room. Eight strokes a second cost
+about 0.5% of a core on a drum and 1% on a cymbal.
+[Attribution](../attribution.md) lists the recordings; `tools/train_drum.py`
+repeats the training.
+
+```text
+trk = tracker { file: "beat.trk" }
+hat = drum { kind: hat }
+trk.hat.gate -> hat.gate
+trk.hat.vel -> hat.vel
+trk.hat.cva -> hat.open
+hat -> out.in : 0.3
 ```
 
 ## `soundboard`
