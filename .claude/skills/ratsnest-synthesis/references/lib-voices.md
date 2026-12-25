@@ -30,6 +30,7 @@ overrides a `param`; unknown keys are compile errors, so a typo is caught by
 | `lib/reese.sub` | `sub_freq` 110hz, `saw_freq` 220hz, `detune` .006, `saw_cut` 240, `saw_res` .16, `saw_drive` .7, `sub_cut` 120, `motion_hz` .07hz | `voct`, `level` (0: silent until cabled), `cut_mod` (Hz) | `main`, `sub_out`, `saw_out` |
 | `lib/upright-bass.sub` | `ring` .45, `bright` .55, `pos` .37, `finger` .4, `body` .5, `bloom` .5, `tone` 1800hz, `release` .09 | `voct`, `gate`, `vel` (1), `level` (1) | `main` |
 | `lib/metal-amp.sub` | `input` 0, `gain` 0, `master` 0 (dB), `bass` 1, `mid` 0.16, `treble` 0.45, `presence` 0.7, `depth` 0.43, `sag` 0.23 | `in` | `main` |
+| `lib/clean-amp.sub`, `lib/chime-amp.sub`, `lib/crunch-amp.sub` | as metal-amp without `master`; clean, edge of breakup, classic rock | `in` | `main` |
 | `lib/cab-4x12.sub` | `thump` 0, `edge` 0 (dB) | `in` | `main` |
 | `lib/cabinet.sub` | `size` 110hz, `low` 4, `scoop` −5, `presence` 6 (dB), `top` 5khz | `in` | `main` |
 | `lib/poly-pad.sub` | `n` 4 (1..8; cable `p1`..`pN`), `strum` 0 (s), synth-voice's `wave1`/`wave2`/`blend`/`detune`/`cutoff`/`res`/`slope`/`track`/`env_amt`/`hp`/ADSR/`curve` at its pad preset, `osc_lvl` .25 per voice | `p1`..`p8` (v/oct; uncabled = 0, A3), `gate`, `vel` (1, live while held), `level` (1), `cut` (0, Hz), `res_mod`, `decay_mod` (0) | `main` (sum of voices) |
