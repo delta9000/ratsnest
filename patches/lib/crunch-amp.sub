@@ -1,6 +1,6 @@
-# crunch-amp.sub -- a classic-rock crunch head, tuned against a Marshall
-# JCM2000 on its crunch channel. Hard picking grinds, soft picking or a guitar
-# turned down cleans it up.
+# crunch-amp.sub -- a classic-rock crunch head, tuned against a real one on its
+# crunch channel. Hard picking grinds; soft picking, or a guitar turned
+# down, cleans it up.
 #
 #   amp = sub { file: "lib/crunch-amp.sub" }
 #   cab = sub { file: "lib/cab-4x12.sub" }
@@ -28,7 +28,7 @@ main = output {}
 v1 = tube { stage: warm, drive: 17.7, tight: 23hz, top: 5.5khz }
 v2 = tube { stage: bright, drive: 10.6, tight: 14hz, top: 9.4khz }
 v3 = tube { stage: warm, drive: 5.3, tight: 307hz, top: 12.6khz }
-tone = tonestack { model: marshall, bass: bass, mid: mid, treble: treble }
+tone = tonestack { model: crunch, bass: bass, mid: mid, treble: treble }
 power = poweramp { drive: 16.9, presence: presence, depth: depth, sag: sag }
 input -> v1.drive
 gain -> v2.drive

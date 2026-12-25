@@ -1,6 +1,6 @@
-# clean-amp.sub -- a clean American combo, tuned against a Fender Twin
-# Reverb (normal channel, bright). It stays clean however hard you play, so what
-# goes in is what comes out, with a wide, glassy top.
+# clean-amp.sub -- a clean American combo, tuned against a real one. It
+# stays clean however hard you play, so what goes in is what comes out, with a
+# wide, glassy top.
 #
 #   amp = sub { file: "lib/clean-amp.sub" }
 #   cab = sub { file: "lib/cab-4x12.sub" }
@@ -26,7 +26,7 @@ in   = input {}
 main = output {}
 
 v1 = tube { stage: warm, drive: 9.5, tight: 35hz, top: 20khz }
-tone = tonestack { model: twin, bass: bass, mid: mid, treble: treble }
+tone = tonestack { model: clean, bass: bass, mid: mid, treble: treble }
 v2 = tube { stage: bright, drive: 3.7, tight: 58hz, top: 20khz }
 power = poweramp { drive: 4.1, presence: presence, depth: depth, sag: sag }
 input -> v1.drive

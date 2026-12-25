@@ -1,4 +1,4 @@
-# chime-amp.sub -- a chiming British combo, tuned against a Vox AC15. It
+# chime-amp.sub -- a chiming British combo, tuned against a real one. It
 # sits at the edge of breakup: soft picking is nearly clean, hard picking barks
 # and compresses.
 #
@@ -27,7 +27,7 @@ main = output {}
 
 v1 = tube { stage: warm, drive: -9.3, tight: 58hz, top: 5.4khz }
 v2 = tube { stage: bright, drive: 36.0, tight: 23hz, top: 8khz }
-tone = tonestack { model: vox, bass: bass, mid: mid, treble: treble }
+tone = tonestack { model: chime, bass: bass, mid: mid, treble: treble }
 power = poweramp { drive: 28.8, presence: presence, depth: depth, sag: sag }
 input -> v1.drive
 gain -> v2.drive

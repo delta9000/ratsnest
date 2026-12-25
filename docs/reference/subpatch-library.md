@@ -72,7 +72,7 @@ a closed 4x12 guitar cabinet and close mic as a filter, for after distortion (`o
 
 ## `lib/chime-amp.sub`
 
-a chiming British combo at the edge of breakup, tuned against a Vox AC15: soft picking is nearly clean, hard picking barks and compresses. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS.
+a chiming British combo at the edge of breakup, tuned against a real one: soft picking is nearly clean, hard picking barks and compresses. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS.
 
 **Inputs:** `in`
 
@@ -93,7 +93,7 @@ a chiming British combo at the edge of breakup, tuned against a Vox AC15: soft p
 
 ## `lib/clean-amp.sub`
 
-a clean American combo with a wide, glassy top, tuned against a Fender Twin Reverb. It stays clean however hard you play. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS.
+a clean American combo with a wide, glassy top, tuned against a real one. It stays clean however hard you play. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS.
 
 **Inputs:** `in`
 
@@ -131,7 +131,7 @@ master-chain.sub preset for club loudness (about -8 to -7 LUFS on a full techno 
 
 ## `lib/crunch-amp.sub`
 
-a classic-rock crunch head, tuned against a Marshall JCM2000: hard picking grinds, soft picking cleans it up. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS.
+a classic-rock crunch head, tuned against a real one: hard picking grinds, soft picking cleans it up. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS.
 
 **Inputs:** `in`
 
@@ -264,7 +264,7 @@ the mastering bus, as one instance: DC block -> parametric EQ -> kick-sidechain 
 
 ## `lib/metal-amp.sub`
 
-a high-gain tube head, tuned against a Peavey 6505+ on its red channel: four `tube`s, a `tonestack` and a `poweramp`. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS; sum the strings before it, so chords intermodulate. For tight riffing put `overdrive { model: tubescreamer, drive: 0.15, tone: 0.3, level: 0.6 }` and a `gate` in front, with `depth: 0.8, presence: 0.2`.
+a high-gain tube head, tuned against a real one on its lead channel: four `tube`s, a `tonestack` and a `poweramp`. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS; sum the strings before it, so chords intermodulate. For tight riffing put `overdrive { model: tubescreamer, drive: 0.15, tone: 0.3, level: 0.6 }` and a `gate` in front, with `depth: 0.8, presence: 0.2`.
 
 **Inputs:** `in`
 

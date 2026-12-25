@@ -161,9 +161,8 @@ amp -> cab.in
 cab -> out.in : 0.5
 ```
 
-For other styles there are `lib/clean-amp.sub` (Fender Twin), `lib/chime-amp.sub`
-(Vox AC15) and `lib/crunch-amp.sub` (Marshall JCM2000); `patches/amps.patch`
-plays one phrase through all three, soft then hard. They need no pedal.
+For other styles there are `lib/clean-amp.sub`, `lib/chime-amp.sub` (edge of
+breakup) and `lib/crunch-amp.sub` (classic rock); `patches/amps.patch` plays one phrase through all three, soft then hard. They need no pedal.
 
 `patches/metal-riff.patch` is the metal rig with a riff and a noise gate. To design your
 own amp, wire the same [modules](../reference/modules.md#tube) differently.
@@ -173,7 +172,7 @@ power amp that does part of the clipping.
 ```text
 v1 = tube { stage: warm }
 v2 = tube { stage: bright, drive: 26, tight: 80hz }
-tone = tonestack { model: marshall, bass: 0.5, mid: 0.7, treble: 0.6 }
+tone = tonestack { model: crunch, bass: 0.5, mid: 0.7, treble: 0.6 }
 power = poweramp { drive: 12, sag: 0.5 }
 gtr -> v1.in
 v1 -> v2.in

@@ -7,8 +7,7 @@
 
 // The passive treble/middle/bass network of a guitar amp, solved from its
 // parts: a third-order filter whose three knobs interact. Transfer function
-// after David T. Yeh and Julius O. Smith, "Discretization of the '59 Fender
-// Bassman Tone Stack", DAFx-06. See docs/attribution.md.
+// after David T. Yeh and Julius O. Smith, DAFx-06. See docs/attribution.md.
 
 namespace ms::dsp {
 namespace {
@@ -16,7 +15,7 @@ namespace {
 constexpr InputInfo kIns[] = {
     {"in", 0.0f}, {"bass", 0.5f}, {"mid", 0.5f}, {"treble", 0.5f}};
 constexpr OutputInfo kOuts[] = {{"out"}};
-constexpr const char* kModel[] = {"slo", "marshall", "bassman", "twin", "vox", nullptr};
+constexpr const char* kModel[] = {"modern", "crunch", "vintage", "clean", "chime", nullptr};
 constexpr ConfigInfo kCfg[] = {{"model", kModel}};
 
 struct Parts { double treble, bass, mid, slope, c1, c2, c3; };  // ohm, farad
