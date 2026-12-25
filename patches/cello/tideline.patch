@@ -1,0 +1,16 @@
+# tideline -- one cello, learned from recordings, playing a slow tune in a hall.
+clk = clock { bpm: 132 }   # eighths at 66 BPM
+trk = tracker { file: "tideline.trk" }
+clk -> trk.clock
+
+vc = cello { attack: 0.14s }
+trk.tune.gate -> vc.gate
+trk.tune.voct -> vc.voct
+trk.tune.vel -> vc.vel
+trk.tune.cva -> vc.vibrato : 30   # cents
+
+hall = reverb { model: hall, size: 0.6, decay: 0.6, mix: 0.25, predelay: 0.012s }
+vc -> hall.in_l : 0.9
+vc -> hall.in_r : 0.8
+hall.out_l -> out.left : 0.9
+hall.out_r -> out.right : 0.9

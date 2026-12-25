@@ -1,0 +1,44 @@
+# tideline.trk -- a slow tune for one cello, one row per eighth note. A `~` is
+# a slur: the bow keeps moving and only the finger changes. `vel` is how hard
+# the bow plays right now, so `.4>` swells through a held note. `cva` is vibrato.
+track tune note vel cva
+
+pattern first 32
+00 | D3 .45> .1
+03 | .  .75  .7
+04 | ~F3 .7
+06 | ~E3 .6  .3
+07 | ~D3 .55
+08 | A3 .6> .1
+11 | .  .85> .8
+14 | .  .5   .5
+15 | off
+16 | Bb3 .7  .6
+18 | ~A3 .65 .4
+19 | ~G3 .6
+20 | ~F3 .55 .5
+22 | ~G3 .6
+23 | ~E3 .55
+24 | D3 .5>  .2
+28 | .  .7>  .7
+31 | .  .3
+
+pattern second 32
+00 | D4 .7>  .2
+03 | .  .95  .9
+04 | ~C4 .85 .6
+06 | ~Bb3 .75
+07 | ~A3 .7
+08 | F3 .65> .2
+11 | .  .85  .8
+12 | ~G3 .8  .5
+14 | ~E3 .7
+16 | C3 .6>  .2
+20 | .  1    .6
+22 | ~D3 .9
+23 | ~E3 .8
+24 | ~D2 .8> .1
+29 | .  .35  .4
+31 | off
+
+order first second
