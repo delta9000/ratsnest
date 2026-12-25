@@ -1,4 +1,12 @@
-# Percussion — drums are three parts, none of them a drum module
+# Percussion — drums are three parts
+
+## A real kit, or one you build
+
+For an acoustic rock kit use `drum { kind: snare }` and its siblings `kick`,
+`tom`, `floor`, `hat`, `ride`, `crash`, learned from recordings
+(`patches/drums/rock.patch`; docs/reference/modules.md). One module per drum;
+`vel` has base 0; `open` plays the hat. Bring the metal down 8 to 14 dB and
+give the kit a room. Everything below is for drums that never existed.
 
 ## When to reach for it
 

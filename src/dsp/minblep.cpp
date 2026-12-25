@@ -1,4 +1,5 @@
 #include "dsp/minblep.h"
+#include "dsp/fft.h"
 
 #include <cmath>
 #include <complex>
@@ -9,29 +10,6 @@ namespace ms::dsp {
 namespace {
 
 using Cx = std::complex<double>;
-
-// In-place iterative radix-2 FFT (inverse unscaled when inv).
-void fft(std::vector<Cx>& a, bool inv) {
-  const std::size_t n = a.size();
-  for (std::size_t i = 1, j = 0; i < n; ++i) {
-    std::size_t bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) std::swap(a[i], a[j]);
-  }
-  for (std::size_t len = 2; len <= n; len <<= 1) {
-    const double ang = 2.0 * std::numbers::pi / static_cast<double>(len) * (inv ? 1.0 : -1.0);
-    const Cx wl(std::cos(ang), std::sin(ang));
-    for (std::size_t i = 0; i < n; i += len) {
-      Cx w(1.0);
-      for (std::size_t k = 0; k < len / 2; ++k, w *= wl) {
-        const Cx u = a[i + k], v = a[i + k + len / 2] * w;
-        a[i + k] = u + v;
-        a[i + k + len / 2] = u - v;
-      }
-    }
-  }
-}
 
 }  // namespace
 
