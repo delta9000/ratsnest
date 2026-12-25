@@ -27,6 +27,7 @@ overrides a `param`; unknown keys are compile errors, so a typo is caught by
 | `lib/sym-drone.sub` | `tune` E2, `damp` .84, `damp2` .88, `pos` .28, `pos2` .35, `prate` .18, `pdepth` .45, `pfb` .15, `hold` 0 (1 = never dies), `detune` 0 (root string, v/oct) | `trig`, `root` (0, moves both strings), `fifth` (0.58333, above `root`), `phmix` (0.35) | `main`, `aux` |
 | `lib/frozen-cloud.sub` | `secs` 2.5, `seed` 7 | `in`, `freeze`, `lvl` (1) | `main`, `dry`, `hall` |
 | `lib/synth-voice.sub` | `wave1` saw, `wave2` pulse, `blend` .35, `osc_lvl` 1, `detune` .004, `oct2` 0, `pw` .5, `sublvl` 0, `sub_oct` −1, `cutoff` 1200hz, `res` .25, `drive` 0, `slope` 1 (ladder; 0 = svf), `track` .5, `env_amt` 2500hz, `attack`/`decay`/`sustain`/`release` .01/.4/.7/.2, `curve` exp, `hp` 5hz, `glide` 0, `vib` 0, `vib_rate` 5.3hz | `voct`, `gate`, `vel` (1), `level` (1), `cut` (0, Hz), `res_mod`, `drive_mod`, `decay_mod` (0, sum onto the params) | `main` |
+| `lib/reese.sub` | `sub_freq` 110hz, `saw_freq` 220hz, `detune` .006, `saw_cut` 240, `saw_res` .16, `saw_drive` .7, `sub_cut` 120, `motion_hz` .07hz | `voct`, `level` (0: silent until cabled), `cut_mod` (Hz) | `main`, `sub_out`, `saw_out` |
 | `lib/upright-bass.sub` | `ring` .45, `bright` .55, `pos` .37, `finger` .4, `body` .5, `bloom` .5, `tone` 1800hz, `release` .09 | `voct`, `gate`, `vel` (1), `level` (1) | `main` |
 | `lib/metal-amp.sub` | `input` 0, `gain` 0, `master` 0 (dB), `bass` 1, `mid` 0.16, `treble` 0.45, `presence` 0.7, `depth` 0.43, `sag` 0.23 | `in` | `main` |
 | `lib/cab-4x12.sub` | `thump` 0, `edge` 0 (dB) | `in` | `main` |
@@ -34,8 +35,12 @@ overrides a `param`; unknown keys are compile errors, so a typo is caught by
 | `lib/poly-pad.sub` | `n` 4 (1..8; cable `p1`..`pN`), `strum` 0 (s), synth-voice's `wave1`/`wave2`/`blend`/`detune`/`cutoff`/`res`/`slope`/`track`/`env_amt`/`hp`/ADSR/`curve` at its pad preset, `osc_lvl` .25 per voice | `p1`..`p8` (v/oct; uncabled = 0, A3), `gate`, `vel` (1, live while held), `level` (1), `cut` (0, Hz), `res_mod`, `decay_mod` (0) | `main` (sum of voices) |
 | `lib/strip.sub` | `gain` 1, `pos` 0, `width` 1, `send_gain` 0 | `in` or `in_l`/`in_r`, `level` (1), `duck` (1), `pan` (0), `send` (1) | `l`, `r`, `fx` |
 | `lib/duck.sub` | `depth_db` −6, `attack` .004, `release` .25, `curve` lin | `trig`, `amount` (1) | `gain` |
+| `lib/tape-echo.sub` | `beats_a` .75, `beats_b` 1.5, `fb_a` .62, `fb_b` .55, `tone_a` 1600, `tone_b` 1100, `verb_decay` .86, `verb_damp` .44, `verb_send` .6 | `in`, `bpm` (126), `fb_mod`, `decay_mod` | `l`, `r` (wet only) |
 | `lib/master-chain.sub` | EQ, `comp_thr` −16, `comp_ratio` 2.4, `comp_blend` .85, `key_bus` 0, `hold_back` 0 (dB withheld while the glue idles), `clip_drive` 6.5, `clip_blend` .32, `ceiling` −0.4, `true_peak` on | `in_l`/`in_r`, `side_l`/`side_r`, `width` (1.15), `makeup` (3.0 dB) | `l`, `r` |
 | `lib/club-master.sub` | `ceiling` −1.0 (dBTP), `drive` 12.5, `key_bus` .35, `hold_back` 6 | as master-chain; `width` (1.0), `makeup` (10.5) | `l`, `r` |
+
+`lib/talbot-net.sub` (a chord progression into a rhythm) is in
+`docs/reference/subpatch-library.md`.
 
 ## A song's voices and mix: synth-voice, strip, duck
 
@@ -171,7 +176,7 @@ Each sub instantiated alone, `main -> out.in` at unity, 120 BPM triggers,
 
 | Sub | peak | RMS | Note |
 |---|---|---|---|
-| `bass.sub` | **+3.5** | −8.5 | **clips at unity.** Stage at 0.4–0.5. Also carries −0.006 DC — block it |
+| `bass.sub` | **+3.5** | −8.5 | **clips at unity.** Stage at 0.4–0.5. Also carries −0.008 DC — block it |
 | `kick.sub` | −0.6 | −17.9 | the peak anchor; ~0.85 on its channel is the house setting |
 | `mallet.sub` | −0.3 | −13.4 | the worked example in `writing-subs.md`; `aux` gives you its envelope |
 | `kit/kick.sub` | −3.7 | −21.5 | quieter than `kick.sub`; needs ~+3 dB to swap in |
@@ -181,11 +186,12 @@ Each sub instantiated alone, `main -> out.in` at unity, 120 BPM triggers,
 | `kit/clap.sub` | −2.4 | −28.9 | |
 | `kit/snare.sub` | −4.1 | −29.8 | |
 | `kit/rim.sub` | −3.6 | −26.5 | |
-| `kit/hat_model.sub` | −6.3 | −31.5 | the quietest voice; lift it ~3 dB against `kit/hat` |
+| `kit/hat_model.sub` | −6.3 | −31.5 | lift it ~3 dB against `kit/hat` |
 | `kit/crash.sub` | −5.1 | −21.6 | one hit, RMS over its first second; −20 dB at 0.98 s, centroid 5.7 kHz |
 | `kit/ride.sub` | −7.6 | −26.8 | one hit, RMS over its first second; `bell` 1 −5.6/−25.0; swung pattern at 140 −4.7/−20.5, −0.1 peak with bell and accent both at 1 |
 | `kit/brush.sub` | −8.0 | −31.0 | one tap, RMS over its first second; `stir` held at 1 −7.5/−24.1, at 0.5 −15.2/−31.4 |
 | `synth-voice.sub` | −3.2 | −18.0 | lead defaults, accented eighths A2–A3; pluck −3.3/−20.2, pad −2.1/−12.6, bass −4.4/−20.3 |
+| `reese.sub` | −5.2 | −10.8 | `level` 1, E1–D2; `sub_out` −5.6/−8.7, `saw_out` −6.4/−16.1 |
 | `upright-bass.sub` | −1.4 | −15.2 | one held E2, RMS over its first second; E1 −2.9/−16.4; walking demo −2.0/−13.9. `bloom: 0` or `body: 1` can pass 0 dBFS |
 | `cabinet.sub` | — | — | loudness −0.8 to +0.5 LU on a distorted riff; peaks rise 1.5–5 dB after `overdrive`/`saturate`, 7 after `fold`, 9 after `drive`, so feed it at ~0.5 |
 | `poly-pad.sub` | −3.3 | −17.3 | defaults, four voices, the demo's Am7/Fmaj7; a straight sum, so level follows `n` |
@@ -196,9 +202,9 @@ Each sub instantiated alone, `main -> out.in` at unity, 120 BPM triggers,
 
 Two consequences worth internalising:
 
-- **The kit is not level-matched.** Peaks span 3.9 dB and RMS spans 12 dB. A
+- **The kit is not level-matched.** Peaks span 5.6 dB and RMS about 12 dB. A
   bare `mix { levels: [1,1,1,1] }` across the kit is a bad mix by default.
-- **`bass.sub` is the only voice that clips at unity.** Every "why is my mix
+- **`bass.sub` is the only voice that clips at unity on its defaults.** Every "why is my mix
   distorting" investigation should check it first.
 
 ## Auditioning

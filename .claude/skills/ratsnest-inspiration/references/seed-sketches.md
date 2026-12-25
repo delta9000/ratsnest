@@ -44,7 +44,7 @@ bells never change. The room swallows them.
 ```text
 flood = lfo { wave: saw, freq: 0.0018hz }
 flood -> hall.decay : 0.15
-flood -> murk.cutoff : -3400
+flood -> murk.cutoff : -3800      # murk = svf { cutoff: 4200 }
 ```
 
 ### 7. Two machines

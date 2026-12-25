@@ -1,12 +1,12 @@
-# fathom -- dub techno with an FM heart. F minor, 122 BPM, infinite scene.
+# fathom -- dub techno with an FM heart. Drifting minor chords, 122 BPM, infinite scene.
 # A groove, not a song: kick / FM sub / hats hold the floor while everything
 # around them breathes on four incommensurate glacial LFOs (53 s, 88 s, 141 s,
-# 303 s periods) and a slowly mutating turing harmony. Rendered here as one
-# full 300 s turn of the slowest cycle.
+# 303 s periods) and a slowly mutating turing harmony. 300 s covers one
+# turn of the slowest cycle.
 #
 # Every tonal voice is the 6-op `fm`:
 #   * STAB TRIO -- three fm voices (dual algo: DX-tine DNA), parallel minor
-#     voicing over a turing-drifting F-minor-pentatonic root. The dry stab is
+#     voicing over a turing-drifting root. The dry stab is
 #     deliberately quiet: dotted-8th / 3-8th echoes and a long plate are the
 #     real instrument. Operator levels (lvl3/lvl5, the metallic edge) breathe
 #     on the 141 s tide -- the fm's timbre inputs are the modulation point.
@@ -18,11 +18,13 @@
 # Variation over 5-minute timescales: eon (303 s) sways the stab filter and
 # plate decay; tide (141 s) breathes the FM edge and rotates the hat pattern;
 # drift (88 s) moves the echo feedback; swell (53 s) rides the hiss floor
-# and echo tone. The harmony turing (prob .08, clocked per four bars) sits on
-# F for minutes, then steps to Ab / Bb / Eb and back.
+# and echo tone. The harmony turing (prob .08, clocked per four bars) sits
+# mostly on C and steps to Eb or Ab and back.
 #
 # Mastering: dcblock -> eq -> kick-sidechain glue comp -> width -> clip ->
 # limit. The kick envelope ducks bass, stabs, and both dub-space returns.
+#
+# Render: mise run render -- patches/fathom.patch -d 300s -o fathom.wav
 
 # ---- clock tree: sixteenths at 122 BPM (488 gates/min) ----
 master   = clock { bpm: 488 }
@@ -43,7 +45,8 @@ tide   = lfo { wave: tri,  freq: 0.0071hz }   # ~141 s: FM edge, hat rotation
 drift  = lfo { wave: sine, freq: 0.0113hz }   # ~88 s: echo feedback
 swell  = lfo { wave: tri,  freq: 0.019hz }    # ~53 s: hiss floor, echo tone
 
-# ---- harmony: turing -> F-minor-pentatonic quant, drifting over minutes ----
+# ---- harmony: turing -> quant to F Ab C Eb, drifting over minutes. The
+# register spans half an octave up from A, so only Ab, C and Eb are reached. ----
 wand = turing { len: 8, prob: 0.08, seed: 122 }
 four_bar -> wand.clock
 harmony = quant { scale: [0, 3, 7, 10], root: -4 }

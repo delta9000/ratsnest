@@ -13,9 +13,11 @@
 #   1-4    intro       drone + relay pads establish, hats fade in
 #   5-6    kick in     restrained four-on-floor
 #   7-12   groove      root-tracking dub bass joins, clouds thicken
-#   13-14  breakdown   drums out, relay blooms at full level
+#   13-14  breakdown   kick out, hats thin, relay blooms at full level
 #   15-18  drop 2      full groove returns
 #   19-20  outro       everything fades through out.level
+#
+# Render: mise run render -- patches/permafrost.patch -d 162s -o permafrost.wav
 
 # ---- clock tree: sixteenths at 118 BPM ----
 master   = clock { bpm: 472 }

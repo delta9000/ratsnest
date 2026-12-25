@@ -1,10 +1,13 @@
 # nocturne -- an original 16-bar nocturne in Db, written to show the physical
 # piano: a singing pedalled melody, a dry staccato passage where only the
 # dampers shape the notes, a fortissimo climax, and a ringing ending.
-# Score in nocturne.trk (72 BPM, one row per sixteenth). ~58 s.
+# Score in nocturne.trk (72 BPM, one row per sixteenth). 1:00, the last two
+# bars silent so the ending can ring.
 #
 # Five tracker tracks feed four voice groups; every voice reads the pedal
 # track, and so does the shared soundboard (its 88 sympathetic strings).
+#
+# Render: mise run render -- patches/piano/nocturne.patch -d song -o nocturne.wav
 clk = transport { bpm: 72, division: 4 }
 song = tracker { file: "nocturne.trk" }
 clk.clock -> song.clock

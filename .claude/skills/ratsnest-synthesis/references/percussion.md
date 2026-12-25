@@ -33,7 +33,7 @@ eighth -> quarter.in
 # --- 1. PING: a click into a resonant filter. The filter is the drum. ---
 kclick = func { rise: 0.0002, fall: 0.0015 }
 quarter -> kclick.trig
-kbody = svf { cutoff: 48hz, res: 0.99 }
+kbody = svf { cutoff: 48hz, res: 0.96 }   # past ~0.97 it never stops
 kclick -> kbody.in : 1.6
 kpitch = func { rise: 0.0004, fall: 0.14, curve: exp }
 quarter -> kpitch.trig
@@ -196,11 +196,12 @@ rm -> rm_hp.in
 ```
 
 **Pinged `ladder` tom** — the core kick with a four-pole filter, higher
-pitch, gentler bend. `ladder` at `res: 0.96` rings longer and darker than
-`svf` at 0.99; reach for it when the body should outlast the click.
+pitch, gentler bend. `ladder` at `res: 0.92` rings three times as long as
+`svf` at 0.96 (43 against 150 dB/s at 150 Hz); reach for it when the body
+should outlast the click.
 
 ```text
-tm = ladder { cutoff: 150hz, res: 0.96, drive: 0.4 }
+tm = ladder { cutoff: 150hz, res: 0.92, drive: 0.4 }
 tm_click -> tm.in : 3
 tm_p -> tm.cutoff : 220             # func { fall: 0.27, curve: exp }
 ```
@@ -215,7 +216,9 @@ click-and-thud. Equal falls give you a tom.
 Longer pitch than amp gives you a laser.
 
 For pinged filters the second knob is resonance: below ~0.9 there is no
-ringdown and you just hear the click.
+ringdown and you just hear the click. Above about 0.93 (`ladder`) or 0.97
+(`svf`) it self-oscillates: a drone under your amp envelope, starting each hit
+at a different phase.
 
 ## Modulating it
 
@@ -236,7 +239,7 @@ interface. Match it and your voice drops into `kit.patch` unchanged.
 
 **Ports.** `trig` (input), `accent` (input, `default: 0.7`), `main` (output,
 declared first so a bare instance name reads it). Hats and cymbals add
-`choke`, `ride` adds `bell` (0 bow, 1 bell), `brush` adds `stir` (a held level
+`choke` (shuts the ring until the next hit), `ride` adds `bell` (0 bow, 1 bell), `brush` adds `stir` (a held level
 for the swish; `trig` is the tap).
 
 **Params.** `tune` — fundamental, Hz on the modal voices, v/oct on
@@ -244,7 +247,9 @@ for the swish; `trig` is the tap).
 voices, but seconds on `clap`, `hat_model`,
 `crash`, `ride` and `brush`.** That inconsistency is
 real and documented in the files; check before you set it. Voice-specific
-extras: `bend` (kick, tom), `snap` (snare), `tone` (hats).
+extras: `bend` (kick, tom), `snap` (snare), `tone` (hats, cymbals, brush),
+`wash` (ride), `wires` (brush). `dyn` — how far a soft accent drops: 0.5 is
+6 dB, 1 lets ghost notes reach silence.
 
 **The accent idiom** (`ride` differs: its accent scales the strike, not the
 output, so a soft hit leaves the ringing wash alone):
@@ -256,8 +261,9 @@ trig -> acc.trig            # latch accent at the hit, hold it through the tail
 ...
 body = modal { ..., brightness: 0.19 }
 acc -> body.brightness : 0.3    # base chosen so acc 0.7 lands on the target
-lvl = vca { gain: 0.5 }
-acc -> lvl.cv : 0.5             # level = 0.5 + 0.5 * acc
+lvl = vca { gain: 1 }
+acc -> lvl.cv : dyn             # level = 1 - dyn * (1 - acc)
+dyn -> lvl.cv : -1
 lvl -> main.in : 1.8            # per-voice makeup: all land in a ballpark
 ```
 

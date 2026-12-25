@@ -50,19 +50,24 @@ Check it:
 mise run check -- patches/mine/drone.patch
 ```
 
-It prints `ok`. Now render ten seconds:
+It prints `ok`, after a few lines from `mise`, which brings the build up to
+date first. Now render ten seconds:
 
 ```sh
 mise run render -- patches/mine/drone.patch -d 10s -o drone.wav --stats
 ```
 
 Open `drone.wav` in any audio player. You will hear a steady, buzzy low A.
-The `--stats` lines tell you how loud it is:
+The `--stats` output tells you how loud it is. It starts with:
 
 ```text
 peak  -12.6 dBFS   true peak  -12.2 dBTP   rms  -18.8 dBFS   dc +0.00000
 loudness  -16.7 LUFS integrated   range  0.0 LU   brightness  1086 Hz
 ```
+
+0 dBFS is the loudest a sample can be without clipping, and LUFS measures
+loudness as ears hear it.
+[Render and measure](../how-to/render-and-measure.md) explains the rest.
 
 ## Two oscillators, slightly apart
 
@@ -80,19 +85,20 @@ of phase and the sound slowly shimmers between your speakers.
 
 ## Make a mistake on purpose
 
-Change `wave: saw` to `wave: sawtooth` and check:
+On the first line, change `wave: saw` to `wave: sawtooth` and check:
 
 ```text
 patches/mine/drone.patch:1:27: error: parameter 'wave' expects one of: sine, tri, saw, pulse (did you mean 'saw'?)
 ```
 
-Every error names the file, line and column, and suggests the nearest valid
-name. Put `saw` back.
+Every error names the file, line and column, and most list the valid names or
+suggest the nearest one. Put `saw` back.
 
 ## Add a filter that breathes
 
-Now send both oscillators through a low-pass filter, and let a slow LFO move
-its cutoff:
+Now send both oscillators through a low-pass filter, and let an LFO
+(a low-frequency oscillator, too slow to hear as a note) move its cutoff.
+Replace the file with:
 
 ```text
 # drone -- two detuned saws through a slowly breathing low-pass
@@ -118,7 +124,9 @@ top. The cutoff moves between 100 and 700 Hz, once every ten seconds. This is
 how all modulation works in ratsnest: a value in braces is the starting
 point, and cables add to it.
 
-`filt.lp` names the filter's low-pass output. (`svf` also has `bp` and `hp`.)
+`filt.lp` names the filter's low-pass output. (`svf` also has `bp` and `hp`,
+band-pass and high-pass.) `res` is resonance: how strongly the filter rings
+at its cutoff.
 
 Render twenty seconds and listen to it open and close.
 
@@ -155,9 +163,9 @@ to the new patch. The oscillators and the LFO keep their place, because
 modules keep their state across a save as long as their names and types do
 not change.
 
-Finally, type something wrong (`filt.cutof`) and save. The error prints, and
-the drone keeps playing. A mistake never stops the sound. Fix it, save, and
-press Ctrl-C when you are done.
+Finally, misspell `filt.cutoff` as `filt.cutof` in the `breath` cable and
+save. The error prints, and the drone keeps playing. A mistake never stops
+the sound. Fix it, save, and press Ctrl-C when you are done.
 
 ## What you have
 

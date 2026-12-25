@@ -1,9 +1,8 @@
 # halcyon -- progressive / melodic techno in E minor at 126 BPM, ~4:00.
 #
-# A self-conducting song: eight tracker lanes (one value per 4-bar block)
+# A self-conducting song: nine tracker lanes (one value per 4-bar block)
 # drive a 32-block arrangement through func slew limiters, so the track
-# builds, breaks, drops, and fades on its own. Proven EDM idioms composed
-# into a combination none of the other patches use:
+# builds, breaks, drops, and fades on its own. The idioms:
 #
 #   * four-on-the-floor kick with clap on 2 & 4 and audio-derived sidechain
 #   * Reese bass -- two chorus-drifting detuned saws + a clean sub an octave
@@ -40,6 +39,8 @@
 #   24-26 peel     drums and reese pull away, arp thins, pad returns
 #   27-29 fade     master fade to silence
 #   30-31 tail     silent guard so a render ends before the grid wraps
+#
+# Render: mise run render -- patches/halcyon.patch -d 240s -o halcyon.wav
 
 # ---- clock tree: sixteenths at 126 BPM (504 gates/min) ----
 master   = clock { bpm: 504 }

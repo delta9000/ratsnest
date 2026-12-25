@@ -1,7 +1,7 @@
 # kit/kick.sub -- physically-modeled kick: membrane modal bank + pitch collapse.
 # Mode ratios are the ideal circular-membrane Bessel zeros (Fletcher &
 # Rossing; docs/attribution.md). Kit voice contract: trig + accent in,
-# accent latched at the hit drives level (0.5 + 0.5*acc) and brightness.
+# accent latched at the hit drives level (1 - dyn * (1 - acc)) and brightness.
 tune   = param { default: 48hz }    # fundamental
 decay  = param { default: 0.45 }    # 0..1 ring amount onto modal.damping
 bend   = param { default: 2.5 }     # pitch-collapse depth, octaves

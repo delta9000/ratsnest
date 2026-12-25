@@ -20,7 +20,9 @@ Then load the skill that matches the job:
 
 | You are asked for | Load |
 |---|---|
-| a timbre, voice, drum, texture, effect chain | `ratsnest-synthesis` |
+| a timbre, voice, drum, texture, effect chain, or a guitar, piano or bass part | `ratsnest-synthesis` |
+| a chopped or swung break | `docs/how-to/recipes.md` "Slice a break that already swings"; the style is `ratsnest-genres` (breaks-jungle) |
+| sound around or close to the head, more than two speakers | `docs/how-to/place-sounds-around-you.md` |
 | a self-playing / evolving / never-repeating patch | `ratsnest-generative` |
 | a named genre, a track "like X", a groove | `ratsnest-genres` |
 | a song with sections, a melody, a written-out score | a `.trk` file played by `tracker` (below) |
@@ -39,6 +41,8 @@ Worked examples with verified numbers live in `patches/etudes/`:
 | `locked-loop` | one `turing` register drives pitch, rhythm *and* timbre |
 | `coprime` | 5/7/11/13 Euclids; a 5-step pitch seq against a 7-step gate seq |
 | `feedback-garden` | a dub ecosystem where every effect has a path home |
+| `scale-steps` | one phrase moved along its key with `^Nd` |
+| `talbot` | one strike dispersed into a rhythm, edited by turning one phase |
 
 ## The loop
 
@@ -142,9 +146,10 @@ Iterate on numbers, not vibes. Two or three passes converges.
   `docs/reference/tracker-format.md` has the format, `docs/explanation/patch-craft.md` "Writing a
   song with tracker" the craft (vary a riff with
   `pattern back = riff rev` and `riff%4:back` before writing a second one,
-  and harmonize it with `key E minor` and `riff^-2d`), `patches/tracker/` three worked songs (chords, groove, ambient).
+  and harmonize it with `key E minor` and `riff^-2d`), `patches/tracker/` the worked songs.
 - **Arrangement grid.** (Pre-tracker; still right for a lane of levels.) `stepseq` lanes on `t.bar`, of 0..1 levels → `func`
-  (nothing on `trig`, so it slews) → `vca.cv`. One lane per element. Asymmetric
+  (nothing on `trig`, so it slews) → `vca.cv`. For levels in dB, slew with
+  `func { slew: time }` and convert with `math { op: db }`. One lane per element. Asymmetric
   rise/fall is the trick: risers rise for seconds and fall in 0.4 s.
 - **Chord lanes.** Three bar-clocked `stepseq`s carrying root/third/fifth as
   `…v` note names, feeding bass, pad, arp and lead alike. The whole track

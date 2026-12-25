@@ -20,7 +20,7 @@ itself is not perfectly stable.
 ```text
 master = clock { bpm: 432 }              # 108 BPM sixteenths
 drift  = random { rate: 0.05hz, smooth: 1, seed: 2 }
-drift -> master.bpm : 6                  # ±6 BPM over ~20 s: tape, not rubato
+drift -> master.bpm : 6                  # ±1.5 BPM over ~20 s: tape, not rubato
 ```
 
 Keep the `div` chain off `master` as usual; everything drifts together, which
@@ -35,7 +35,7 @@ is what a tape machine does and a swing setting does not.
 | pitched voice | `modal` / `string` | `structure: 0.55`, `damping: 0.7` |
 | glitch | `grains` | `size: 0.012`, `density: 45`, `jitter: 0.95` |
 | tape wow | `random` + `lfo` -> `delay.time` | 0.17 Hz ±2.5 ms, 6.3 Hz ±0.4 ms |
-| bitcrush | `sh` clocked by an audio-rate `lfo` | `lfo { freq: 5200hz, wave: square }` |
+| bitcrush | `crush` | `bits: 8, rate: 5200hz` |
 | kit | `lib/kit/*.sub` | short decays; let the sequencer supply the drama |
 
 ## Signature moves
@@ -71,7 +71,7 @@ repeats every 3 bars instead of every bar. Coprime lengths against coprime
 
 ### 2. Humanize by making the trigger *late*, not early
 
-There is no negative delay. Route the trigger through a `func` whose rise time
+A live trigger cannot be moved earlier. Route it through a `func` whose rise time
 is jittered per hit and fire the voice from `eor` (end of rise). Each hit
 lands 2–18 ms behind the grid, by a different amount.
 
@@ -85,6 +85,9 @@ t.bit6 -> late.trig
 jit_sh -> late.rise : 0.008       # bipolar: 0.010 ± 0.008 s
 late.eor -> hat.trig
 ```
+
+A score can go both ways: in a `.trk`, `late -.05` pushes a whole track and
+`x@-.1` one hit, in parts of a row (`docs/reference/tracker-format.md`).
 
 Use different seeds per voice or the whole kit lurches as one, which reads as
 a bad clock rather than a played one. This is the single move that separates
@@ -111,19 +114,16 @@ pj -> gl.pitch : 0.6              # ±0.6 oct, latched at onset
 is a legitimate per-grain modulation loop, not a race. Freeze the buffer
 (`freeze` gate high) for a block and the source can leave entirely.
 
-### 4. Sample-rate reduction with `sh`
+### 4. Sample-rate reduction with `crush`
 
-There is no bitcrusher. A sample-and-hold clocked by an audio-rate square
-*is* a downsampler, aliasing and all.
+`crush` holds samples at `rate`, aliasing and all, and rounds them to `bits`.
 
 ```text
-crush_clk = lfo { freq: 5200hz, wave: square }
-crush     = sh { mode: sample }
-gl.out_l  -> crush.in
-crush_clk -> crush.trig
+lofi = crush { bits: 8, rate: 5200hz }
+gl.out_l -> lofi.in
 ```
 
-Sweep `crush_clk.freq` from 20 kHz down to 2 kHz across a section and the
+Sweep `lofi.rate` from 20 kHz down to 2 kHz across a section and the
 material dissolves without a filter being involved.
 
 ### 5. Tape: wow is slow and random, flutter is fast and periodic
@@ -190,8 +190,8 @@ IDM tolerates — wants — a form that is not powers-of-two. See
 - `patches/shadow-lattice.patch`, `patches/permafrost.patch` — generative
   scheduling from coprime periods; steal the LFO-period arithmetic.
 - `patches/granular.patch` — the `grains` parameter space, annotated.
-- `patches/strum.patch` — `turing -> quant -> alloc` into a voice group; the
-  cheapest way to get three ringing voices out of one mono lane.
+- `patches/strum.patch` — `random -> sh -> quant -> alloc` into a voice group;
+  the cheapest way to get overlapping ringing voices out of one mono lane.
 - `.claude/skills/ratsnest-generative/SKILL.md` — "locked ↔ fresh" is the
   IDM thesis stated abstractly.
 
@@ -201,7 +201,7 @@ IDM tolerates — wants — a form that is not powers-of-two. See
    come entirely from the tape layer. Autechre's early records are far more
    fixed than their reputation.
 2. **Humanize the *pitch* instead of the timing.** `jit_sh -> osc.v_oct :
-   0.004` — under two cents, per note. It stops sounding like a synthesizer
+   0.004` — under five cents, per note. It stops sounding like a synthesizer
    and you cannot say why.
 3. **Put the granular layer *under* the drums, not over them.** Same material
    as the pad, `size: 0.6`, `density: 3` — a smeared shadow, not a glitch.

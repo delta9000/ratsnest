@@ -91,7 +91,7 @@ locks and thickens, a tritone snarls.
 
 ### 3. Crescendo by unmasking, not by adding
 
-The layer was there the whole time under a closed filter. Open it and the
+The layer was there the whole time under a closed low-pass. Open it and the
 piece grows without a single new voice entering — which is why the growth
 feels inevitable rather than arranged. This is the Berlin School's
 filter-opening arc stretched to a timescale with no beat to measure it
@@ -99,10 +99,10 @@ against.
 
 ```text
 veil = svf { cutoff: 110, res: 0.3 }
-gr_amp -> veil.in
+howl_dc.out_l -> veil.in           # in place of howl_amp
 arc -> veil.cutoff : 5200
-veil_amp = vca { gain: 0 }
-veil.hp -> veil_amp.in
+veil_amp = vca { gain: 0.1 }       # barely there until the arc opens it
+veil.lp -> veil_amp.in
 arc -> veil_amp.cv : 0.5
 ```
 
@@ -113,7 +113,8 @@ Run three of these on three buried layers with `arc` depths of 5200, 900 and
 
 Phrygian menace is a single gesture: root, then flat second, and nothing else
 ever. Slew the step so it arrives over twelve seconds instead of jumping —
-half the effect is not being able to say when it happened.
+half the effect is not being able to say when it happened. That needs `slew:
+time`; the default counts seconds per octave, and a semitone would take one.
 
 ```text
 slowclk = clock { bpm: 3 }
@@ -121,7 +122,7 @@ turn = div { by: 8 }
 slowclk -> turn.in
 step = stepseq { steps: [0, 0, 0, 0.08333] }
 turn -> step.clock
-gl = func { rise: 12, fall: 12 }
+gl = func { rise: 12, fall: 12, slew: time }
 step.cv -> gl.in
 gl -> sub_osc.v_oct
 ```
@@ -193,7 +194,7 @@ crescendo back into a plateau.
 ## In this repo
 
 - `patches/dark-ambient.patch` — **misnamed**: it is a 124 BPM chord piece, not
-  a drone. Do not open it expecting this genre. It is still worth reading for
+  a drone. Do not open it expecting this genre. It is still worth reading:
   steal its **four phase-offset triangle LFOs crossfading four fixed
   oscillator banks**: a progression with no sequencer and no note events, and
   the smoothest chord-change mechanism in the repo.

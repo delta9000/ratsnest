@@ -4,7 +4,7 @@
 # level lanes per instrument, a half-time selector for the intro/bridge, a
 # lead strike gate, and a solo octave lift.
 #
-# Form (33 blocks ≈ 3:08 + tail):
+# Form (33 blocks = 3:08, then the grid wraps):
 #   0-1  Intro      half-time groove, drums + bass build
 #   2-5  Verse 1    full gallop, rhythm + bass + drums
 #   6-9  Chorus 1   lead enters
@@ -15,6 +15,8 @@
 #   26-29 Final     max energy
 #   30-31 Outro     fade
 #   32   Guard      silent, so a long render never wraps back to the intro
+#
+# Render: mise run render -- patches/power-metal1.patch -d 188s -o power-metal1.wav
 
 # ===================== CLOCK TREE =====================
 # clk pulses on 16ths (672/min = 168 BPM in 16ths).
@@ -157,12 +159,12 @@ henv -> hats.cv
 # Root + fifth strings, palm-muted on the selected strike source, into a RAT.
 groot = string { seed: 11, damping: 0.34, position: 0.3, brightness: 0.55 }
 chord.cv -> groot.v_oct
--2 -> groot.v_oct                 # A2 guitar register
+-2 -> groot.v_oct                 # A1 on the A chord
 strike_src -> groot.strike
 gfifth = string { seed: 12, damping: 0.34, position: 0.3, brightness: 0.55 }
 chord.cv -> gfifth.v_oct
 -1 -> gfifth.v_oct
-0.5833 -> gfifth.v_oct            # + perfect fifth
+0.5833 -> gfifth.v_oct            # + perfect fifth: E3, a twelfth above the root
 strike_src -> gfifth.strike
 gsum = mix { levels: [0.5, 0.5] }
 groot -> gsum.in1
@@ -172,7 +174,7 @@ gsum.out_l -> rhythm.in
 arr_chorus.cv -> rhythm.tone : 0.15   # brighten the chug in big sections
 
 # ===================== BASS (clean sub) =====================
-# Triangle sub an octave below the root, follows the selected strike source.
+# Triangle at the root string's pitch (A1), follows the selected strike source.
 bosc = vco { wave: tri, freq: 55hz }
 chord.cv -> bosc.v_oct
 benv = func { rise: 0.005s, fall: 0.1s }

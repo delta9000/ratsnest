@@ -53,13 +53,20 @@ moment on the control thread; the old graph keeps playing meanwhile).
 
 **What `set:` and `params:` cannot reach.** Routings, wavetable choices and
 anything else a plugin keeps outside its params. There is no plugin state
-file.
+file. `params:` drives the first eight names; any after that are ignored
+without a warning.
+
+**What the plugin is not told.** ratsnest passes it no tempo or play state, so
+a tempo-synced LFO or delay inside the plugin does not follow the patch's
+clock: set its time in Hz or seconds, or drive that param from the patch. Only
+the plugin's main input and output are connected (a mono output plays on both
+sides). Latency it reports is not compensated.
 
 ## Failure behavior
 
-- A plugin that is missing, fails to load, or has no param by a listed name
-  prints a warning and runs silent. The patch still checks and plays, so a
-  patch that names a plugin you have not installed is not an error.
+- A plugin that is missing, fails to load, has no param by a listed name, or
+  cannot take a `set:` value prints a warning and runs silent. The patch still
+  checks and plays, so a patch that names a plugin you have not installed is not an error.
 - A plugin runs on ratsnest's audio thread, in-process. If its process()
   allocates or locks, that bends rule 3; if it crashes, it takes the session
   with it. ratsnest cannot prevent either without an out-of-process host.
@@ -96,6 +103,8 @@ engines per row (`patches/riffs/engine-room.patch`).
 `*.patch` files at its top level are listed. Symlinks are followed to the real
 file, so relative `.sub`, `.trk` and `.wav` paths resolve beside the real
 file. Adding or renaming a patch needs a plugin rescan; editing one does not.
+A plugin's id is `org.ratsnest.patch.<file name>`, so a DAW project loses its
+plugin if you rename the patch it uses.
 Plugins appear under vendor `ratsnest`. `mise run plugin-install` builds and
 copies `ratsnest.clap` to `~/.clap/`. `-DRATSNEST_CLAP=OFF` skips building it.
 
@@ -105,6 +114,9 @@ copies `ratsnest.clap` to `~/.clap/`. `-DRATSNEST_CLAP=OFF` skips building it.
 |---|---|---|
 | reads no `extin` | instrument, synthesizer | note in, stereo out |
 | uses `extin` | audio effect | note in, stereo in, stereo out |
+
+The type is read when the host scans. A patch that does not compile then is
+listed as an instrument, and adding `extin` to a patch needs a rescan.
 
 - **Notes and MIDI.** Host notes and raw MIDI (CC, pitch bend, aftertouch,
   sustain) reach every `midi` module, sample-accurately: an event at frame 100

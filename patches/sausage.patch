@@ -1,6 +1,6 @@
 # sausage -- an arranged progressive house song, 120 BPM, F major / A minor, ~4:16.
 #
-# This song is arranged using an 8-lane tracker-style arrangement grid
+# Arranged on an 8-lane grid of stepseqs
 # clocked once per four bars (8.0 seconds per block at 120 BPM):
 #
 #   block  0  0:00  intro -- chords pad and sub-bass enter softly
@@ -11,8 +11,10 @@
 #   block 18  2:24  long riser builds energy
 #   block 20  2:40  DROP 2 -- full climax (all elements active)
 #   block 28  3:44  outro -- lead and kick cut, pads/bass fade out
-#   block 31  4:08  fade to silence
+#   block 29  3:52  master fades to silence over 8 s
 #
+# Render: mise run render -- patches/sausage.patch -d 250s -o sausage.wav
+
 # Master clock at 480 BPM (16th notes at 120 BPM)
 main_clk = clock { bpm: 480 }
 
@@ -52,7 +54,7 @@ hats_lvl   = func { rise: 2.0, fall: 2.0 }
 pluck_lvl  = func { rise: 2.0, fall: 2.0 }
 chord_lvl  = func { rise: 3.0, fall: 3.0 }
 lead_lvl   = func { rise: 2.0, fall: 2.0 }
-riser_lvl  = func { rise: 8.0, fall: 1.0 } # slow build, instant release
+riser_lvl  = func { rise: 8.0, fall: 1.0 } # slow build, fast release
 main_lvl   = func { rise: 1.0, fall: 8.0 } # slow final master fade-out
 
 arr_kick.cv   -> kick_lvl.in
@@ -80,7 +82,7 @@ root_seq = stepseq { steps: [0.4167, 0.0000, 0.5833, 0.7500, 0.4167, 0.0000, 0.5
 bar_clk -> root_seq.clock
 
 # ----------------- 3. Lead & Drum Sequencers -----------------
-# Syncopated 32-step lead melody (climbs to C5 in second bar)
+# Syncopated 32-step lead melody (climbs to C6 in the second bar)
 mel_seq = stepseq {
   steps: [2.0, 2.3333, 2.5833, 2.3333, 2.1667, 1.9167, 2.1667, 1.9167,
           2.0, 2.3333, 2.7500, 2.5833, 2.4167, 2.3333, 2.1667, 2.0000,
@@ -162,7 +164,7 @@ c_hat_gate = vca { gain: 0.0 }
 c_hat_amp -> c_hat_gate.in
 hats_lvl -> c_hat_gate.cv : 1.0
 
-# Rising noise sweep sweep (swept by arrangement CV riser_lvl)
+# Rising noise sweep (swept by arrangement CV riser_lvl)
 riser_hp = svf { cutoff: 200, res: 0.1 }
 hat_noise -> riser_hp.in
 riser_amp = vca { gain: 0.0 }

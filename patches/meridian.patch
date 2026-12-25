@@ -1,6 +1,6 @@
 # meridian -- an arranged melodic techno track, 124 BPM, A minor, ~4:54.
 #
-# Every other patch here is a scene; this one is a SONG. Eight stepseq lanes
+# An arranged song. Eight stepseq lanes
 # clocked once per four bars form a tracker-style arrangement grid: each lane
 # holds forty numbers, one per 4-bar block, and func slew limiters turn those
 # steps into section crossfades. The music conducts itself:
@@ -15,8 +15,8 @@
 #   block 16  2:04  breakdown -- drums gone, pad blooms, filter opens
 #   block 18  2:19  long two-block riser
 #   block 20  2:35  DROP 2 -- everything, arp density at maximum
-#   block 30  3:52  stabs out
-#   block 32  4:08  kick and clap out, bass fading
+#   block 30  3:52  stabs pull back, arp and hats ease
+#   block 32  4:08  kick, clap and stabs out, bass fading
 #   block 34  4:23  afterglow -- pads back up, arp thinning
 #   block 36  4:39  master fade to silence
 #
@@ -26,6 +26,8 @@
 # density (bern.prob) and the hats' euclid hit count are both automated by
 # the arrangement. Delays are tempo-synced through the tempo module. The kick
 # envelope sidechain-ducks bass, pads, stabs, and both FX returns.
+#
+# Render: mise run render -- patches/meridian.patch -d 300s -o meridian.wav
 
 # ---- clock tree: master runs sixteenths at 124 BPM ----
 master   = clock { bpm: 496 }

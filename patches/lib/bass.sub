@@ -1,5 +1,7 @@
 # bass.sub -- FM bass voice with low-pass filter and tubescreamer-style overdrive.
 # 2-op FM (dual) into a ladder filter for warmth, then overdrive for grit.
+# One note per instance: there is no pitch input. Peaks at +3.5 dBFS at unity,
+# so cable it at 0.4-0.5.
 pitch = param { default: G1 }       # fundamental
 decay = param { default: 0.22s }    # envelope decay
 trig  = input {}

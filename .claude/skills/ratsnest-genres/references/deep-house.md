@@ -33,7 +33,7 @@ bar -> four_bar.in
 
 | Element | Modules | Starting values |
 |---|---|---|
-| chord stack | 4× `vco { wave: saw/tri }` + `func` + `svf.lp` | cutoff 900, res 0.2, fall 0.55 |
+| chord stack | 4× `vco { wave: saw/tri }` + `func` + `svf.lp` | cutoff 900, res 0.2, fall 2.75 (`exp`) |
 | Rhodes | `fm { algo: dual }` | ratio 14 modulator, `curve: log`, long t2 |
 | bass | `vco { wave: tri }` + `ladder` | cutoff 160, res 0.15, offbeat eighths |
 | kick | `vco` sine + `func { curve: log }` | 48 Hz, fall 0.2, bend 1.6 — soft, not techno |
@@ -58,11 +58,11 @@ does not. Intervals above the root, in v/oct:
 | 9sus4 | 1 4 b7 9 | 0, 0.41667, 0.83333, 1.16667 |
 
 Write the lanes as **absolute** note names, not offsets, and voice-lead them by
-hand so each voice moves by a step or holds. Here Fm9 | Dbmaj9 | Bbm7 | Eb9sus4
-— every chord puts its 9th on top, and the top voice walks G–Eb–C–F.
+hand so each voice moves by a step or holds. Here Fm9 | Dbmaj9 | Bbm9 | Eb9sus4:
+the last lane carries every chord's 9th and walks G–Eb–C–F.
 
 ```text
-# ---- chord lanes: Fm9 | Dbmaj9 | Bbm7 | Eb9sus4, one per bar ----
+# ---- chord lanes: Fm9 | Dbmaj9 | Bbm9 | Eb9sus4, one per bar ----
 ch_root = stepseq { steps: [F2v,  Db2v, Bb1v, Eb2v] }
 ch_v1   = stepseq { steps: [Ab3v, F3v,  Ab3v, Ab3v] }
 ch_v2   = stepseq { steps: [Eb4v, C4v,  Db4v, Db4v] }
@@ -73,6 +73,23 @@ bar -> ch_v2.clock
 bar -> ch_v3.clock
 ```
 
+In a `.trk` the same harmony is one track of chord names, and the tracker's 9th
+chords leave out the fifth too:
+
+```text
+track harm note cva cvb cvd        # root and three upper voices
+pattern chords 4x16 harm
+1:00 | F2m9
+2:00 | Db2maj9
+3:00 | Bb1m9
+4:00 | Eb2 Ab2 Db3 F3              # 9sus4 has no name: spell it
+order |: chords
+```
+
+Those are close root-position voicings; spell the notes out where you want the
+wider lanes above. `patches/lib/poly-pad.sub` plays all four from one instance
+(`ratsnest-patching`, "Chord pads").
+
 Note names are absolute pitches around `A3v = 0.0`, so every oscillator reading
 them needs an A-based `freq` base (220/110/440). See `docs/explanation/patch-craft.md`.
 
@@ -80,13 +97,15 @@ them needs an A-based `freq` base (220/110/440). See `docs/explanation/patch-cra
 
 House chords land on the "and", not the downbeat. A `func` slew on each lane
 smears the bar change so the chord *melts* into the next one instead of
-switching — the single cheapest way to sound like a keyboard player.
+switching — the single cheapest way to sound like a keyboard player. Use
+`slew: time`: the default counts seconds per octave, so a one-step move would
+be over in a few milliseconds.
 
 ```text
 # ---- chord stack: syncopated stabs, glided lanes ----
-gl_1 = func { rise: 0.05, fall: 0.05 }
-gl_2 = func { rise: 0.05, fall: 0.05 }
-gl_3 = func { rise: 0.05, fall: 0.05 }
+gl_1 = func { rise: 0.15, fall: 0.15, slew: time }
+gl_2 = func { rise: 0.15, fall: 0.15, slew: time }
+gl_3 = func { rise: 0.15, fall: 0.15, slew: time }
 ch_v1.cv -> gl_1.in
 ch_v2.cv -> gl_2.in
 ch_v3.cv -> gl_3.in
@@ -100,8 +119,7 @@ gl_3 -> chc.v_oct
 0.005 -> chb.v_oct
 -0.004 -> chc.v_oct
 
-ch_seq = stepseq { steps: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
-                   gates: [0,0,1,0, 0,1,0,0, 0,0,1,0, 0,1,0,1] }
+ch_seq = stepseq { gates: [0,0,1,0, 0,1,0,0, 0,0,1,0, 0,1,0,1] }
 master -> ch_seq.clock
 ch_env = func { rise: 0.008, fall: 2.75, curve: exp }
 ch_seq.gate -> ch_env.trig
@@ -115,12 +133,13 @@ ch_filt.lp -> ch_amp.in
 ch_env -> ch_amp.cv : 0.8
 ```
 
-Keep the `gates:` and `steps:` arrays the same length — `stepseq` takes its
-length from `steps:` alone and silently truncates a longer gate array.
+A rhythm needs no `steps:`. If you do write one it sets the length, and extra
+`gates:` entries are ignored.
 
 ### 3. The Rhodes is FM, and it is one note
 
-Two operators, ratio 1 and ratio 14, `curve: log`, a long second segment. Play
+A ratio-1 pair for the body, a quiet ratio-14 modulator for the tine,
+`curve: log`, a long second segment. Play
 it sparsely on the chord's 9th and let the reverb do the rest.
 
 ```text
@@ -128,7 +147,7 @@ it sparsely on the chord's 9th and let the reverb do the rest.
 ep = fm { algo: dual, ratios: [1, 1, 14, 1, 1, 1], levels: [.5, .3, .08, 0, 0, 0],
           t2: [.6, .09, .05, 0, 0, 0], l2: [.5, .2, .12, 0, 0, 0],
           l3: [.14, 0, 0, 0, 0, 0], curve: log }
-half -> ep.gate
+bar -> ep.gate
 gl_3 -> ep.v_oct
 ```
 
@@ -248,10 +267,11 @@ bass, a break where only the Rhodes and the reverb survive.
 - `patches/meridian.patch` — chord lanes feeding bass, pad, arp and stabs from
   three numbers; the post-fader `stab_out` VCA that keeps muted parts out of
   the sends.
-- `patches/halcyon.patch` — the offbeat `eighth AND NOT quarter` bass and the
+  Its bass is the offbeat `eighth AND NOT quarter` one above.
+- `patches/halcyon.patch` — the same offbeat logic on an open hat, and
   three-lane harmony with real voice leading.
-- `patches/keys.patch` / `patches/fm.patch` — FM electric-piano configs worth
-  copying wholesale.
+- `patches/fm-tests/03-dual-ep.patch` / `patches/fm.patch` — FM electric-piano
+  configs worth copying wholesale.
 - `patches/groove.patch` — the minimal drum skeleton to build on.
 
 ## How to break it
@@ -259,9 +279,9 @@ bass, a break where only the Rhodes and the reverb survive.
 1. **Put the chord on a `grains` freeze.** Send `ch_amp` to `grains` with
    `density: 6, size: 0.4, spread: 0.8` and freeze it on the bar. The chord
    becomes a cloud that survives its own mute.
-2. **Swing the sixteenths.** Clock the hats from a `stepseq` gate lane rather
-   than the divider, with an uneven `gates:` array — the machine stops being a
-   machine.
+2. **Swing the sixteenths.** Replace `master` with
+   `t = transport { bpm: 122, division: 4, swing: 0.16 }` and clock from
+   `t.gate`: every second sixteenth lands late, the quarters stay put.
 3. **Duck off something other than the kick.** Feed `follow` from the Rhodes
    and duck the pad with it. The pad now breathes around the melody.
 4. **Two chords, alternating on a 3-bar cycle** against a 4-bar drum loop. The

@@ -7,6 +7,28 @@ measure one stage at a time before changing any value. The
 `ratsnest-debugging` skill in `.claude/skills/` is the long version of this
 page.
 
+## First, read what it printed
+
+An error stops the patch and names the place (`x.patch:2:6: error: ...`), often
+with the closest valid name. A warning does not stop anything, and usually names
+the bug. These print after `warning: `, most of them with the file in front:
+
+| Message | What to do |
+|---|---|
+| `nothing is cabled into 'out'; the patch is silent` | Cable the last stage to `out.in`, or `out.left` and `out.right`. `play` does not print this one. |
+| `cable into 'o.vel' adds to its default of 1 and is clamped; write vel: 0 in o to let it play` | The input already rests at its maximum, so the cable does nothing. Set the base to 0. |
+| `cannot load sample 'no.wav'; using silence` | Fix the path. It starts from the folder of the patch or sub that names it. |
+| `` plugin 'No Such': not found (see `ratsnest plugins`); it will be silent `` | Use a name that `ratsnest plugins` lists. |
+| `'E4' on row 4 of 'a', track 'lead', has no length and rings on for 32 rows after the pattern stops (end it with 'off' or a length: C4:4, 'len 4')` | A tracker note is still held when its pattern ends. Do as it says. |
+| `'x' on track 'tom' sounds before any pitch is written there, so it plays A3 (write the first note as a pitch: C3, or t1 with 'from')` | Write the first hit as a note. |
+| `pattern 'c' is never played` | The `order` leaves it out, often by a misspelled name. |
+| `the mix runs away: past +40 dBFS at 3.001 s; the loop d -> v -> d has gain above 1 and nothing to limit it` | See [too loud](#3-if-it-is-too-loud-or-distorts). Only `render` prints it. |
+
+The rest of the tracker's are in
+[Tracker file format](../reference/tracker-format.md#warnings). If a tracker part
+plays the wrong notes, `ratsnest check song.patch --notes` lists every note
+with its time, as the synth will play it.
+
 ## 1. Find the stage with taps
 
 Tap the stages you suspect in one render. The mix renders unchanged, and
@@ -17,9 +39,16 @@ each tap prints its own level table:
     --tap osc=bass_osc --tap f=bass_f.lp --tap amp=bass_amp --tap strip=bass_s
 ```
 
+A stage inside a sub is tapped by its full name, at any depth:
+`--tap g=band.gl_s`.
+
 The first tap that reads −240 dBFS is where the signal dies. For a long
 chain, tap the middle first: present there means the bug is downstream,
 absent means upstream.
+
+An envelope, a tracker lane or an `lfo` prints its values (start, end, min,
+max, mean) in place of levels, so an envelope that never opens reads max 0.
+After a `vca`, `math` or `switch`, ask for values with `--values cut=lane_scale`.
 
 ## 2. If it is silent
 
@@ -46,11 +75,14 @@ In rough order of how often each is the cause:
 - **Peak equal to RMS in a window:** squared off. `drive { amount: 0.5 }`
   is already a hard limiter; use `overdrive { mix: 0.5 }` for gentle grit.
 - **Louder after doubling a part:** two copies at the same pitch add 6 dB.
-- **`warning: the mix runs away`:** a feedback loop with gain above one and
-  nothing in it that saturates. The warning names the loop.
+- **`warning: the mix runs away`:** the loop it names, in signal order, has gain
+  above one and nothing in it that saturates. Lower a cable depth or
+  `feedback` in that loop, or put a `limiter` in it. When it says
+  `it starts at 'a'` instead, there is no loop: `a` is too loud by itself.
 - **Fine at 30 s, clipping at 3 minutes:** a feedback loop with gain above
-  one. Render five minutes and read every window before trusting a patch with
-  a delay or reverb that feeds itself.
+  one, too slow to have reached the +40 dBFS warning. Render five minutes and
+  read every window before trusting a patch with a delay or reverb that feeds
+  itself.
 
 ## 4. If it is out of tune
 
@@ -73,12 +105,12 @@ window of perfectly flat RMS means nothing in the arrangement moved there.
 ## 6. Live
 
 ```sh
-mise run play -- x.patch --watch lead.f.cutoff
+mise run play -- x.patch --watch lead.env
 ```
 
-Put `scope { label: name }` on anything you are unsure about; it is a passive
-tap and changes nothing. Rename a runaway module to reset its state without
-stopping playback.
+The status line shows that output's current value. Watch what drives an input,
+not the input itself. A voice needs its number (`'keys.env#0'`); see [Watch a value](play-live.md#watch-a-value). Rename a
+runaway module to reset its state without stopping playback.
 
 ## Before you call it fixed
 

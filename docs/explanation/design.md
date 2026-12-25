@@ -113,8 +113,8 @@ buffer sizes without dropouts. See [How a patch becomes sound](architecture.md).
 
 ## Few dependencies
 
-The engine depends on PipeWire, doctest (tests only), and the header-only
-CLAP ABI. Everything else, from the filters to the loudness meter to the WAV
+The engine depends on PipeWire (live play only; a render-only build does
+without it), doctest (tests only), and the header-only CLAP ABI. Everything else, from the filters to the loudness meter to the WAV
 writer, is in the tree. Adding a dependency is a design decision, not a
 convenience. Borrowed algorithms are recorded with their source and license in
 [`docs/attribution.md`](../attribution.md).

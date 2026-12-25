@@ -5,7 +5,7 @@
 # ringing mode cluster. So the 40-mode 808-hash bank is CONTINUOUSLY DRIVEN
 # by two-stage-enveloped noise (a driven resonator outputs colored noise,
 # never a clean ring) and mixed under a bandpassed wash of the same driver.
-# Measured here: flatness 0.24, tail 240 ms, centroid 4.6 kHz, peak/median
+# Measured here: flatness 0.24, -20 dB at 0.27 s, centroid 4.7 kHz, peak/median
 # 11 — all inside the sampled-hat envelope. One file, both hats: short
 # decay for closed, long for open, closed trig into the open's choke.
 # Ratios: docs/attribution.md (808 bases x odd multiples 1..13).
@@ -28,8 +28,8 @@ nz = noise { color: white, seed: 23 }
 env1 = func { rise: 0.0002, fall: 0.02 }
 # `decay` keeps its meaning (the length of the tail you hear). An `exp` stage
 # time is its -60 dB point and this tail sits 6 dB under the transient, so
-# the fall runs 5x decay: measured, the hit's -20 dB point stays at 208 ms
-# for the default 0.25 (same as the old x^2 curve), energy -1.4 dB.
+# the fall runs 5x decay: measured, the hit is 20 dB down at 0.27 s for the
+# default 0.25.
 tail = math { op: mult, a: decay, b: 5 }
 env2 = func { rise: 0.0005, fall: 0, curve: exp }
 tail -> env2.fall

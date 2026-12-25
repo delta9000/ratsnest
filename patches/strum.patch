@@ -1,4 +1,4 @@
-# strum -- three overlapping plucked voices from one mono sequencer line.
+# strum -- five overlapping plucked voices from one mono sequencer line.
 clk = clock { bpm: 280 }
 wander = random { rate: 3.3, smooth: 0, seed: 14 }
 notes = sh { mode: sample }

@@ -10,8 +10,8 @@ sub -> bed.in2
 g = grains { secs: 2, seed: 7 }
 bed.out_l -> g.in
 
-# phase 0.5 starts unfrozen so the ring records first, then freezes at ~5s
-# to hold the drone as a static texture cloud for the rest of the render.
+# phase 0.5 starts unfrozen so the ring records first, then freezes at 5 s to
+# hold the drone as a static texture cloud. It thaws at 10 s and repeats.
 frz = lfo { freq: 0.1hz, wave: square, phase: 0.5 }
 frz -> g.freeze
 

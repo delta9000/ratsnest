@@ -1,6 +1,6 @@
 ---
 name: ratsnest-synthesis
-description: Use when designing a specific sound in ratsnest — a bass, lead, pad, drone, bell, pluck, drum, hi-hat, texture, noise bed, or effect chain — or when a voice sounds thin, dull, harsh, static, or nothing like the reference.
+description: Use when designing a specific sound in ratsnest — a bass, lead, pad, drone, bell, pluck, drum, hi-hat, texture, noise bed, effect chain, or a real instrument (guitar, piano, upright bass) — or when a voice sounds thin, dull, harsh, static, or nothing like the reference.
 ---
 
 # Synthesis techniques
@@ -16,14 +16,18 @@ every recipe here assumes you have it open.
 | `references/subtractive.md` | the classic voice, filter FM, resonance, PWM, supersaw, glide |
 | `references/west-coast.md` | wavefolding, LPG strike, ring mod, complex-oscillator patching |
 | `references/fm-voices.md` | operator recipes: EP, bell, brass, glass, wood, growl, kick |
-| `references/physical.md` | `modal` and `string`: struck, bowed, blown, sympathetic, prepared |
+| `references/physical.md` | plucked, struck, bowed and blown parts: `modal`, `string`, and when to use `guitar` (nylon, steel, electric) or `piano` instead |
 | `references/granular.md` | `grains`: clouds, freeze, timestretch, smear, relay, shimmer |
 | `references/percussion.md` | drums from scratch, pinged filters, 808/909 anatomy, the kit subs |
 | `references/noise-texture.md` | wind, rain, hiss, crackle, static beds, field-recording fakes |
-| `references/bass.md` | sub, reese, acid, neuro, 808 glide, dub bass |
-| `references/space.md` | delay, reverb, chorus, phaser, shimmer, dub chains, feedback nets |
+| `references/bass.md` | which shipped bass to use (warm, upright, reese), then sub, reese, acid, neuro, 808 glide, dub bass |
+| `references/space.md` | delay, reverb, chorus, phaser, shimmer, dub chains, feedback nets, sounds placed round the head |
 | `references/lib-voices.md` | the `patches/lib/*.sub` voices: interfaces, the kit contract, **measured output levels** |
 | `references/writing-subs.md` | packaging a voice as a `.sub`: `param`/`input`/`output`, the demo section, interface design |
+
+Not here: slicing or swinging a sampled break is `docs/how-to/recipes.md` "Slice
+a break that already swings" (`sampler`); amps and pedals are its "Build a guitar
+amp" and "Guitar pedals from existing modules".
 
 ## The one idea underneath all of them
 
@@ -79,5 +83,6 @@ move sounds like an instrument.
 | Voice is harsh | resonance high with no damping; `drive.amount` past 0.3 |
 | Voice is static | filter/timbre parameters are configs, not modulated inputs |
 | Bass disappears on small speakers | no upper harmonic; add `drive` or a saw layer |
-| Struck voice never stops ringing | `damping` ≥ 0.95 on `string` is *infinite* by design |
-| Everything aliases | rich `fm` waves and upward `grains.pitch` alias on purpose |
+| Struck voice never stops ringing | `string` at `damping: 1` never decays, and above 0.95 rings for many seconds, by design |
+| Everything aliases | rich `fm` waves and upward `grains.pitch` alias on purpose; `drive` and `fold` stop with `quality: clean` |
+| A pinged filter drones | `res` past self-oscillation: 0.93 on `ladder`, 0.97 on `svf` |

@@ -1,5 +1,5 @@
 # mainstage-trk -- mainstage.patch, sequenced by two tracker files instead of
-# fifteen stepseq lanes, a five-divider bar tree and per-lane cable fans.
+# sixteen stepseq lanes, a five-divider bar tree and per-lane cable fans.
 # The sound is unchanged; only the score moved:
 #   mainstage.trk       the notes: chords, hook, kick/clap, pad chop, drop hits
 #                       (one row per sixteenth, layered patterns + order list)
@@ -51,6 +51,8 @@
 #   25-26 peel     drums pull away, arp thins, pad returns
 #   27-28 fade     master fade
 #   29-31 silence  the trackers then stop (no loop point): nothing wraps
+#
+# Render: mise run render -- patches/mainstage-trk.patch -d song -o mainstage-trk.wav
 
 # ---- clock: sixteenths at 128 BPM (512 gates/min) drive the note
 # tracker; dividers feed the euclid/switch voices and the form tracker. ----

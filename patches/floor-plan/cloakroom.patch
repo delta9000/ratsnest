@@ -3,7 +3,7 @@
 #
 # The room is the subject: everything is close and dry, the way a coat
 # cupboard deadens a voice. The kit goes through one drum bus with a
-# transient shaper (+5 dB attack, -6 dB sustain), so every hit is a snap
+# transient shaper (+4 dB attack, -6 dB sustain), so every hit is a snap
 # with almost no ring; the only space is a tiny hall (`size: 0.3`, about
 # 0.4 s) at a modest send. The master bus is warmed by `saturate` with
 # bias (even harmonics) before the glue and limiter.

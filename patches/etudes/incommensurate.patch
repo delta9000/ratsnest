@@ -1,16 +1,17 @@
 # incommensurate -- nothing in this patch shares a period with anything else.
 #
 # The generative skeleton, minimal: a just-tuned drone bed, a Bernoulli-gated
-# bell, and five glacial LFOs (53 / 88 / 141 / 233 / 303 s) on five different
-# destinations. Those periods realign after about six days.
+# bell, and five glacial LFOs (53 / 88 / 141 / 233 / 303 s), each on its own
+# destinations. Together they realign every 10,000 s (2 h 47 min), because each
+# frequency is a whole multiple of 0.0001 Hz.
 #
 # There is no arrangement grid. Render 6-10 minutes and fade in post:
 #   ffmpeg -i take.wav -af "afade=t=in:st=0:d=6,afade=t=out:st=354:d=12" out.wav
 #
 # Companion to .claude/skills/ratsnest-generative.
 
-# ---- the modulation web: one destination each, never two ----
-d1 = lfo { wave: sine, freq: 0.0189hz }   #  53 s -- third fades in and out
+# ---- the modulation web: no destination has two ----
+d1 = lfo { wave: sine, freq: 0.0189hz }   #  53 s -- bell level
 d2 = lfo { wave: tri,  freq: 0.0114hz }   #  88 s -- bed cutoff, echo feedback
 d3 = lfo { wave: sine, freq: 0.0071hz }   # 141 s -- fold depth, echo tone
 d4 = lfo { wave: tri,  freq: 0.0043hz }   # 233 s -- bell brightness
@@ -18,7 +19,7 @@ d5 = lfo { wave: sine, freq: 0.0033hz }   # 303 s -- bell structure, hall decay
 
 # ---- drone bed: just fifth (3/2) and just major third (5/4) over A2 ----
 # The third is detuned by ~0.3 cents against just, so it beats once every
-# ~9 s. Cables sum onto svf.in, so the mixer is the filter input itself.
+# 10 s. Cables sum onto svf.in, so the mixer is the filter input itself.
 root  = vco { freq: 110hz, wave: tri }
 fifth = vco { freq: 110hz, wave: tri }
 third = vco { freq: 110hz, wave: tri }

@@ -33,7 +33,7 @@ cycle16 -> bb_env.reset
 cycle16 -> f_env.reset
 cycle16 -> c_env.reset
 
-# ---- D minor: D1 / D2 / F2 / A2 / D3 halo ----
+# ---- D minor: D1 / D2 / F2 / A2 / A3 halo ----
 dm_bass  = vco { freq: 36.71hz, wave: sine }
 dm_root  = vco { freq: 73.42hz, wave: tri }
 dm_third = vco { freq: 87.31hz, wave: sine }
@@ -57,7 +57,7 @@ f_fifth = vco { freq: 110hz, wave: tri }
 f_halo  = vco { freq: 220hz, wave: saw }
 f_amp   = vca { gain: 0 }
 
-# ---- C major: C1 / C2 / E2 / G2 / C3 halo ----
+# ---- C major: C1 / C2 / E2 / G2 / G3 halo ----
 c_bass  = vco { freq: 32.70hz, wave: sine }
 c_root  = vco { freq: 65.41hz, wave: tri }
 c_third = vco { freq: 82.41hz, wave: sine }
@@ -146,7 +146,7 @@ pump124 -> bass_bus.gain : 0.32
 pump124 -> bass_filter.cutoff : 70
 
 # One 32-bar performance arc: a 16-bar build followed by a 16-bar release.
-# Exponential rise holds tension early and accelerates into the drop.
+# The quadratic rise holds tension early and accelerates into the drop.
 arrangement = func { rise: 30.968, fall: 30.968, curve: quad, cycle: on }
 cycle32 -> arrangement.trig
 arrangement -> bass_bus.gain : 0.1
@@ -207,8 +207,8 @@ arp_filter.bp -> arp_arrange.in : 0.62
 arrangement -> arp_arrange.gain : -0.12
 
 # ---- soaring supersaw lead ----
-# Three narrowly detuned saws per chord follow a slower two-bar seventh-chord
-# motif. Crossfaded chord selectors keep the line harmonically attached.
+# Three narrowly detuned saws per chord follow a slower four-bar seventh-chord
+# motif, one note per bar. Crossfaded chord selectors keep the line harmonically attached.
 lead_swell = lfo { freq: 0.06458hz, wave: sine }
 
 lead_dm_l = vco { freq: 292.9hz, wave: saw }
@@ -303,7 +303,7 @@ stab_amp -> stab_drop.in
 arrangement -> stab_drop.gain : 0.18
 
 # ---- stereo chord bus and sidechain pump ----
-# Both buses dip at each saw reset and recover across the quarter note.
+# Both buses dip at each downbeat and recover across the quarter note.
 chord_left = vca { gain: 0.72 }
 chord_right = vca { gain: 0.72 }
 pump124 -> chord_left.gain : 0.14

@@ -201,8 +201,9 @@ own velocity.
 
 ## Gotchas
 
-- `fold` has **no configs** — `fold` and `sym` are inputs, so everything in
-  the braces is a base that cables sum onto. `fold` clamps negative to 0
+- `fold` and `sym` are inputs, so what you write in the braces is a base that
+  cables sum onto. The one config is `quality`: `clean` cuts the aliasing of
+  deep or high folds for more CPU. `fold` clamps negative to 0
   (silence), so a bipolar LFO straight into it with no base cuts out for half
   its cycle. Always give it a base.
 - Anything asymmetric — `sym`, `math { op: min/max }`, an off-centre pulse

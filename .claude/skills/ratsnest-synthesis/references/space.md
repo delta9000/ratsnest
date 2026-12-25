@@ -103,6 +103,9 @@ m.out_l -> out.left
 m.out_r -> out.right
 ```
 
+`lib/tape-echo.sub` is this chain ready made, with a `bpm` input (feed it, and
+duck its return). Build your own when you need the parts.
+
 Order matters and is not negotiable: saturation **before** the delay (so the
 filter has harmonics to sculpt), the low-pass **after** the reverb (so each
 generation is darker than the last), the ducking on the **returns**, not just
@@ -136,8 +139,8 @@ is a 0.775 s delay that is in sync with nothing. Always
 `delay { time: 0ms, ... }` when a `tempo` owns the input.
 
 **The dotted-8th / 3-8 lattice.** `beats: 0.75` (dotted eighth) against
-`beats: 1.5` (three eighths) is the dub ricochet: the two lines land together
-every three beats and are maximally apart in between. Pan them opposite.
+`beats: 1.5` (three eighths) is the dub ricochet: every second repeat of the short line
+lands on the long one, and the others fall between. Pan them opposite.
 Other useful pairs: `0.75` vs `0.5` (mainstage's arp lattice), `0.25` vs
 `0.375` for a nervous stutter.
 
@@ -229,6 +232,11 @@ Loop gain is the product around the ring **plus** each delay's own
 internal — comfortably stable. Push the cables to 0.8 each and the ring gain
 is 0.64; add the internal 0.3 and it blooms.
 
+**Around the head.** `place` puts one mono sound at a direction and distance
+on headphones, `stage` a whole mix in one room, for headphones or speakers.
+Reach for them when "close to the ear" or "behind you" is the brief; pan and
+reverb cannot do either. Guide: `docs/how-to/place-sounds-around-you.md`.
+
 ## The knob that matters
 
 **`delay.tone`.** It decides how many generations you get before the repeats
@@ -260,8 +268,8 @@ For `reverb` it's `damp`, for the same reason, one layer up.
 - **Feedback nets bloom slowly.** A ring that is stable for 30 seconds can be
   clipping at ten minutes; the level creeps a fraction of a dB per pass.
   Render the full length with `--stats 60s` and read the peak column, not the
-  first window. The core patch above holds at −2.8 → −2.1 dBFS peak over
-  180 s; anything with a rising trend will not survive a 20-minute set.
+  first window. The core patch above holds between −3.6 and −2.9 dBFS
+  peak over 180 s; anything with a rising trend will not survive a 20-minute set.
 - **Tap sends post-fader.** A voice muted at the mixer still feeds a
   pre-fader send and leaves reverb ghosts. Gate the voice in its own `vca`,
   then send from that (`meridian.patch`).

@@ -14,7 +14,7 @@ All `p1`..`p8` inputs are Surge's normalized 0..1. Confirm any value with
 | 0.485 | 523 (default) |
 | 0.50 | 587 |
 | 0.60 | 1245 |
-| 0.68 | 3300 |
+| 0.68 | 2270 |
 
 A native filter in the same units: `lane -> ladder.v_oct : 10.83` with
 `cutoff: 13.75`.

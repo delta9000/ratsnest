@@ -113,8 +113,8 @@ radians (index ≈ 12.6) — so a modulator at 0.3 is already a lot of FM.
 
 ## Variations
 
-Seven complete config blocks. Each is verified; drop it in place of `ep` in
-the core patch. All assume `freq: 220hz` and a `gate`/`v_oct` feed.
+Six complete config blocks. Each is verified; use one in place of `ep` in
+the core patch (keep the name `ep`). All assume `freq: 220hz` and a `gate`/`v_oct` feed.
 
 **Tubular bell** — `triad`, three struck inharmonic 2-op pairs, everything
 decaying to nothing over seconds.
@@ -277,6 +277,8 @@ onto their config bases. This is the module's best feature and the reason an
 - **Unpatched `gate` = silence.** Nothing else in the module produces sound
   on its own. Use a `stepseq`'s `gate` (clock-width) — `trig` is one sample
   and the envelope release fires immediately.
+- `vel` rests at 1, its maximum. Set `vel: 0` when you cable a velocity, or
+  the cable does nothing (`check` warns).
 - `levels` defaults to `[1,0,0,0,0,0]`: ops 2..6 are off until you ask. A
   routing change alone changes nothing if the modulator's level is still 0.
 - `lvlN` inputs sum onto `levels[N]` and clamp to 0..1, so a bipolar LFO on

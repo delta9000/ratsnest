@@ -30,17 +30,48 @@ bar -> four_bar.in
 
 | Element | Modules | Starting values |
 |---|---|---|
+| 303 line | `tracker`: slurs for slides, a second track for accents | one 16-row pattern |
 | 303 voice | `vco { wave: saw }` → `ladder` | cutoff base 180, res 0.85, drive 0.8 |
-| 303 accent | `stepseq` + `func` + `math { op: mult }` | fall 0.14, depth ×1.9 |
-| 303 slide | `func { slew: time }` + `xfade { mix: 0 }` | rise/fall 0.06 |
+| 303 accent | `func` + `math { op: mult }` | fall 0.42 (`exp`), depth ×1.9 |
+| 303 slide | the track's `slide` + `func { slew: time }` + `xfade { mix: 0 }` | rise/fall 0.06 |
 | 909 kick | `vco` sine + 2× `func` + noise click + `drive` | 50 Hz, bend 2.0, fall 0.18 |
 | 808 kick | `func` ping → `svf { res: 0.97 }.bp` | 55 Hz, res 0.97, slow cutoff drop |
 | clap | `noise` → `svf.bp` 1800 + `func { fall: .13 }` | on 2 and 4 |
 | 808 hat | `patches/lib/kit/hat_model.sub` | ring-modded squares under a wash |
-| reese | 2× detuned `vco` saw + `math { op: sub }` notch | detune 0.006 v/oct |
+| reese | 2× detuned `vco` saw + `math { op: sub }` notch, or `lib/reese.sub` | detune 0.006 v/oct |
 | hoover | 2× `vco` pulse + PWM + pitch sweep + `chorus` | sweep 0.5 oct over 0.5 s |
 
 ## Signature moves
+
+Write the line as a `.trk`. A slide is a slur (`~A2`: new pitch, no
+re-attack), and the accents are a drum lane on a second track.
+
+```text
+# acid.trk -- one row per sixteenth
+track acid note
+track acc  note len 1
+
+pattern riff 16
+lane acc  x... ..x. .x.. x...
+00 | A1
+01 | A1
+02 | ~A2             # slide up an octave
+03 | A1
+04 | C2
+05 | A1
+06 | G2
+07 | ~A1             # slide back down
+08 | A1
+09 | E2
+10 | A1
+11 | A1
+12 | C2
+13 | ~D2
+14 | A1
+15 | G1
+
+order |: riff
+```
 
 ### 1. Accent widens the envelope, it does not add a bump
 
@@ -50,52 +81,40 @@ cutoff; multiply the envelope. Give `math` a `b: 1` base so an unaccented note
 passes its envelope through untouched and an accented one scales it.
 
 ```text
-# ---- 303: pitch / gate / slide / accent lanes ----
-# gates and slide are complements: a slide step is exactly a step that
-# does not restrike. Author them together or they drift apart.
-acid_seq = stepseq { steps: [A1v, A1v, A2v, A1v, C2v, A1v, G2v, A1v,
-                             A1v, E2v, A1v, A1v, C2v, D2v, A1v, G1v],
-                     gates: [1,1,0,1, 1,1,1,0, 1,1,1,1, 1,0,1,1] }
-acid_slide = stepseq { steps: [0,0,1,0, 0,0,0,1, 0,0,0,0, 0,1,0,0] }
-# stepseq length comes from `steps:` alone — a short steps array silently
-# truncates a long gates array. Pad it to sixteen zeros.
-acid_acc = stepseq { steps: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
-                     gates: [1,0,0,0, 0,0,1,0, 0,1,0,0, 1,0,0,0] }
-master -> acid_seq.clock
-master -> acid_slide.clock
-master -> acid_acc.clock
+# ---- 303: the line, its envelope, its accent ----
+song = tracker { file: "acid.trk" }
+master -> song.clock
 
 acid_env = func { rise: 0.001, fall: 0.33, curve: exp }
-acid_seq.gate -> acid_env.trig
+song.acid.gate -> acid_env.trig
 acc_env = func { rise: 0.001, fall: 0.42, curve: exp }
-acid_acc.gate -> acc_env.trig
+song.acc.gate -> acc_env.trig
 
 acid_depth = math { op: mult, b: 1 }  # unaccented = env x 1
 acid_env -> acid_depth.a
 acc_env -> acid_depth.b : 0.9         # accented    = env x 1.9
 ```
 
-### 2. Slide is a portamento you can switch off per step
+### 2. Slide is a portamento that only slurs switch on
 
 `func` with nothing on `trig` slews toward `in` — that is the portamento. The
-303 only glides on flagged steps, so crossfade between the raw stepped pitch
-and the slewed one under the slide lane. `slew: time` gives every interval the
-303's constant slide time; the default slews a semitone twelve times faster than
-an octave. `xfade`'s `mix` base is 0.5; set it to
-0 in the config or the lane cannot own it.
+303 only glides on slide steps, so crossfade between the raw stepped pitch
+and the slewed one with the track's `slide` output, which is 1 while the
+sounding note was slurred into and 0 otherwise. `slew: time` gives every
+interval the 303's constant slide time; the default slews a semitone twelve
+times faster than an octave. `xfade`'s `mix` base is 0.5; set it to
+0 in the config or `slide` cannot own it.
 
-The retrigger suppression falls out for free: drive the envelope from
-`acid_seq.gate` (which respects the `gates:` array) rather than `.trig` (which
-fires every step). A slide step produces no rising edge, so the filter envelope
-keeps falling through the pitch change. Bark into moan.
+The retrigger suppression falls out for free: a slur holds the gate high, so
+the filter envelope keeps falling through the pitch change. Bark into moan.
 
 ```text
 acid_gl = func { rise: 0.06, fall: 0.06, slew: time }
-acid_seq.cv -> acid_gl.in
-acid_pitch = xfade { mix: 0 }         # zero the base; the lane owns it
-acid_seq.cv -> acid_pitch.a
+song.acid.voct -> acid_gl.in
+acid_pitch = xfade { mix: 0 }         # zero the base; `slide` owns it
+song.acid.voct -> acid_pitch.a
 acid_gl -> acid_pitch.b
-acid_slide.cv -> acid_pitch.mix
+song.acid.slide -> acid_pitch.mix
 
 acid_osc = vco { freq: 220hz, wave: saw }
 acid_pitch -> acid_osc.v_oct
@@ -108,10 +127,9 @@ acid_env -> acid_amp.cv : 0.72
 acc_env -> acid_amp.cv : 0.18         # accent hits level AND depth
 ```
 
-When the line lives in a `.trk`, drop the slide lane: write the slide as a slur
-(`~A3`) and let the tracker's own gate switch the glide. A separate lane goes
-out of step as soon as a pattern is reversed, and the slur does not
-(`docs/how-to/recipes.md`, "Slides that survive `rev`").
+Slides are part of the notes, so they survive every copy: `pattern back = riff
+rev` still slides in the right places, and `order |: riff*3 back` is a second
+phrase for one line of typing (`docs/reference/tracker-format.md`).
 
 Now automate `acid_filt.cutoff` and `acid_filt.res` from slow LFOs or an
 arrangement lane. That knob-twiddle *is* the arrangement — DJ Pierre's whole
@@ -274,6 +292,8 @@ band.out_r -> out.right
 
 ## In this repo
 
+- `patches/riffs/locks-native.patch` — an acid bass with cutoff and resonance
+  written per step as tracker columns.
 - `patches/ion.patch` — a full peak-time acid track: accent lane onto both
   cutoff and level, 16-step interval riff added to the chord root, `sh` holding
   pitch through the decay. Steal its arrangement grid verbatim.
@@ -281,17 +301,19 @@ band.out_r -> out.right
   `trig`/`accent`/`tune`/`decay` contract. Cheaper than rebuilding drums.
 - `patches/halcyon.patch` — the reese-plus-clean-sub split and the
   chord-tracking `switch` arp.
-- `patches/kit.patch` — the accent contract driven from `bern`.
+- `patches/kit.patch` — the accent contract, swelled over four bars by an LFO.
 
 ## How to break it
 
-1. **Clock the acid line at 3/16.** Feed `acid_seq.clock` from a `div { by: 3 }`
-   off the sixteenth clock. A 16-step pattern against a 4/4 bar realigns every
-   three bars — one lane, endless variation, still locked.
-2. **Put the slide lane on a `turing`.** `turing.bit1 -> acid_pitch.mix` makes
-   the glides mutate slowly while the notes stay fixed.
-3. **Two 303s at different resonances**, one panned ±0.4, both from the same
-   sequencer but one clocked through a `div { by: 2 }`. Instant Hardfloor.
+1. **Clock the acid line at 3/16.** Feed `song.clock` from a `div { by: 3 }`
+   off the sixteenth clock (drums on their own `tracker` or the `div` tree). A
+   16-step pattern against a 4/4 bar realigns every three bars — one lane,
+   endless variation, still locked.
+2. **Put the slides on a `turing`.** `turing.bit1 -> acid_pitch.mix` in place of
+   `song.acid.slide` makes the glides mutate slowly while the notes stay fixed.
+3. **Two 303s at different resonances**, one panned ±0.4, both from the
+   same `.trk` but one `tracker` clocked through a `div { by: 2 }`. Instant
+   Hardfloor.
 4. **Overdrive the acid, not the kick.** `overdrive { model: rat, drive: 0.7 }`
    after the ladder. The genre's "acid tracks are just distortion" school.
 5. **Take the kick out and leave the duck in.** Keep `k9_aenv` driving the mix

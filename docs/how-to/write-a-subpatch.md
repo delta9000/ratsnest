@@ -30,9 +30,8 @@ aux  = output {}
 
 - A **param** is a value fixed when the patch compiles: a pitch, a time, a
   waveform name. Use it in a config (`freq: tune`), as a constant cable
-  source (`tune -> osc.v_oct`), or as a cable depth (`x -> y.in : tune`). Its
-  unit travels with it, so `default: 0.4s` cabled into a frequency input is
-  an error.
+  source (`tune -> osc.freq`), or as a cable depth (`x -> y.in : tune`). Its
+  unit travels with it, so `default: 220hz` used as a `rise` is an error.
 - An **input** is a signal from outside. Inside, it is a source; outside, a
   destination. Its `default` is what it reads when nothing is cabled.
 - An **output** is the reverse. The first declared is the default.
@@ -102,11 +101,11 @@ song = tracker { file: score }
 t.clock -> song.clock
 
 kick = sub { file: "../lib/kit/kick.sub" }
-song.gate1 -> kick.trig
+song.kick.gate -> kick.trig
 bass = sub { file: "../lib/synth-voice.sub", cutoff: 300hz, env_amt: 1500hz }
-song.voct2 -> bass.voct
-song.gate2 -> bass.gate
-song.vel2  -> bass.vel
+song.bass.voct -> bass.voct
+song.bass.gate -> bass.gate
+song.bass.vel  -> bass.vel
 
 master = sub { file: "../lib/master-chain.sub" }
 kick -> master.in_[l, r] : 0.6
@@ -130,9 +129,9 @@ songs beside `band.sub` and the bare name works from both. From elsewhere the
 path has to start at the `.sub`: `score: "../songs/one.trk"`. If a file with
 the same name sits in both folders, the one beside `band.sub` is played.
 
-Every score must declare the same tracks in the same order, since the band
-reads them by number. Make a param or input of anything a song should be
-able to change.
+Every score must declare the tracks the band reads (here `kick` and `bass`, in
+any order), under the same names. Make a param or input of anything a song
+should be able to change.
 
 ## Tips
 

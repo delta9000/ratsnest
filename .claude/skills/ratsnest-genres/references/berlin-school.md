@@ -38,8 +38,8 @@ four_bar -> sixteen_bar.in
 | voice | two `vco { wave: saw }` at `freq: A3`, `0.004` detune | note names need an A base |
 | filter | `ladder { cutoff: 220, res: 0.42, drive: 0.5 }` | base = darkest point of the arc |
 | envelope | `func { rise: 0.004, fall: 0.48, curve: exp }` | fires from `seq.trig` |
-| counterpoint | two `delay { mix: 1 }` at 3/8 and 1/8, cross-fed | `feedback` 0.6–0.66 |
-| the arc | `lfo { freq: 0.0021hz }` → `ladder.cutoff` | 8-minute cycle, depth 1900 |
+| counterpoint | two `delay { mix: 1 }` at 3/16 and 1/8, cross-fed | `feedback` 0.6–0.66 |
+| the arc | `lfo { freq: 0.0021hz }` → `ladder.cutoff` | 8-minute cycle, 0 to +1900 Hz over the base |
 | pad | sustained saws under it, no envelope | one chord, or none |
 | space | `reverb { decay: 0.8, mix: 1 }` on its own channel | plate, not hall |
 
@@ -58,7 +58,7 @@ note.
 seq = stepseq { steps: [A2v, A3v, E3v, A2v, C3v, E3v, G3v, E3v,
                         A2v, A3v, E3v, A2v, D3v, E3v, C3v, B2v] }
 eighth -> seq.clock
-transp = stepseq { steps: [0, 0, -0.41667, -0.16667] }   # i i iv VII
+transp = stepseq { steps: [0, 0, -0.41667, -0.16667] }   # i i v VII
 sixteen_bar -> transp.clock
 transp.cv -> seq.transpose
 
@@ -88,8 +88,8 @@ oscillator (`docs/explanation/patch-craft.md`, "note names need a 220 Hz base").
 
 Two delays at different beat divisions, panned apart and feeding *each other*,
 turn sixteen steps into a texture that sounds contrapuntal and is not. Dotted
-eighth on one side, straight eighth on the other: the repeats never line up
-with each other and only line up with the sequence every three bars.
+eighth on one side, straight eighth on the other: the two sets of repeats meet
+every dotted quarter, and that meeting falls on a barline only every three bars.
 
 ```text
 t_dot = tempo { bpm: 112, beats: 0.75 }
@@ -142,8 +142,9 @@ machine warming up.
 
 ```text
 arc = lfo { wave: tri, freq: 0.0021hz }   # ~8-minute round trip
-arc -> vcf.cutoff : 1900
-arc -> vcf.res : 0.12
+arc -> vcf.cutoff : 950
+950 -> vcf.cutoff                # an lfo is bipolar: lift it to 0..1900, or
+arc -> vcf.res : 0.12            # half the cycle is spent with the filter shut
 ```
 
 ### 5. Ratchets from a faster division and a gate lane
@@ -174,7 +175,7 @@ render duration is calculable.
 #   6-7    phase     sq_b enters at len 15
 #   8-10   peak      filter arc at top, resonance up, ratchets appear
 #   11-12  drop out  sequence alone, delays muted, filter closes
-#   13-14  return    everything back, transposition lane moves to iv
+#   13-14  return    everything back, transposition lane moves to v
 #   15     tail      sequence stops; delays and plate ring out
 ```
 

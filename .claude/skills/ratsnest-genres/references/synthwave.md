@@ -29,7 +29,7 @@ quarter -> bar.in
 
 | Element | Modules | Starting values |
 |---|---|---|
-| gated snare | `lib/kit/snare.sub` + `reverb` + `func` + `logic{cmp}` + `vca` | `decay: 0.72`, gate window ~180 ms |
+| gated snare | `lib/kit/snare.sub` + `reverb` + `func` + `logic{cmp}` + `vca` | reverb `decay: 0.72`, gate window ~200 ms |
 | kick | `lib/kit/kick.sub` | `tune: 48hz`, straight quarters |
 | bass arp | `switch { mode: seq, n: 8, fade: 0 }` + `vco{saw}` + `ladder` | cutoff 320 Hz base, env +900 |
 | lead | `vco { wave: pulse }` + `lfo -> pwm` | `pwm : 0.34` at 0.45 Hz, vib 5.2 Hz |
@@ -64,7 +64,7 @@ gate_env = func { rise: 0.001, fall: 0.34, curve: lin }
 sn_pat.trig -> gate_env.trig
 gate_cmp = logic { op: cmp }                          # a > b
 gate_env -> gate_cmp.a
-0.42 -> gate_cmp.b                                    # window ≈ 0.58 * 0.34 s
+0.42 -> gate_cmp.b                                    # window ≈ 0.58 * 0.34 s = 200 ms
 gl = vca { gain: 0 }
 gr = vca { gain: 0 }
 plate.out_l -> gl.in
@@ -88,7 +88,7 @@ re-voices itself over every chord without you writing a note.
 
 ```text
 root  = stepseq { steps: [A1v, F1v, C2v, G1v] }
-third = stepseq { steps: [C2v, A1v, Ds2v, As1v] }
+third = stepseq { steps: [C2v, A1v, E2v, B1v] }        # Am F C G: i-VI-III-VII
 fifth = stepseq { steps: [E2v, C2v, G2v, D2v] }
 bar -> root.clock
 bar -> third.clock
@@ -132,7 +132,7 @@ lead = vco { wave: pulse, freq: 220hz, pw: 0.5 }
 pwm  = lfo { freq: 0.45hz, wave: tri }
 pwm -> lead.pwm : 0.34
 vib  = lfo { freq: 5.2hz }
-vib -> lead.v_oct : 0.004                 # ~7 cents
+vib -> lead.v_oct : 0.004                 # ±5 cents
 lead_dc  = dcblock { cutoff: 20 }
 lead -> lead_dc.in_l
 lead_env = adsr { attack: 0.02, decay: 0.3, sustain: 0.7, release: 0.4 }
@@ -148,12 +148,16 @@ For the fatter "Juno" version, run two of these a few cents apart into
 ### 4. Everything breathes with the kick
 
 Synthwave's pump is gentle — this is not house. One layer of channel ducking
-at −0.2 on bass and pad, plus the FX returns, and stop.
+at 2 dB on bass and pad, a little less on the FX returns, and stop. With a
+`lib/strip.sub` per part (`l`/`r` into the bus), `lib/duck.sub` gives the depth
+in dB, the same at any level:
 
 ```text
-kick_env -> m.lvl4 : -0.2        # bass
-kick_env -> m.lvl5 : -0.15       # pad
-kick_env -> m.lvl2 : -0.12       # gated-verb return
+pump = sub { file: "lib/duck.sub", depth_db: -2 }
+quarter -> pump.trig
+bass_s = sub { file: "lib/strip.sub" }
+bvca -> bass_s.in
+pump -> bass_s.duck              # and the same on the pad's strip
 ```
 
 ### 5. Toms and a sweep for the transitions
@@ -191,10 +195,14 @@ Blocks are 4 bars and phrases are 8 — the form is deliberately obvious.
 
 ## In this repo
 
-- `patches/minor-machinery.patch` — the arrangement-lane grid, chord lanes,
-  and switch-driven contour, fully worked. Steal the lane table wholesale.
+- `patches/floor-plan/glass-lift.patch` — a synth-pop song with the gated
+  reverb built from a `gate` keyed by the dry snare.
+- `patches/minor-machinery.patch` — the arrangement-lane grid and chord lanes,
+  with a `switch { mode: addr }` that swaps hook A for hook B. Steal the lane
+  table wholesale.
 - `patches/halcyon.patch`, `patches/ion.patch` — supersaw stacks and the
-  chord-lane discipline; `ion` is the "big, dumb, correct" pentatonic hook.
+  chord-lane discipline; `halcyon` has the `switch` arp of move 2, `ion` the
+  "big, dumb, correct" pentatonic hook.
 - `patches/lib/kit/snare.sub` — `snap` param trades wires against body; 0.7
   for a cracking gated snare, 0.35 for a Linn-ish thud.
 
@@ -202,10 +210,10 @@ Blocks are 4 bars and phrases are 8 — the form is deliberately obvious.
 
 1. **Gate the pad, not the snare.** Same `func`+`cmp` window on a wide
    supersaw at eighth notes and you have a trance gate in an outrun track.
-2. **Make the arp contour move.** `lfo { freq: 0.02hz } -> arp.addr : 3`
-   drifts the pattern's read position over minutes while `mode: seq` still
-   advances — the riff reshapes itself without a new lane.
-3. **Give the lead a portamento.** `func` with no `trig`, lane CV into
+2. **Make the arp contour move.** `switch { mode: seq, n: 5 }` with
+   `lfo { freq: 0.02hz } -> arp.n : 3` stretches the contour from two notes to
+   eight and back over 50 seconds: the riff reshapes itself without a new lane.
+3. **Give the lead a portamento.** `func { slew: time }` with no `trig`, lane CV into
    `func.in`, output into `v_oct` — the slew rates become glide time, and
    the lead stops sounding like a step sequencer.
 4. **Drop the kick for the whole chorus.** The sixteenth arp already implies

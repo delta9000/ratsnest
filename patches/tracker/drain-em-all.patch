@@ -8,6 +8,8 @@
 #   65-72 maintenance window: no kick/bass, riser + roll | 73-88 peak, jobs +8va at 81
 #   89-104 drain: one part leaves every 4 bars | 105-112 drained: fans spin down
 # Voices are synth-voice.sub, channels strip.sub, one duck.sub per depth off the kick.
+#
+# Render: mise run render -- patches/tracker/drain-em-all.patch -d song -o drain-em-all.wav
 
 t    = transport { bpm: 132, division: 4, swing: 0.06 }
 song = tracker { file: "drain-em-all.trk" }

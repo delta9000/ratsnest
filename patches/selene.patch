@@ -27,9 +27,11 @@
 #   13-15 break    drums gone, strings bloom, shimmer at full
 #   14-15 riser-2  sweep into the second drop
 #   16-23 DROP 2   everything + string arp at maximum
-#   24-26 peel     drums out, bells thin, pad returns
+#   24-26 peel     bells thin, pad returns, kick out at 26
 #   27-29 fade     master fade
 #   30-31 tail     silent guard
+#
+# Render: mise run render -- patches/selene.patch -d 250s -o selene.wav
 
 # ---- clock tree: sixteenths at 122 BPM ----
 master   = clock { bpm: 488 }

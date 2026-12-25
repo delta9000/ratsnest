@@ -19,7 +19,7 @@ endorses your existing plan, take the first one you dislike instead.
 Coprime lengths turn four small patterns into one long one. 5, 7, 11 and 13
 have a lowest common multiple of **5005 steps** — at 96 BPM on a sixteenth
 clock that is 13 minutes before the combination repeats. At 4, 8, 12 and 16 it
-is one bar.
+is three bars.
 
 ```text
 e5  = euclid { steps: 5,  hits: 2 }
@@ -35,8 +35,8 @@ clk -> e13.clock
 ### 2. Two clocks, one BPM apart
 
 At 119 and 120 BPM the beats drift 4.2 ms per beat, pass through full
-opposition at about 30 s, and realign after **119 beats — just under a
-minute**. Long enough to sound like a mistake, short enough to resolve.
+opposition at 30 s, and realign after **exactly a minute** (120 beats against
+119). Long enough to sound like a mistake, short enough to resolve.
 
 ```text
 a = clock { bpm: 120 }
@@ -122,9 +122,9 @@ Use this wherever you were about to automate a cutoff.
 ### 9. The pluck that never stops
 
 `string` damping is not a switch at 0.95. Measured decay after one strike at
-110 Hz: **0.95 loses ~4 dB/s** (dead in 20 s), **0.99 loses ~1.2 dB/s**, and
-only **1.0 is lossless** (1.5 dB across 18 seconds). Set it to 1.0 and you
-have a drone, not a note.
+110 Hz: **0.95 loses ~4 dB/s** (dead in 20 s), **0.99 loses 1 to 2 dB/s**, and
+only **1.0 holds** (under 2 dB across 20 seconds, as the top partials go). Set
+it to 1.0 and you have a drone, not a note.
 
 ```text
 s = string { seed: 1, damping: 1.0, freq: 110hz }
@@ -143,7 +143,7 @@ drift -> ep.lvl3 : 0.35
 ### 11. No `vco` anywhere
 
 Only `modal`, `string`, `noise` and `grains`. Struck resonators sit around
-−25 dBFS RMS with 23 dB of crest against a saw's −4.8 and 4.7 — so you will
+−25 to −32 dBFS RMS with 23 dB of crest against a saw's −4.8 and 6 — so you will
 also have to relearn how to level a mix. That is the point.
 
 ### 12. Make up the ratios
@@ -178,8 +178,8 @@ c -> dc.in_l
 ### 14. The dry signal is a rumour
 
 Put the source at 0.15 and the returns at 0.6. A wet-only `reverb` or `delay`
-comes back at roughly source level (measured −3.4 and −3.1 dBFS from a unity
-saw), so this is a real inversion, not a trim.
+comes back at source level or above (measured −0.8 and −2.2 dBFS RMS from a
+unity saw at −4.8), so this is a real inversion, not a trim.
 
 ```text
 stab -> m.in1 : 0.15
@@ -208,13 +208,13 @@ tide -> hall.decay : 0.18
 
 ### 17. Detuning buys RMS headroom and never peak headroom
 
-Measured on eight saws at 0.11 each: identical pitch sums **N×** (+18.1 dB at
-n=8), detuned sums **√N×** (+8.7 dB) — but peak is **−1.2 dBFS either way**.
+Measured on eight saws at 0.11 each: identical pitch sums **N×** (+18 dB at
+n=8), detuned sums **√N×** (+9 dB) — but peak is **+0.2 dBFS either way**.
 Stage a unison stack on its peak, not on how loud it feels.
 
 ### 18. `drive` is a limiter
 
-`drive { amount: 0.5 }` on a saw takes crest from 4.7 dB to **0.9 dB** and
+`drive { amount: 0.5 }` on a saw takes crest from 6.1 dB to **0.9 dB** and
 adds 3.9 dB of RMS. If you wanted glue, you want `overdrive { mix: 0.5 }` or
 the master clipper.
 

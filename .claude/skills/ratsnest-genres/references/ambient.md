@@ -26,7 +26,7 @@ rare = div { by: 7 }                      # ~16 s between events
 ev -> rare.in
 ```
 
-53/88/141/303 realign after about six days. One LFO per destination — two into
+As typed, the four come back into step only every 10,000 s, 2 h 47 min. One LFO per destination — two into
 the same input is just a slower LFO. See `ratsnest-generative` for the full
 five-primitive treatment; this card is the ambient dialect of it.
 
@@ -103,15 +103,15 @@ call-and-response that never mechanically alternates.
 
 `grains.freeze` halts recording while the grains keep reading: a moment
 captured and held. Gate it from a metronome and it's an effect; gate it from a
-comparator on your slowest LFO and it's a section — irregular holds lasting a
-minute or more, releasing back into live sampling without a seam.
+comparator on your slowest LFO and it's a section: holds of a minute and a
+half, releasing back into live sampling without a seam.
 
 ```text
 cloud = grains { secs: 6, seed: 11 }
 bed_lp.lp -> cloud.in : 0.6
 frz = logic { op: cmp }
 d4 -> frz.a
-0.35 -> frz.b                   # frozen for ~35% of a 303 s cycle
+0.35 -> frz.b                   # frozen for a third of a 303 s cycle
 frz -> cloud.freeze
 0.5 -> cloud.position
 d3 -> cloud.position : 0.35
@@ -150,9 +150,10 @@ d4 -> space.decay : 0.08
 
 ### 5. Compose the range, not the value
 
-Every destination gets a base that is the darkest, quietest, dullest version
-you would accept, and a cable depth that says how far it may travel. You are
-not choosing a cutoff; you are choosing a window and letting a slow process
+Every destination gets a base in the middle of what you would accept, and a
+cable depth that stops at the darkest and brightest versions you would. An
+`lfo` swings both ways, so 700 with a depth of 320 runs from 380 to 1020. You
+are not choosing a cutoff; you are choosing a window and letting a slow process
 pick a point inside it. This is why `svf { cutoff: 700 }` plus `d2 : 320` is a
 composition and `cutoff: 1020` is a setting.
 
@@ -166,7 +167,7 @@ of the bed you can hear.
 # Drift architecture (no bars, no blocks):
 #   bed        always on, cutoff and detune on d1/d2
 #   events     rate = rare (16 s) x coin prob; put d3 on coin.prob
-#   freeze     comparator on d4: ~1-2 holds per five minutes
+#   freeze     comparator on d4: one ~100 s hold every five minutes
 #   space      reverb.decay on d4, delay feedback on d3
 #   density    one lfo -> bern.prob is your whole "arrangement"
 ```
