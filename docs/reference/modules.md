@@ -8,8 +8,9 @@ missing here or from the palette below.
 Read [Patch syntax](patch-syntax.md) first for the signal conventions and the
 grammar; `voice`, `sub`, `subdef`, `param`, `input` and `output` are
 described there, since they exist only at compile time. For the exact
-machine-readable interface of any module, run `ratsnest describe <type>`
-([CLI](cli.md)).
+machine-readable interface of any module, run `ratsnest describe <type>`; for
+its section of this page alone, `ratsnest describe <type> --doc`
+([CLI](cli.md#describe)).
 
 An input named here without a default reads 0 when unpatched. Config `seed`
 defaults to 1; what it does on reload and in a voice group is in
@@ -42,7 +43,8 @@ advanced to shows for that sample or two.
 
 `vca { gain: 1, response: lin }` — inputs `in` 0, `cv` 0, `gain` 1;
 output `out`. Gain is `clamp(gain + cv, 0, 8)`, squared for `response: exp`.
-Typical use: `env -> amp.cv` with base gain zero.
+Typical use: `env -> amp.cv` with `gain: 0`; without it the vca never closes, and
+`check` warns.
 
 ## `out`
 
@@ -1177,8 +1179,7 @@ clicks. Config `play`: `trig` plays on whatever `trig` does after its rise;
 `gate` sounds only while `trig` is high and fades out over the same 5 ms when it
 falls (no `eos`), waits for its first gate instead of playing at load, and with
 `loop: on` gives a held loop that stops. Quote the WAV path. Relative paths start in the directory of the
-declaring patch or subpatch. If the file is absent there, existing paths from
-the working directory still work. Absolute paths work directly. A missing,
+declaring patch or subpatch, wherever the command runs. Absolute paths work directly. A missing,
 empty or unreadable WAV reports its path and produces silence. Reads PCM 16/24/32-bit and 32-bit float WAVs.
 
 **Chopping.** `start` is read on each `trig` and says where to begin. With
@@ -1399,7 +1400,7 @@ comb's longest period are rescaled so a pluck sounds the same at any rate.
 `pluck { seed: 1 }` — a guitar string: pulled aside, let go, and losing its
 overtones at the rate measured on a recorded classical guitar. `string` is the synthetic
 cousin, with a harp-to-drum range; `pluck` is for something that should pass as
-strings. Inputs `in` 0 (audio driven into the string), `freq` 220 Hz, `v_oct`,
+strings. Inputs `in` 0 (audio driven into the string), `freq` 220 Hz, `voct`,
 `strike` (a rising edge plucks), `vel` 0.8 (level, and brightness with it),
 `position` 0.18 (where it is plucked, as a share of its length; harmonics at
 multiples of 1 / position go missing), `hardness` 0.5 (0 is a thumb, 0.5 a
@@ -1417,7 +1418,7 @@ Without `pickup` it needs a box: run it through `lib/guitar-body.sub` or
 coil, then an `overdrive` and `lib/cabinet.sub`. Several strings into one amp
 is one guitar; do not give each its own.
 
-A strike latches `v_oct`, `vel`, `position`, `hardness` and `noise`. A
+A strike latches `voct`, `vel`, `position`, `hardness` and `noise`. A
 pitch that is still sliding when the strike arrives plucks a string of the
 wrong length and thumps, so let pitch jump on struck notes and slide on tied
 ones (`lib/lead-guitar.sub` shows how). The other inputs are read every 32
@@ -1426,7 +1427,7 @@ samples and the pitch ramps between.
 ## `bow`
 
 `bow { seed: 1 }` — a bowed string: two waveguides that meet under the bow,
-where the string sticks to the hair and slips. Inputs `freq` 220 Hz, `v_oct`,
+where the string sticks to the hair and slips. Inputs `freq` 220 Hz, `voct`,
 `speed` 0 (how fast the bow moves, and so the level: 0 lifts it and the string
 rings down; negative is the other stroke), `pressure` 0.4 (a share of the most a
 clean note can take at that speed and place; below about 0.25 the note thins
@@ -1440,7 +1441,7 @@ fundamental rings once the bow leaves), `noise` 0.1 (grain of the hair, `0..1`;
 `lib/violin-body.sub`.
 
 Cable an envelope to `speed`, not to a `vca` after it, or the attack has no
-bite. The higher the note, the less pressure it takes: `v_oct -> x.pressure :
+bite. The higher the note, the less pressure it takes: `voct -> x.pressure :
 -0.05` keeps a wide part clean. The note lands within 5 cents of the pitch asked
 for up to about 900 Hz and sags further above that when pressed, as real strings
 do. `speed`, `pressure` and `noise` are read every sample, the rest every 32 and

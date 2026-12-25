@@ -44,6 +44,8 @@
 #include "io/watcher.h"
 #include "rt/denormal.h"
 
+namespace ms { extern const char* const kModulesDoc; }  // src/modules_doc.cpp.in
+
 namespace {
 
 constexpr char kUsage[] =
@@ -78,6 +80,8 @@ constexpr char kUsage[] =
       "      --watch <mod[.port]>  show that signal's value in the status line\n"
 #endif
       "  ratsnest describe [module_type]     module interfaces as JSON\n"
+      "  ratsnest describe <module_type> --doc  its page of the manual: what every\n"
+      "                                      port means, its range and default\n"
       "  ratsnest plugins [file [Name=v...]] installed CLAP plugins; with a file, its\n"
       "                                      plugin ids and params (for `plugin`),\n"
       "                                      after applying any `set:`-style values\n"
@@ -177,16 +181,27 @@ void describe(const ms::dsp::ModuleInfo& m) {
   std::printf("}");
 }
 
+// The module's section of docs/reference/modules.md: what each port means, and
+// its range.
+void print_doc(const char* type) {
+  const std::string_view all(ms::kModulesDoc);
+  const size_t at = all.find("\n## `" + std::string(type) + "`") + 1;
+  const std::string_view part = all.substr(at, all.find("\n## ", at) - at);
+  std::printf("%.*s", static_cast<int>(part.size()), part.data());
+}
+
 int cmd_describe(int argc, char** argv) {
-  if (argc > 3) return bad_option("describe", argv[3]), see_help("describe");
-  if (argc == 3) {
+  const bool doc = argc == 4 && !std::strcmp(argv[3], "--doc");
+  if (argc > 3 && !doc) return bad_option("describe", argv[3]), see_help("describe");
+  if (argc >= 3) {
     const auto* m = ms::dsp::find_module(argv[2]);
     if (!m) {
       std::fprintf(stderr, "error: unknown module type '%s'%s\n", argv[2],
                    ms::dsl::did_you_mean(argv[2], ms::graph::module_types()).c_str());
       return 1;
     }
-    describe(*m);
+    if (doc) print_doc(m->type);
+    else describe(*m);
   } else {
     std::printf("[");
     const char* sep = "";
@@ -565,6 +580,7 @@ class RenderFile {
   // `frame`: one sample a channel, and at least two.
   void sample(size_t i, const float* frame) {
     std::copy_n(frame, channels_, &samples_[i * channels_]);
+    for (size_t c = 0; c < channels_; ++c) peak_ = std::max(peak_, std::abs(frame[c]));
     if (stats_) {
       programme_->add(frame);
       segment_->add(frame);
@@ -589,6 +605,9 @@ class RenderFile {
     file_ = nullptr;
     if (status != 0 || (!temp_.empty() && std::rename(temp_.c_str(), path_.c_str()) != 0)) return failed();
     temp_.clear();
+    if (bits_ < 32 && peak_ > 1.0f)
+      std::fprintf(stderr, "warning: '%s' is clipped: it peaks at %+.1f dBFS, and %d bits stop at 0; turn it down, or use --bits 32\n",
+                   path_.c_str(), db(static_cast<double>(peak_)), bits_);
     return true;
   }
 
@@ -641,6 +660,7 @@ class RenderFile {
   std::vector<float> samples_;
   std::FILE* file_ = nullptr;
   int bits_ = 32, rate_ = 48000;
+  float peak_ = 0.0f;
   uint32_t seed_ = 0x9E3779B9u;
   std::unique_ptr<ms::io::LoudnessMeter> programme_, segment_;
   Level total_, window_;

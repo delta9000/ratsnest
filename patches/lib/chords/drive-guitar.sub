@@ -19,22 +19,22 @@ br = math {}
 muffle = func { rise: 0.001, fall: 0.06 }
 gate -> muffle.in
 s1 = pluck { seed: 11, mute: 0, freq: 220hz, position: 0.14, hardness: 0.62, decay: 14, highs: 1.8, pickup: 0.13, noise: 0.15 }
-p1 -> s1.v_oct
+p1 -> s1.voct
 gate -> s1.strike
 vel -> s1.vel
 quiet -> s1.mute
 s2 = pluck { seed: 12, mute: 0, freq: 220.3hz, position: 0.14, hardness: 0.62, decay: 14, highs: 1.8, pickup: 0.13, noise: 0.15 }
-p2 -> s2.v_oct
+p2 -> s2.voct
 gate -> s2.strike
 vel -> s2.vel
 quiet -> s2.mute
 s3 = pluck { seed: 13, mute: 0, freq: 219.8hz, position: 0.14, hardness: 0.62, decay: 14, highs: 1.8, pickup: 0.13, noise: 0.15 }
-p3 -> s3.v_oct
+p3 -> s3.voct
 gate -> s3.strike
 vel -> s3.vel
 quiet -> s3.mute
 s4 = pluck { seed: 14, mute: 0, freq: 220hz, position: 0.14, hardness: 0.62, decay: 14, highs: 1.8, pickup: 0.13, noise: 0.15 }
-p4 -> s4.v_oct
+p4 -> s4.voct
 gate -> s4.strike
 vel -> s4.vel
 quiet -> s4.mute

@@ -142,8 +142,18 @@ machinery.
 
 ## A complexity budget
 
-The goal is a reliable, straightforward, flexible engine. To keep it that way,
-`tools/complexity.py` scores `src/` (decisions, hotspots, lines, modules)
-against a committed baseline in `docs/complexity.json`, and CI fails if a
-change grows it more than 2% without raising the baseline on purpose. A
-feature has to earn its complexity.
+The goal is a reliable, straightforward, flexible engine. Two ceilings in
+`docs/complexity.json` keep it that way, and CI fails past either:
+
+- `core`: decisions in the language, the graph, the engine and the tracker's
+  reader (`tools/complexity.py`).
+- `surface`: modules, inputs and configs, which is what a patch author has to
+  learn (`tests/test_surface.cpp`).
+
+Sounds and tools are counted but not limited: a new instrument costs its own
+file and a little surface. There is no automatic way to raise a ceiling. A
+feature has to earn its complexity, or replace something.
+
+The tracker's notation is frozen for the same reason. It grew faster than
+anything else, mostly from friction met while writing test songs. New notation
+lands only with a shipped song that needs it.

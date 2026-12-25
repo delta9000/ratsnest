@@ -15,7 +15,7 @@
 # The fountain is the CC0 rain loop through `grains`, pitched up 0.6 octave
 # and high-passed, so the album's water is there from the first minute.
 # The music ducks ~3 dB under a voice. Samples: patches/samples/cc0/ (trumpet,
-# rain) and patches/samples/skylight/ (voices), paths from the repo root.
+# rain) and patches/samples/skylight/ (voices), paths from this folder.
 
 t = transport { bpm: 96, division: 4 }
 song = tracker { file: "1-opening-hour.trk" }
@@ -133,7 +133,7 @@ hi_on -> g_hi.b
 p_lo = sh { mode: sample }
 song.voct7 -> p_lo.in
 g_lo -> p_lo.trig
-tp_lo = sampler { file: "patches/samples/cc0/trumpet-f4.wav", loop: off }
+tp_lo = sampler { file: "../samples/cc0/trumpet-f4.wav", loop: off }
 g_lo -> tp_lo.trig
 p_lo -> tp_lo.pitch
 -0.6658 -> tp_lo.pitch
@@ -150,7 +150,7 @@ v_lo -> a_lo.cv
 p_hi = sh { mode: sample }
 song.voct7 -> p_hi.in
 g_hi -> p_hi.trig
-tp_hi = sampler { file: "patches/samples/cc0/trumpet-d5.wav", loop: off }
+tp_hi = sampler { file: "../samples/cc0/trumpet-d5.wav", loop: off }
 g_hi -> tp_hi.trig
 p_hi -> tp_hi.pitch
 -1.4200 -> tp_hi.pitch
@@ -190,7 +190,7 @@ bells.b -> bells_s.in
 bells_lvl -> bells_s.level
 
 # ---- the fountain: the rain loop, pitched up and bright ----
-fount = grains { file: "patches/samples/cc0/rain-loop.wav", seed: 102, position: 0.5,
+fount = grains { file: "../samples/cc0/rain-loop.wav", seed: 102, position: 0.5,
                  size: 0.15, scatter: 0.05, density: 30, jitter: 1, shape: 1, spread: 0.9 }
 0.6 -> fount.pitch
 f_head = lfo { freq: 0.03hz, wave: saw }
@@ -205,7 +205,7 @@ f_hr.hp -> fount_s.in_r
 fount_lvl -> fount_s.level
 
 # ---- voices: the PA (band-limited, a glass atrium) and an interview ----
-pa = sampler { file: "patches/samples/skylight/pa-open.wav", loop: off }
+pa = sampler { file: "../samples/skylight/pa-open.wav", loop: off }
 form.gate10 -> pa.trig
 pa_env = adsr { attack: 0.01, decay: 0, sustain: 1, release: 0.5 }
 form.gate10 -> pa_env.gate
@@ -221,7 +221,7 @@ pa_lp.lp -> pa_tape.in : 4
 pa_s = sub { file: "../lib/strip.sub", gain: 1, send_gain: 1 }
 pa_tape -> pa_s.in
 
-walk = sampler { file: "patches/samples/skylight/iv-walker.wav", loop: off }
+walk = sampler { file: "../samples/skylight/iv-walker.wav", loop: off }
 form.gate11 -> walk.trig
 walk_env = adsr { attack: 0.01, decay: 0, sustain: 1, release: 0.5 }
 form.gate11 -> walk_env.gate

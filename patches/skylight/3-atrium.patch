@@ -143,7 +143,7 @@ hi_on -> g_hi.b
 p_lo = sh { mode: sample }
 song.voct6 -> p_lo.in
 g_lo -> p_lo.trig
-tp_lo = sampler { file: "patches/samples/cc0/trumpet-f4.wav", loop: off }
+tp_lo = sampler { file: "../samples/cc0/trumpet-f4.wav", loop: off }
 g_lo -> tp_lo.trig
 p_lo -> tp_lo.pitch
 -0.6658 -> tp_lo.pitch
@@ -160,7 +160,7 @@ v_lo -> a_lo.cv
 p_hi = sh { mode: sample }
 song.voct6 -> p_hi.in
 g_hi -> p_hi.trig
-tp_hi = sampler { file: "patches/samples/cc0/trumpet-d5.wav", loop: off }
+tp_hi = sampler { file: "../samples/cc0/trumpet-d5.wav", loop: off }
 g_hi -> tp_hi.trig
 p_hi -> tp_hi.pitch
 -1.4200 -> tp_hi.pitch
@@ -185,14 +185,14 @@ lead_lvl -> lead_s.level
 # The voice (C#4 -18c) is tuned to A3, a tone of all four chords but Em9's
 # eleventh; the piano's C-major progression goes down to D, the home key.
 # Grain settings are the input bases, declared here: a cable would sum onto them.
-vox = grains { file: "patches/samples/cc0/vox-vibrato.wav", seed: 21, position: 0.45,
+vox = grains { file: "../samples/cc0/vox-vibrato.wav", seed: 21, position: 0.45,
                size: 0.35, scatter: 0.15, density: 6, jitter: 0.8, shape: 1, spread: 0.9 }
 -0.3183 -> vox.pitch
 wow -> vox.pitch
 stop_lvl -> vox.pitch : -1
 vox_scan = random { rate: 0.08hz, smooth: 1, seed: 8 }
 vox_scan -> vox.position : 0.3
-pno = grains { file: "patches/samples/cc0/piano-c-progression.wav", seed: 33, position: 0.5,
+pno = grains { file: "../samples/cc0/piano-c-progression.wav", seed: 33, position: 0.5,
                size: 0.6, scatter: 0.3, density: 5, shape: 1, spread: 0.8 }
 -0.8333 -> pno.pitch
 wow -> pno.pitch
@@ -214,7 +214,7 @@ haze_lvl -> haze_s.level
 # grain is pitched 0.4 octave down (tape at ~3/4 speed), and a slow wobble of
 # about +-35 cents rides on the pitch. Dense Poisson grains (jitter 1) so the
 # stretch has no audible grain rate.
-rain_smp = grains { file: "patches/samples/cc0/rain-loop.wav", seed: 52, position: 0.5,
+rain_smp = grains { file: "../samples/cc0/rain-loop.wav", seed: 52, position: 0.5,
                     size: 0.3, scatter: 0.02, density: 40, jitter: 1, shape: 1, spread: 0 }
 rain_head = lfo { freq: 0.0125hz, wave: saw }
 rain_head -> rain_smp.position : 0.5
@@ -266,7 +266,7 @@ rain_lvl -> rain_s.level
 # pitched by the tape speed like everything else (-0.415 oct, so ~1.33x long)
 # and played through the album's tape. A sampler plays at load even with trig
 # patched, so each one sits behind a vca opened by its form gate.
-wx_a = sampler { file: "patches/samples/skylight/wx-local.wav", loop: off }
+wx_a = sampler { file: "../samples/skylight/wx-local.wav", loop: off }
 form.gate11 -> wx_a.trig
 -0.415037 -> wx_a.pitch
 wow -> wx_a.pitch
@@ -275,7 +275,7 @@ form.gate11 -> wx_a_env.gate
 wx_a_amp = vca { gain: 0 }
 wx_a -> wx_a_amp.in
 wx_a_env -> wx_a_amp.cv
-wx_b = sampler { file: "patches/samples/skylight/wx-current.wav", loop: off }
+wx_b = sampler { file: "../samples/skylight/wx-current.wav", loop: off }
 form.gate12 -> wx_b.trig
 -0.415037 -> wx_b.pitch
 wow -> wx_b.pitch

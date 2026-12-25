@@ -15,7 +15,7 @@ namespace ms::dsp {
 namespace {
 
 constexpr InputInfo kIns[] = {
-    {"in", 0.f},          in_hz("freq", 220.f),  in_voct("v_oct", 0.f), {"strike", 0.f},
+    {"in", 0.f},          in_hz("freq", 220.f),  in_voct("voct", 0.f), {"strike", 0.f},
     {"vel", 0.8f},        {"position", 0.18f},   {"hardness", 0.5f},    in_secs("decay", 8.f),
     {"highs", 1.f},       {"mute", 0.f},         {"stiffness", 1.f},    {"noise", 0.3f},
     {"pickup", 0.f}};

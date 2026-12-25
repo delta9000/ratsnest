@@ -38,7 +38,7 @@ ch.gate -> v.grip.in
 v.hush = math { op: mult, b: -0.8 }
 v.grip -> v.hush.a
 v.s = pluck { seed: 91, position: 0.16, hardness: 0.55, mute: 1.05, decay: 11, highs: 1, pickup: 0.17, noise: 0.15 }
-ch.voct -> v.s.v_oct
+ch.voct -> v.s.voct
 ch.gate -> v.s.strike
 ch.vel -> v.s.vel
 v.hush -> v.s.mute

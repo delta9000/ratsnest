@@ -27,19 +27,19 @@ palm -> hand.a
 stopped = math { op: sub, a: 1 }
 muffle -> stopped.b
 sl1 = pluck { seed: 11, position: 0.13, hardness: 0.65, decay: 14, highs: 1.6, pickup: 0.12, noise: 0.2 }
-p1 -> sl1.v_oct
--1 -> sl1.v_oct
+p1 -> sl1.voct
+-1 -> sl1.voct
 gate -> sl1.strike
 hand -> sl1.mute : 1.4
 stopped -> sl1.mute
 sl2 = pluck { seed: 12, position: 0.13, hardness: 0.65, decay: 14, highs: 1.6, pickup: 0.12, noise: 0.2 }
-p1 -> sl2.v_oct
--0.41504 -> sl2.v_oct
+p1 -> sl2.voct
+-0.41504 -> sl2.voct
 gate -> sl2.strike
 hand -> sl2.mute : 1.4
 stopped -> sl2.mute
 sl3 = pluck { seed: 13, position: 0.13, hardness: 0.65, decay: 14, highs: 1.6, pickup: 0.12, noise: 0.2 }
-p1 -> sl3.v_oct
+p1 -> sl3.voct
 gate -> sl3.strike
 hand -> sl3.mute : 1.4
 stopped -> sl3.mute
@@ -61,20 +61,20 @@ muffle -> gatel.cv
 gatel -> shapel.in_l
 shapel.out_l -> cabl.in : 0.3
 sr1 = pluck { seed: 41, position: 0.17, hardness: 0.65, decay: 14, highs: 1.6, pickup: 0.15, noise: 0.2 }
-p1 -> sr1.v_oct
--0.9975 -> sr1.v_oct
+p1 -> sr1.voct
+-0.9975 -> sr1.voct
 gate -> sr1.strike
 hand -> sr1.mute : 1.4
 stopped -> sr1.mute
 sr2 = pluck { seed: 42, position: 0.17, hardness: 0.65, decay: 14, highs: 1.6, pickup: 0.15, noise: 0.2 }
-p1 -> sr2.v_oct
--0.41254 -> sr2.v_oct
+p1 -> sr2.voct
+-0.41254 -> sr2.voct
 gate -> sr2.strike
 hand -> sr2.mute : 1.4
 stopped -> sr2.mute
 sr3 = pluck { seed: 43, position: 0.17, hardness: 0.65, decay: 14, highs: 1.6, pickup: 0.15, noise: 0.2 }
-p1 -> sr3.v_oct
-0.0025 -> sr3.v_oct
+p1 -> sr3.voct
+0.0025 -> sr3.voct
 gate -> sr3.strike
 hand -> sr3.mute : 1.4
 stopped -> sr3.mute

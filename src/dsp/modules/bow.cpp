@@ -17,7 +17,7 @@
 namespace ms::dsp {
 namespace {
 
-constexpr InputInfo kIns[] = {in_hz("freq", 220.f),  in_voct("v_oct", 0.f),
+constexpr InputInfo kIns[] = {in_hz("freq", 220.f),  in_voct("voct", 0.f),
                               {"speed", 0.f},        {"pressure", 0.4f},
                               {"position", 0.15f},   {"brightness", 0.6f},
                               in_secs("decay", 1.f), {"noise", 0.1f}};

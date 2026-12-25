@@ -34,8 +34,8 @@ late -> bend.cv
 
 str = pluck { seed: 19, position: 0.15, hardness: 0.6, pickup: 0.13,
               decay: sustain, highs: 1.4, noise: 0.2 }
-neck -> str.v_oct
-bend -> str.v_oct : vibrato
+neck -> str.voct
+bend -> str.voct : vibrato
 gate -> str.strike
 vel -> str.vel
 coil = svf { cutoff: 3200hz, res: 0.4 }

@@ -1,8 +1,4 @@
 {
-  "score": 4910,
-  "decisions": 4115,
-  "hotspots": 0,
-  "loc": 20016,
-  "modules": 79,
-  "functions": 1550
+  "core": 1850,
+  "surface": 800
 }

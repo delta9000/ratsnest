@@ -1,0 +1,1141 @@
+# tests/test_song_notes.cpp. Per song and track: lines in `check --notes` and
+# their hash; per patch: how long its songs last. Regenerate with
+# `mise run baseline`.
+patches/bass/last-ferry.patch trk: 0:25.263, 64 rows
+patches/bass/last-ferry.trk s4 4 e8eb5240
+patches/bass/last-ferry.trk s3 5 84915970
+patches/bass/last-ferry.trk s2 7 19d67256
+patches/bass/last-ferry.trk s1 22 adc72208
+patches/bass/loading-dock.patch trk: 0:37.241, 288 rows
+patches/bass/loading-dock.trk s4 56 89c3f3df
+patches/bass/loading-dock.trk s3 52 7414952f
+patches/bass/loading-dock.trk s2 27 186f8554
+patches/bass/loading-dock.trk s1 7 7e83d7b2
+patches/bass/loading-dock.trk hand 2 6f6dd00b
+patches/bass/loading-dock.trk kick 49 33f42046
+patches/bass/loading-dock.trk snare 38 b6e54b9c
+patches/bass/loading-dock.trk hat 136 6e28dabf
+patches/cello/tideline.patch trk: 0:29.091, 64 rows
+patches/cello/tideline.trk tune 33 3b48a627
+patches/drums/rock.patch trk: 0:20.571, 192 rows
+patches/drums/rock.trk kick 89 c889e1cc
+patches/drums/rock.trk snare 44 995a90b5
+patches/drums/rock.trk hat 34 ac862a90
+patches/drums/rock.trk ride 32 634285ae
+patches/drums/rock.trk tom1 5 e2d3c082
+patches/drums/rock.trk tom2 7 79e96d2d
+patches/drums/rock.trk crash 3 4ec61e04
+patches/echo-first/half-speed-ferry-form.trk kick 5 be17ee89
+patches/echo-first/half-speed-ferry-form.trk hats 6 b64777a9
+patches/echo-first/half-speed-ferry-form.trk bass 5 ad85330e
+patches/echo-first/half-speed-ferry-form.trk skank 4 b6e44bca
+patches/echo-first/half-speed-ferry-form.trk cut 6 6fdd0e52
+patches/echo-first/half-speed-ferry-form.trk reed 6 12a31457
+patches/echo-first/half-speed-ferry-form.trk pad 5 f7b551ff
+patches/echo-first/half-speed-ferry-form.trk tape 12 37864635
+patches/echo-first/half-speed-ferry-form.trk throw 13 3314a788
+patches/echo-first/half-speed-ferry-form.trk haze 5 6169171e
+patches/echo-first/half-speed-ferry-form.trk main 2 2cf2fdd9
+patches/echo-first/half-speed-ferry.patch song: 5:19.286, 1788 rows
+patches/echo-first/half-speed-ferry.patch form: 5:19.286, 149 rows
+patches/echo-first/half-speed-ferry.trk kick 464 9bddaf0a
+patches/echo-first/half-speed-ferry.trk hat 1056 fe1f47bf
+patches/echo-first/half-speed-ferry.trk ohat 40 cf11febb
+patches/echo-first/half-speed-ferry.trk harm 72 f795ff08
+patches/echo-first/half-speed-ferry.trk root 72 e9610238
+patches/echo-first/half-speed-ferry.trk skank 320 8f05c2f7
+patches/echo-first/half-speed-ferry.trk bass 556 b792a163
+patches/echo-first/half-speed-ferry.trk reed 208 35e82e78
+patches/echo-first/half-speed-ferry.trk rim 192 2aec93ce
+patches/echo-first/last-repeat-form.trk wall 5 5df1da7e
+patches/echo-first/last-repeat-form.trk bass 5 a4c9bb50
+patches/echo-first/last-repeat-form.trk pad 3 f557789e
+patches/echo-first/last-repeat-form.trk hook 5 948a7e25
+patches/echo-first/last-repeat-form.trk throw 1 83a26f82
+patches/echo-first/last-repeat-form.trk catch 3 124d2568
+patches/echo-first/last-repeat-form.trk loop 4 194421dd
+patches/echo-first/last-repeat-form.trk wear 3 dbb7a11f
+patches/echo-first/last-repeat-form.trk haze 4 7f893062
+patches/echo-first/last-repeat-form.trk main 2 0e1d504d
+patches/echo-first/last-repeat.patch song: 4:18.305, 2032 rows
+patches/echo-first/last-repeat.patch form: 4:18.305, 127 rows
+patches/echo-first/last-repeat.trk kick 256 83f531dc
+patches/echo-first/last-repeat.trk harm 17 902f88a5
+patches/echo-first/last-repeat.trk root 17 14b6de02
+patches/echo-first/last-repeat.trk bass 51 ba4529f6
+patches/echo-first/last-repeat.trk hook 68 3045cc4d
+patches/echo-first/last-repeat.trk s1 36 35ebbe3d
+patches/echo-first/last-repeat.trk s2 36 4afbd442
+patches/echo-first/last-repeat.trk s3 36 f150dca1
+patches/echo-first/nobodys-lighthouse-form.trk kick 5 5cd654e0
+patches/echo-first/nobodys-lighthouse-form.trk hats 7 eacfc692
+patches/echo-first/nobodys-lighthouse-form.trk bass 6 835502fe
+patches/echo-first/nobodys-lighthouse-form.trk stab 5 eccceed2
+patches/echo-first/nobodys-lighthouse-form.trk cut 9 0ab000a8
+patches/echo-first/nobodys-lighthouse-form.trk arp 7 510c0ccf
+patches/echo-first/nobodys-lighthouse-form.trk pad 6 3a878cb4
+patches/echo-first/nobodys-lighthouse-form.trk hook 7 f085f750
+patches/echo-first/nobodys-lighthouse-form.trk canon 5 88644c2b
+patches/echo-first/nobodys-lighthouse-form.trk throw 15 ed5440cb
+patches/echo-first/nobodys-lighthouse-form.trk haze 6 fde55ade
+patches/echo-first/nobodys-lighthouse-form.trk main 2 5befede1
+patches/echo-first/nobodys-lighthouse.patch song: 5:21.951, 2640 rows
+patches/echo-first/nobodys-lighthouse.patch form: 5:21.951, 165 rows
+patches/echo-first/nobodys-lighthouse.trk kick 496 c788de8e
+patches/echo-first/nobodys-lighthouse.trk hat 1300 e4f21096
+patches/echo-first/nobodys-lighthouse.trk ohat 384 9e2fef1f
+patches/echo-first/nobodys-lighthouse.trk harm 80 5e29fb32
+patches/echo-first/nobodys-lighthouse.trk root 80 bc2075a1
+patches/echo-first/nobodys-lighthouse.trk stab 176 1f0976fb
+patches/echo-first/nobodys-lighthouse.trk bass 540 d41638e4
+patches/echo-first/nobodys-lighthouse.trk arp 2560 66843030
+patches/echo-first/nobodys-lighthouse.trk hook 261 31ac2272
+patches/echo-first/nobodys-lighthouse.trk two 170 d8584efc
+patches/echo-first/nobodys-lighthouse.trk three 68 5c0304cd
+patches/echo-first/nobodys-lighthouse.trk clap 160 fb089c56
+patches/echo-first/sevens-on-the-pier-form.trk kick 6 b03f745d
+patches/echo-first/sevens-on-the-pier-form.trk hats 7 cb87f9e0
+patches/echo-first/sevens-on-the-pier-form.trk bass 7 77b164ba
+patches/echo-first/sevens-on-the-pier-form.trk stab 7 5b5c3e71
+patches/echo-first/sevens-on-the-pier-form.trk cut 8 ebd08c01
+patches/echo-first/sevens-on-the-pier-form.trk sev 3 7f90c62c
+patches/echo-first/sevens-on-the-pier-form.trk bell 6 6e66e706
+patches/echo-first/sevens-on-the-pier-form.trk wood 5 046114b1
+patches/echo-first/sevens-on-the-pier-form.trk lead 5 70044595
+patches/echo-first/sevens-on-the-pier-form.trk throw 14 b7aa26c2
+patches/echo-first/sevens-on-the-pier-form.trk haze 5 0a72c6ea
+patches/echo-first/sevens-on-the-pier-form.trk main 2 4bb3cc62
+patches/echo-first/sevens-on-the-pier.patch song: 5:06.885, 2496 rows
+patches/echo-first/sevens-on-the-pier.patch form: 5:04.918, 155 rows
+patches/echo-first/sevens-on-the-pier.trk kick 480 a9378c90
+patches/echo-first/sevens-on-the-pier.trk hat 1388 1a610041
+patches/echo-first/sevens-on-the-pier.trk ohat 176 8f35a4fa
+patches/echo-first/sevens-on-the-pier.trk harm 76 e93f8792
+patches/echo-first/sevens-on-the-pier.trk root 76 d887fbbe
+patches/echo-first/sevens-on-the-pier.trk stab 202 c867c8b9
+patches/echo-first/sevens-on-the-pier.trk bass 392 179cf398
+patches/echo-first/sevens-on-the-pier.trk sev 1471 f705b11c
+patches/echo-first/sevens-on-the-pier.trk bell 502 89863570
+patches/echo-first/sevens-on-the-pier.trk wood 967 9e1d6fd9
+patches/echo-first/sevens-on-the-pier.trk lead 48 afd6d001
+patches/echo-first/stairs-under-water-form.trk kick 5 7dc1b0ec
+patches/echo-first/stairs-under-water-form.trk hats 7 7326e141
+patches/echo-first/stairs-under-water-form.trk stab 4 076b3649
+patches/echo-first/stairs-under-water-form.trk cut 8 110f62dc
+patches/echo-first/stairs-under-water-form.trk bass 7 d2104899
+patches/echo-first/stairs-under-water-form.trk hook 6 de115c5c
+patches/echo-first/stairs-under-water-form.trk throw 14 6905341a
+patches/echo-first/stairs-under-water-form.trk haze 5 c103cb70
+patches/echo-first/stairs-under-water-form.trk main 2 f39b09e5
+patches/echo-first/stairs-under-water.patch song: 5:19.322, 2512 rows
+patches/echo-first/stairs-under-water.patch form: 5:19.322, 157 rows
+patches/echo-first/stairs-under-water.trk kick 480 856053bf
+patches/echo-first/stairs-under-water.trk hat 888 a0f6a6a0
+patches/echo-first/stairs-under-water.trk ohat 44 c626b830
+patches/echo-first/stairs-under-water.trk harm 76 a8dafb2b
+patches/echo-first/stairs-under-water.trk root 76 e96f3286
+patches/echo-first/stairs-under-water.trk stab 164 2861b609
+patches/echo-first/stairs-under-water.trk bass 392 1449449e
+patches/echo-first/stairs-under-water.trk hook 288 ef2c13a2
+patches/echo-first/stairs-under-water.trk s1 272 90563158
+patches/echo-first/stairs-under-water.trk s2 224 b84005ef
+patches/echo-first/stairs-under-water.trk s3 176 7f6c410a
+patches/echo-first/stairs-under-water.trk rim 152 298266cf
+patches/echo-first/the-echo-arrives-first-form.trk kick 5 b19ed3f6
+patches/echo-first/the-echo-arrives-first-form.trk hats 7 dec60b92
+patches/echo-first/the-echo-arrives-first-form.trk bass 7 ba21b58c
+patches/echo-first/the-echo-arrives-first-form.trk stab 6 70900d00
+patches/echo-first/the-echo-arrives-first-form.trk cut 7 48e2d48f
+patches/echo-first/the-echo-arrives-first-form.trk pre 6 216c402f
+patches/echo-first/the-echo-arrives-first-form.trk hook 5 c74601ec
+patches/echo-first/the-echo-arrives-first-form.trk post 4 7127313e
+patches/echo-first/the-echo-arrives-first-form.trk throw 13 7b7bcbfc
+patches/echo-first/the-echo-arrives-first-form.trk haze 5 116e4ab2
+patches/echo-first/the-echo-arrives-first-form.trk main 2 f39b09e5
+patches/echo-first/the-echo-arrives-first.patch song: 5:14.000, 2512 rows
+patches/echo-first/the-echo-arrives-first.patch form: 5:14.000, 157 rows
+patches/echo-first/the-echo-arrives-first.trk kick 480 d77ee49d
+patches/echo-first/the-echo-arrives-first.trk hat 816 5250c08c
+patches/echo-first/the-echo-arrives-first.trk ohat 176 53e6fb99
+patches/echo-first/the-echo-arrives-first.trk harm 76 d19fda95
+patches/echo-first/the-echo-arrives-first.trk root 76 c00f497e
+patches/echo-first/the-echo-arrives-first.trk stab 128 2fc7689c
+patches/echo-first/the-echo-arrives-first.trk bass 360 ab0e505a
+patches/echo-first/the-echo-arrives-first.trk swell 52 87d61d54
+patches/echo-first/the-echo-arrives-first.trk hook 144 ea5a1bce
+patches/echo-first/the-echo-arrives-first.trk pre3 104 cd46d9c1
+patches/echo-first/the-echo-arrives-first.trk pre2 104 c528fd69
+patches/echo-first/the-echo-arrives-first.trk pre1 104 662990db
+patches/echo-first/the-echo-arrives-first.trk post1 88 d6041695
+patches/echo-first/the-echo-arrives-first.trk post2 88 931f9c7f
+patches/echo-first/the-echo-arrives-first.trk post3 88 fff7d448
+patches/echo-first/tonnage-form.trk kick 5 c8506470
+patches/echo-first/tonnage-form.trk hats 7 c6622aca
+patches/echo-first/tonnage-form.trk bass 7 cfed4795
+patches/echo-first/tonnage-form.trk chord 7 80c44716
+patches/echo-first/tonnage-form.trk cut 8 81f128df
+patches/echo-first/tonnage-form.trk hull 5 a70e06f7
+patches/echo-first/tonnage-form.trk horn 5 67ef32cb
+patches/echo-first/tonnage-form.trk throw 14 8088b78f
+patches/echo-first/tonnage-form.trk haze 5 6ed25668
+patches/echo-first/tonnage-form.trk main 2 f39b09e5
+patches/echo-first/tonnage-form.trk grate 41 ade013cc
+patches/echo-first/tonnage-form.trk mesh 19 bb2c3bc6
+patches/echo-first/tonnage.patch song: 4:59.048, 2512 rows
+patches/echo-first/tonnage.patch form: 4:59.048, 157 rows
+patches/echo-first/tonnage.trk kick 508 291d695c
+patches/echo-first/tonnage.trk hat 1024 240a19c8
+patches/echo-first/tonnage.trk ohat 400 9da936c5
+patches/echo-first/tonnage.trk harm 46 c4513f94
+patches/echo-first/tonnage.trk root 46 a88d8e58
+patches/echo-first/tonnage.trk rim 96 f4935536
+patches/echo-first/tonnage.trk bass 645 a1db2a66
+patches/echo-first/tonnage.trk horn 38 6dbb4e83
+patches/echo-first/wet-rope-form.trk kick 5 cc3809fa
+patches/echo-first/wet-rope-form.trk hats 6 39e84b7f
+patches/echo-first/wet-rope-form.trk bass 6 b7281c73
+patches/echo-first/wet-rope-form.trk tap 3 99beb834
+patches/echo-first/wet-rope-form.trk ropes 3 9c4c8138
+patches/echo-first/wet-rope-form.trk damp 8 5daaabfe
+patches/echo-first/wet-rope-form.trk tune 8 cad76f32
+patches/echo-first/wet-rope-form.trk throw 13 4bcd18de
+patches/echo-first/wet-rope-form.trk haze 5 4a899f36
+patches/echo-first/wet-rope-form.trk main 2 f39b09e5
+patches/echo-first/wet-rope.patch song: 5:03.871, 2512 rows
+patches/echo-first/wet-rope.patch form: 5:03.871, 157 rows
+patches/echo-first/wet-rope.trk kick 480 c746ab41
+patches/echo-first/wet-rope.trk hat 720 fd3b6e8a
+patches/echo-first/wet-rope.trk ohat 144 5bb851ed
+patches/echo-first/wet-rope.trk harm 88 ff2feebb
+patches/echo-first/wet-rope.trk root 88 a2d45a97
+patches/echo-first/wet-rope.trk clap 64 7c06e6a9
+patches/echo-first/wet-rope.trk bass 504 d99befdb
+patches/echo-first/wet-rope.trk tap 486 38b262fd
+patches/echo-first/wet-rope.trk scrape 114 3aabc3ca
+patches/echo-first/wet-rope.trk tune 108 5a7189dd
+patches/etudes/scale-steps.patch song: 0:48.000, 320 rows
+patches/etudes/scale-steps.trk tune 90 2dfef8fe
+patches/etudes/scale-steps.trk harm 54 21f29792
+patches/etudes/scale-steps.trk bass 45 b48622f7
+patches/fifth-mirror.patch score: loops 0:00.000..1:24.000, 42 rows
+patches/fifth-mirror.trk path 36 96d4d844
+patches/fifth-mirror.trk mix 7 5aaeef80
+patches/floor-plan/atrium-form.trk piano 5 873d70a4
+patches/floor-plan/atrium-form.trk str 6 80e43f23
+patches/floor-plan/atrium-form.trk cello 5 d9ded2f0
+patches/floor-plan/atrium-form.trk hall 4 0ab96fe8
+patches/floor-plan/atrium-form.trk main 2 f81f6a59
+patches/floor-plan/atrium.patch song: 3:00.000, 864 rows
+patches/floor-plan/atrium.patch form: 3:00.000, 54 rows
+patches/floor-plan/atrium.trk harm 51 14ca8a1b
+patches/floor-plan/atrium.trk lh 296 128c7b1e
+patches/floor-plan/atrium.trk rh 154 69fd1400
+patches/floor-plan/atrium.trk cello 52 26518bc3
+patches/floor-plan/atrium.trk ped 108 b27d5571
+patches/floor-plan/cistern-form.trk drips 5 96bc42b0
+patches/floor-plan/cistern-form.trk drone 5 e8e5bde4
+patches/floor-plan/cistern-form.trk bell 4 e1e3bf36
+patches/floor-plan/cistern-form.trk bowl 3 71698cfc
+patches/floor-plan/cistern-form.trk pad 4 c47db3da
+patches/floor-plan/cistern-form.trk dry 3 65ce80f9
+patches/floor-plan/cistern-form.trk freeze 3 9c40bca8
+patches/floor-plan/cistern-form.trk main 2 1e4420a8
+patches/floor-plan/cistern.patch song: 3:28.000, 832 rows
+patches/floor-plan/cistern.patch form: 3:28.000, 52 rows
+patches/floor-plan/cistern.trk bell 19 1ffcb7f5
+patches/floor-plan/cistern.trk bowl 116 1b4c9660
+patches/floor-plan/cistern.trk drone 10 5364f158
+patches/floor-plan/cistern.trk pad 7 abfc5885
+patches/floor-plan/cloakroom-form.trk drums 5 cf73a18d
+patches/floor-plan/cloakroom-form.trk bass 5 1cb0b4aa
+patches/floor-plan/cloakroom-form.trk ep 5 7c00f396
+patches/floor-plan/cloakroom-form.trk pluck 7 9cfc5e68
+patches/floor-plan/cloakroom-form.trk rim 6 7479a142
+patches/floor-plan/cloakroom-form.trk room 6 9f28dd45
+patches/floor-plan/cloakroom-form.trk main 2 d2ee878a
+patches/floor-plan/cloakroom.patch song: 2:54.545, 1024 rows
+patches/floor-plan/cloakroom.patch form: 2:54.545, 64 rows
+patches/floor-plan/cloakroom.trk kick 168 3f9d2b68
+patches/floor-plan/cloakroom.trk snare 144 e2f78c5c
+patches/floor-plan/cloakroom.trk hat 384 3fa4fab6
+patches/floor-plan/cloakroom.trk rim 256 fde0403c
+patches/floor-plan/cloakroom.trk ep 148 4489df9d
+patches/floor-plan/cloakroom.trk bass 176 2609f7d5
+patches/floor-plan/cloakroom.trk pluck 160 fa5869b5
+patches/floor-plan/corridor-form.trk drums 7 bf293280
+patches/floor-plan/corridor-form.trk bass 6 506da5b2
+patches/floor-plan/corridor-form.trk pluck 4 cc3b404e
+patches/floor-plan/corridor-form.trk seq 6 12f9bf18
+patches/floor-plan/corridor-form.trk organ 6 8460637c
+patches/floor-plan/corridor-form.trk lead 3 362c50c7
+patches/floor-plan/corridor-form.trk scut 6 69433f67
+patches/floor-plan/corridor-form.trk hall 6 c54d43a7
+patches/floor-plan/corridor-form.trk main 2 2359f20c
+patches/floor-plan/corridor.patch song: 3:00.000, 1536 rows
+patches/floor-plan/corridor.patch form: 3:00.000, 96 rows
+patches/floor-plan/corridor.trk kick 432 561a0ce2
+patches/floor-plan/corridor.trk snare 160 a3c42ee9
+patches/floor-plan/corridor.trk hat 648 0e013bf5
+patches/floor-plan/corridor.trk ohat 80 320761e0
+patches/floor-plan/corridor.trk harm 23 c82f9b82
+patches/floor-plan/corridor.trk bass 576 5fd3251b
+patches/floor-plan/corridor.trk pluck 528 879306b6
+patches/floor-plan/corridor.trk seq 896 e15f10f7
+patches/floor-plan/corridor.trk lead 29 a0f98ecb
+patches/floor-plan/front-door-form.trk piano 4 4dc3bd9c
+patches/floor-plan/front-door-form.trk pad 6 95191e5b
+patches/floor-plan/front-door-form.trk ep 4 e4e898ca
+patches/floor-plan/front-door-form.trk pluck 2 ca827f99
+patches/floor-plan/front-door-form.trk room 5 f654e03d
+patches/floor-plan/front-door-form.trk hall 3 3d96f834
+patches/floor-plan/front-door-form.trk wind 2 86602246
+patches/floor-plan/front-door-form.trk freeze 2 efae20f2
+patches/floor-plan/front-door-form.trk main 2 a24a1ed1
+patches/floor-plan/front-door.patch song: 2:40.000, 704 rows
+patches/floor-plan/front-door.patch form: 2:40.000, 44 rows
+patches/floor-plan/front-door.trk chords 40 3304ed60
+patches/floor-plan/front-door.trk mel 67 0a034ffc
+patches/floor-plan/front-door.trk ep 19 5e4dd00b
+patches/floor-plan/front-door.trk pluck 5 34489d29
+patches/floor-plan/front-door.trk ped 88 f4bb5645
+patches/floor-plan/glass-lift-form.trk drums 6 e0d91ee0
+patches/floor-plan/glass-lift-form.trk bass 8 ad0fcb55
+patches/floor-plan/glass-lift-form.trk pad 7 e0219e31
+patches/floor-plan/glass-lift-form.trk pcut 7 8c633788
+patches/floor-plan/glass-lift-form.trk arp 8 9b81b087
+patches/floor-plan/glass-lift-form.trk lead 7 109f9079
+patches/floor-plan/glass-lift-form.trk echo 7 90726c7b
+patches/floor-plan/glass-lift-form.trk gverb 6 0b77b63e
+patches/floor-plan/glass-lift-form.trk main 2 88eb6e84
+patches/floor-plan/glass-lift.patch song: 3:15.556, 1408 rows
+patches/floor-plan/glass-lift.patch form: 2:57.778, 80 rows
+patches/floor-plan/glass-lift.trk kick 240 84fb1d45
+patches/floor-plan/glass-lift.trk snare 131 2f5e4b6d
+patches/floor-plan/glass-lift.trk hat 536 7ea1100e
+patches/floor-plan/glass-lift.trk tom 9 8dfe3540
+patches/floor-plan/glass-lift.trk pad 90 45a42072
+patches/floor-plan/glass-lift.trk bass 528 9c586284
+patches/floor-plan/glass-lift.trk arp 1216 a6492be0
+patches/floor-plan/glass-lift.trk lead 216 9f3e4b07
+patches/floor-plan/plant-room-form.trk drums 7 1081cbde
+patches/floor-plan/plant-room-form.trk hats 7 0d0c579b
+patches/floor-plan/plant-room-form.trk pipes 6 4ec1f37a
+patches/floor-plan/plant-room-form.trk bass 5 2c1f3593
+patches/floor-plan/plant-room-form.trk bcut 5 81334626
+patches/floor-plan/plant-room-form.trk stab 5 5b8d2dc3
+patches/floor-plan/plant-room-form.trk steam 7 35be97fd
+patches/floor-plan/plant-room-form.trk rumb 6 0a19d899
+patches/floor-plan/plant-room-form.trk main 2 4f790a7c
+patches/floor-plan/plant-room.patch song: 3:01.818, 1600 rows
+patches/floor-plan/plant-room.patch form: 3:01.818, 100 rows
+patches/floor-plan/plant-room.trk kick 350 361f5af1
+patches/floor-plan/plant-room.trk clap 180 5d8ea35f
+patches/floor-plan/plant-room.trk hat 1152 fc8b8767
+patches/floor-plan/plant-room.trk ohat 336 873c4adb
+patches/floor-plan/plant-room.trk pipe1 421 0e5d593f
+patches/floor-plan/plant-room.trk pipe2 404 cdf4f259
+patches/floor-plan/plant-room.trk bass 480 06a7a6c3
+patches/floor-plan/plant-room.trk stab 54 6bc4671d
+patches/floor-plan/plant-room.trk steam 444 f55c08f9
+patches/floor-plan/stairwell-form.trk drums 8 1f8d6d18
+patches/floor-plan/stairwell-form.trk bass 6 4fcc0cd7
+patches/floor-plan/stairwell-form.trk stab 6 3cf73b71
+patches/floor-plan/stairwell-form.trk send 8 7ec5003d
+patches/floor-plan/stairwell-form.trk fb 9 edb834bd
+patches/floor-plan/stairwell-form.trk throw 5 8ed47d7d
+patches/floor-plan/stairwell-form.trk shk 6 5d36cb08
+patches/floor-plan/stairwell-form.trk verb 5 3670ec9a
+patches/floor-plan/stairwell-form.trk main 2 c5d4b1e6
+patches/floor-plan/stairwell.patch song: 2:58.983, 1408 rows
+patches/floor-plan/stairwell.patch form: 2:58.983, 88 rows
+patches/floor-plan/stairwell.trk kick 352 02130eb6
+patches/floor-plan/stairwell.trk hat 332 fdd30220
+patches/floor-plan/stairwell.trk rim 281 758e7da3
+patches/floor-plan/stairwell.trk stab 216 bac04c13
+patches/floor-plan/stairwell.trk bass 192 bf13a7c8
+patches/floor-plan/stairwell.trk throw 60 c94d24f3
+patches/floor-plan/stairwell.trk shk 768 8d7adba1
+patches/frisson/long-climb-form.trk near 6 ba54066a
+patches/frisson/long-climb-form.trk pulse 3 ea342b96
+patches/frisson/long-climb-form.trk big 4 cdf32b0a
+patches/frisson/long-climb-form.trk arp 7 a1d37c31
+patches/frisson/long-climb-form.trk sub 6 8600c672
+patches/frisson/long-climb.patch song: 2:17.600, 1376 rows
+patches/frisson/long-climb.patch form: 2:17.600, 344 rows
+patches/frisson/long-climb.trk harm 71 905b3c4e
+patches/frisson/long-climb.trk root 71 b76dc31f
+patches/frisson/long-climb.trk lead 49 3b2ed619
+patches/frisson/long-climb.trk high 223 7a91bb63
+patches/frisson/long-climb.trk kick 128 0f5a1e64
+patches/frisson/long-climb.trk hat 256 f0c9a68b
+patches/frisson/long-climb.trk snare 128 a2d6d663
+patches/frisson/long-climb.trk bass 256 77bf35fb
+patches/frisson/long-climb.trk stab 128 6051541a
+patches/frisson/long-climb.trk arp 513 5987937c
+patches/frisson/long-climb.trk low 16 86cb0093
+patches/frisson/long-climb.trk twin 14 fb9f1802
+patches/frisson/long-climb.trk crash 15 02078466
+patches/frisson/undertow-form.trk near 6 657decb8
+patches/frisson/undertow-form.trk pulse 3 ea342b96
+patches/frisson/undertow-form.trk big 3 58e76e6b
+patches/frisson/undertow-form.trk arp 6 e5eda446
+patches/frisson/undertow-form.trk sub 6 116d7736
+patches/frisson/undertow.patch song: 2:11.613, 1088 rows
+patches/frisson/undertow.patch form: 2:11.613, 272 rows
+patches/frisson/undertow.trk harm 65 fedb32f3
+patches/frisson/undertow.trk root 65 b3ea3b71
+patches/frisson/undertow.trk lead 53 24d0cd7b
+patches/frisson/undertow.trk high 26 e6d610cd
+patches/frisson/undertow.trk kick 80 7152c80e
+patches/frisson/undertow.trk hat 80 469fb1c0
+patches/frisson/undertow.trk clap 32 b688859b
+patches/frisson/undertow.trk bass 112 caf57ab8
+patches/frisson/undertow.trk stab 80 7aae9f6c
+patches/frisson/undertow.trk arp 385 65c23df6
+patches/frisson/undertow.trk low 40 1185887a
+patches/frisson/weight-form.trk near 6 657decb8
+patches/frisson/weight-form.trk pulse 3 ea342b96
+patches/frisson/weight-form.trk big 3 58e76e6b
+patches/frisson/weight-form.trk arp 6 e5eda446
+patches/frisson/weight-form.trk sub 6 116d7736
+patches/frisson/weight.patch song: 2:11.613, 1088 rows
+patches/frisson/weight.patch form: 2:11.613, 272 rows
+patches/frisson/weight.trk harm 65 f6c1aa85
+patches/frisson/weight.trk root 65 3e534b41
+patches/frisson/weight.trk lead 53 4903411f
+patches/frisson/weight.trk high 26 6bfb168b
+patches/frisson/weight.trk kick 80 7152c80e
+patches/frisson/weight.trk hat 80 469fb1c0
+patches/frisson/weight.trk clap 32 b688859b
+patches/frisson/weight.trk bass 112 dbc94f08
+patches/frisson/weight.trk stab 80 92f0866c
+patches/frisson/weight.trk arp 385 a85ad998
+patches/frisson/weight.trk low 40 3bd39731
+patches/ghost-notes/concrete-garden-form.trk drums 7 fbf1b8c8
+patches/ghost-notes/concrete-garden-form.trk tom 6 a7d79652
+patches/ghost-notes/concrete-garden-form.trk ep 6 4fd3e230
+patches/ghost-notes/concrete-garden-form.trk bass 6 ffab2b58
+patches/ghost-notes/concrete-garden-form.trk lead 5 ff8035ba
+patches/ghost-notes/concrete-garden-form.trk vox 5 1d99263c
+patches/ghost-notes/concrete-garden-form.trk crush 5 a26e2d3f
+patches/ghost-notes/concrete-garden-form.trk verb 6 772c4ee9
+patches/ghost-notes/concrete-garden-form.trk main 2 e0021562
+patches/ghost-notes/concrete-garden.patch song: 3:00.000, 1152 rows
+patches/ghost-notes/concrete-garden.patch form: 3:00.000, 72 rows
+patches/ghost-notes/concrete-garden.trk kick 264 09dbf5c8
+patches/ghost-notes/concrete-garden.trk snare 272 a0974487
+patches/ghost-notes/concrete-garden.trk hat 584 31f856c7
+patches/ghost-notes/concrete-garden.trk tom 540 54dc3330
+patches/ghost-notes/concrete-garden.trk ep 180 901ee5b7
+patches/ghost-notes/concrete-garden.trk bass 210 c6a416a5
+patches/ghost-notes/concrete-garden.trk lead 150 3af8c4bd
+patches/ghost-notes/concrete-garden.trk vox 38 8a6112b1
+patches/ghost-notes/glasshouse-form.trk drums 7 0c89d469
+patches/ghost-notes/glasshouse-form.trk bass 6 d58e8fd4
+patches/ghost-notes/glasshouse-form.trk stab 8 91f15d53
+patches/ghost-notes/glasshouse-form.trk scut 7 6af78e09
+patches/ghost-notes/glasshouse-form.trk vox 5 c9c5c8dd
+patches/ghost-notes/glasshouse-form.trk sweep 3 5f50b484
+patches/ghost-notes/glasshouse-form.trk verb 7 06c31c84
+patches/ghost-notes/glasshouse-form.trk main 2 2359f20c
+patches/ghost-notes/glasshouse.patch song: 2:54.545, 1536 rows
+patches/ghost-notes/glasshouse.patch form: 2:54.545, 96 rows
+patches/ghost-notes/glasshouse.trk kick 248 b855ecb7
+patches/ghost-notes/glasshouse.trk snare 300 f8142fbf
+patches/ghost-notes/glasshouse.trk hat 720 026670aa
+patches/ghost-notes/glasshouse.trk ohat 469 35be687a
+patches/ghost-notes/glasshouse.trk bass 404 bdfc718f
+patches/ghost-notes/glasshouse.trk stab 276 b92d35ef
+patches/ghost-notes/glasshouse.trk vox 276 107f96d0
+patches/ghost-notes/glasshouse.trk sweep 1 91d58e6d
+patches/ghost-notes/lantern-out-form.trk keys 1 4826cdad
+patches/ghost-notes/lantern-out-form.trk organ 6 7df6e223
+patches/ghost-notes/lantern-out-form.trk drive 5 92dbc62f
+patches/ghost-notes/lantern-out-form.trk cello 7 7fb3bec5
+patches/ghost-notes/lantern-out-form.trk tine 2 91b11f40
+patches/ghost-notes/lantern-out-form.trk kit 8 ba5e3f17
+patches/ghost-notes/lantern-out-form.trk vinyl 2 e8d3e269
+patches/ghost-notes/lantern-out-form.trk verb 4 6ab7bf99
+patches/ghost-notes/lantern-out-form.trk main 2 c25531b9
+patches/ghost-notes/lantern-out.patch song: 2:54.545, 768 rows
+patches/ghost-notes/lantern-out.patch form: 2:54.545, 48 rows
+patches/ghost-notes/lantern-out.trk mel 133 00438e9a
+patches/ghost-notes/lantern-out.trk keys 85 1d8ae2d9
+patches/ghost-notes/lantern-out.trk ped 96 8bbacfbf
+patches/ghost-notes/lantern-out.trk organ 32 2aaa73d6
+patches/ghost-notes/lantern-out.trk cello 43 88e9f924
+patches/ghost-notes/lantern-out.trk tine 4 f97a2e11
+patches/ghost-notes/lantern-out.trk brush 171 d00998b6
+patches/ghost-notes/lantern-out.trk rim 154 10f329d6
+patches/ghost-notes/lantern-out.trk kick 42 65ae9479
+patches/ghost-notes/murmuration-form.trk pad 4 e604dd02
+patches/ghost-notes/murmuration-form.trk pmor 4 101aa35b
+patches/ghost-notes/murmuration-form.trk drone 6 e231c045
+patches/ghost-notes/murmuration-form.trk str 4 17ab5690
+patches/ghost-notes/murmuration-form.trk bars 4 211cf6c0
+patches/ghost-notes/murmuration-form.trk bell 2 85fc2336
+patches/ghost-notes/murmuration-form.trk flock 4 0ec0e74a
+patches/ghost-notes/murmuration-form.trk dens 4 2c3d5b81
+patches/ghost-notes/murmuration-form.trk cloud 4 f50f3936
+patches/ghost-notes/murmuration-form.trk verb 4 320489bf
+patches/ghost-notes/murmuration-form.trk main 2 fe787276
+patches/ghost-notes/murmuration.patch song: 2:53.333, 832 rows
+patches/ghost-notes/murmuration.patch form: 2:53.333, 52 rows
+patches/ghost-notes/murmuration.trk pad 25 42a117e5
+patches/ghost-notes/murmuration.trk root 23 43108a1a
+patches/ghost-notes/murmuration.trk str 279 f50a5f7b
+patches/ghost-notes/murmuration.trk bar1 92 66871aa8
+patches/ghost-notes/murmuration.trk bar2 162 393a71f6
+patches/ghost-notes/murmuration.trk bell 10 ea18fa00
+patches/ghost-notes/murmuration.trk flock 6 f80d362a
+patches/ghost-notes/night-ferry-form.trk drums 5 1274fc3d
+patches/ghost-notes/night-ferry-form.trk hats 5 4ead4e84
+patches/ghost-notes/night-ferry-form.trk keys 6 fae32a89
+patches/ghost-notes/night-ferry-form.trk pad 6 1c3581e7
+patches/ghost-notes/night-ferry-form.trk pcut 7 e8f68399
+patches/ghost-notes/night-ferry-form.trk bass 5 a5d7f9d8
+patches/ghost-notes/night-ferry-form.trk bcut 7 a1feab55
+patches/ghost-notes/night-ferry-form.trk lead 5 3c3832a4
+patches/ghost-notes/night-ferry-form.trk rain 6 809f70f9
+patches/ghost-notes/night-ferry-form.trk verb 6 3f4c6aef
+patches/ghost-notes/night-ferry-form.trk main 2 5ba75a5e
+patches/ghost-notes/night-ferry.patch song: 2:58.605, 2048 rows
+patches/ghost-notes/night-ferry.patch form: 2:58.605, 128 rows
+patches/ghost-notes/night-ferry.trk kick 245 02f9a605
+patches/ghost-notes/night-ferry.trk snare 540 fb99b9d9
+patches/ghost-notes/night-ferry.trk hat 1056 03674373
+patches/ghost-notes/night-ferry.trk ride 1024 ed8bea2e
+patches/ghost-notes/night-ferry.trk keys 224 42f5c7db
+patches/ghost-notes/night-ferry.trk pad 80 b1408c87
+patches/ghost-notes/night-ferry.trk bass 258 f99c8c89
+patches/ghost-notes/night-ferry.trk lead 164 a3fab7e9
+patches/ghost-notes/paper-lanterns-form.trk kit 6 f1ef07fc
+patches/ghost-notes/paper-lanterns-form.trk ghost 6 9e096209
+patches/ghost-notes/paper-lanterns-form.trk keys 5 b456689a
+patches/ghost-notes/paper-lanterns-form.trk pad 7 8a3999d9
+patches/ghost-notes/paper-lanterns-form.trk pcut 6 a8a9dece
+patches/ghost-notes/paper-lanterns-form.trk bass 7 3f98440b
+patches/ghost-notes/paper-lanterns-form.trk lead 5 fe64105a
+patches/ghost-notes/paper-lanterns-form.trk vinyl 7 4e0b5baf
+patches/ghost-notes/paper-lanterns-form.trk verb 6 04b12859
+patches/ghost-notes/paper-lanterns-form.trk wow 6 7958496c
+patches/ghost-notes/paper-lanterns-form.trk main 2 1587aa62
+patches/ghost-notes/paper-lanterns.patch song: 2:58.605, 1024 rows
+patches/ghost-notes/paper-lanterns.patch form: 2:58.605, 64 rows
+patches/ghost-notes/paper-lanterns.trk kk 96 2bed1202
+patches/ghost-notes/paper-lanterns.trk kit 568 de8adcf4
+patches/ghost-notes/paper-lanterns.trk rim 329 bbfeef8f
+patches/ghost-notes/paper-lanterns.trk shk 538 43183791
+patches/ghost-notes/paper-lanterns.trk keys 210 ad0945c6
+patches/ghost-notes/paper-lanterns.trk pad 64 0e5e69c0
+patches/ghost-notes/paper-lanterns.trk bass 234 96fd78b6
+patches/ghost-notes/paper-lanterns.trk lead 120 6b83a971
+patches/ghost-notes/switchyard-form.trk kick 4 1a0afb7f
+patches/ghost-notes/switchyard-form.trk perc 8 0a6c67d8
+patches/ghost-notes/switchyard-form.trk bass 8 194ac277
+patches/ghost-notes/switchyard-form.trk bcut 7 b47db3fb
+patches/ghost-notes/switchyard-form.trk stab 5 5049c556
+patches/ghost-notes/switchyard-form.trk scut 5 f84f52df
+patches/ghost-notes/switchyard-form.trk blp 5 d981d3c7
+patches/ghost-notes/switchyard-form.trk echo 6 fcf2b7cf
+patches/ghost-notes/switchyard-form.trk rise 3 31ea6d47
+patches/ghost-notes/switchyard-form.trk verb 6 d085eb27
+patches/ghost-notes/switchyard-form.trk main 2 c5d4b1e6
+patches/ghost-notes/switchyard.patch song: 2:50.323, 1408 rows
+patches/ghost-notes/switchyard.patch form: 2:50.323, 88 rows
+patches/ghost-notes/switchyard.trk kick 336 4d75055b
+patches/ghost-notes/switchyard.trk perc 576 8ffafc7d
+patches/ghost-notes/switchyard.trk clap 120 134e16f6
+patches/ghost-notes/switchyard.trk ohat 256 d81e137f
+patches/ghost-notes/switchyard.trk bass 745 3a377194
+patches/ghost-notes/switchyard.trk stab 182 05d52a30
+patches/ghost-notes/switchyard.trk blp 460 c3193506
+patches/ghost-notes/switchyard.trk fmb 438 7eb3cc88
+patches/ghost-notes/switchyard.trk rise 1 1dfabd98
+patches/ghost-notes/tin-orchestra-form.trk bpm 6 2f141987
+patches/ghost-notes/tin-orchestra-form.trk saron 7 175c3641
+patches/ghost-notes/tin-orchestra-form.trk kenong 4 500f3116
+patches/ghost-notes/tin-orchestra-form.trk bonang 7 a05cffe7
+patches/ghost-notes/tin-orchestra-form.trk bright 6 0c6473d1
+patches/ghost-notes/tin-orchestra-form.trk kick 5 a2a82015
+patches/ghost-notes/tin-orchestra-form.trk drone 5 a0b2a755
+patches/ghost-notes/tin-orchestra-form.trk verb 8 aef7bd68
+patches/ghost-notes/tin-orchestra-form.trk main 1 9049f6a6
+patches/ghost-notes/tin-orchestra.patch form: 2:30.555, 56 rows
+patches/ghost-notes/tin-orchestra.patch song: 2:30.555, 896 rows
+patches/ghost-notes/tin-orchestra.trk saron 224 81391d02
+patches/ghost-notes/tin-orchestra.trk kenong 56 eb2edbcd
+patches/ghost-notes/tin-orchestra.trk gong 14 154c9019
+patches/ghost-notes/tin-orchestra.trk polos 416 e725607f
+patches/ghost-notes/tin-orchestra.trk sangsih 256 dd5869e9
+patches/ghost-notes/tin-orchestra.trk kick 36 2d7010d6
+patches/ghost-notes/tin-orchestra.trk shk 292 88492164
+patches/guitar/chug.patch trk: 0:13.714, 128 rows
+patches/guitar/chug.trk s6 72 a74b8c7d
+patches/guitar/chug.trk s5 72 ffcc268f
+patches/guitar/chug.trk s4 20 78b9a98c
+patches/guitar/fireside-steel.patch trk: 1:02.857, 352 rows
+patches/guitar/fireside.patch trk: 1:02.857, 352 rows
+patches/guitar/fireside.trk s6 9 9f5dea32
+patches/guitar/fireside.trk s5 28 1cfb4792
+patches/guitar/fireside.trk s4 61 28b3e4b7
+patches/guitar/fireside.trk s3 85 86f34d25
+patches/guitar/fireside.trk s2 76 4763a7b1
+patches/guitar/fireside.trk s1 61 cc9537f0
+patches/guitar/lead.patch trk: 0:13.714, 128 rows
+patches/guitar/lead.patch solo: 0:13.714, 128 rows
+patches/guitar/lead.trk lead 50 d328ed3e
+patches/headless/alias-form.trk pad 6 bac8f1be
+patches/headless/alias-form.trk bass 6 3eb9b57a
+patches/headless/alias-form.trk drums 6 239e204d
+patches/headless/alias-form.trk lead 4 923f4b73
+patches/headless/alias-form.trk stab 5 81895bbb
+patches/headless/alias-form.trk crush 3 17cb2d00
+patches/headless/alias-form.trk verb 6 7c57740f
+patches/headless/alias-form.trk main 1 9049f6a6
+patches/headless/alias.patch song: 2:51.429, 1920 rows
+patches/headless/alias.patch form: 2:51.429, 120 rows
+patches/headless/alias.trk kick 208 1b8eb8d0
+patches/headless/alias.trk snare 368 97a6d8e2
+patches/headless/alias.trk hat 576 76c1d16e
+patches/headless/alias.trk harm 60 7f23eaa1
+patches/headless/alias.trk bass 240 adc67cb3
+patches/headless/alias.trk lead 66 4115957a
+patches/headless/alias.trk stab 120 248297fe
+patches/headless/alias.trk ride 384 a15a8fcb
+patches/headless/fm2-for-hammers-form.trk piano 6 167154f3
+patches/headless/fm2-for-hammers-form.trk bell 6 fd067f9a
+patches/headless/fm2-for-hammers-form.trk pad 6 b5349cd8
+patches/headless/fm2-for-hammers-form.trk verb 6 e2fa78b8
+patches/headless/fm2-for-hammers-form.trk main 1 9049f6a6
+patches/headless/fm2-for-hammers.patch song: 2:56.842, 896 rows
+patches/headless/fm2-for-hammers.patch form: 2:56.842, 56 rows
+patches/headless/fm2-for-hammers.trk harm 55 c43ba1fc
+patches/headless/fm2-for-hammers.trk lh 397 5a2ac86e
+patches/headless/fm2-for-hammers.trk mel 113 bf83ac9b
+patches/headless/fm2-for-hammers.trk bell 61 ba30f5b4
+patches/headless/fm2-for-hammers.trk ped 110 10c49b34
+patches/headless/fm2-for-hammers.trk pgate 51 7597a0a4
+patches/headless/init-saw-form.trk bare 3 4416e4d8
+patches/headless/init-saw-form.trk grown 6 16526928
+patches/headless/init-saw-form.trk cut 6 a9456d2a
+patches/headless/init-saw-form.trk pad 8 ea9c0aad
+patches/headless/init-saw-form.trk drone 7 d85c0eb9
+patches/headless/init-saw-form.trk bass 5 e8e43ed7
+patches/headless/init-saw-form.trk drums 5 67895505
+patches/headless/init-saw-form.trk lead 3 9c40210e
+patches/headless/init-saw-form.trk verb 8 5eb6007f
+patches/headless/init-saw-form.trk main 1 9049f6a6
+patches/headless/init-saw.patch song: 2:50.000, 1088 rows
+patches/headless/init-saw.patch form: 2:50.000, 68 rows
+patches/headless/init-saw.trk kick 100 f7165b0e
+patches/headless/init-saw.trk hat 290 5651f4e5
+patches/headless/init-saw.trk harm 33 e714e771
+patches/headless/init-saw.trk bass 256 eeef5bd1
+patches/headless/init-saw.trk arp 1040 b12f0b7e
+patches/headless/init-saw.trk lead 22 dd12f175
+patches/headless/init-saw.trk rim 68 b326de98
+patches/headless/sine-finally-form.trk piano 5 ee7d001e
+patches/headless/sine-finally-form.trk keys 4 eed1408a
+patches/headless/sine-finally-form.trk sine 3 a096b121
+patches/headless/sine-finally-form.trk last 2 2b72c932
+patches/headless/sine-finally-form.trk verb 4 a302786b
+patches/headless/sine-finally-form.trk main 1 9049f6a6
+patches/headless/sine-finally.patch song: 2:10.909, 576 rows
+patches/headless/sine-finally.patch form: 2:10.909, 36 rows
+patches/headless/sine-finally.trk harm 33 bf3d7462
+patches/headless/sine-finally.trk lh 102 7df5561d
+patches/headless/sine-finally.trk mel 57 bbf6425b
+patches/headless/sine-finally.trk sine 13 988bf097
+patches/headless/sine-finally.trk ped 66 90831e8a
+patches/headless/sine-finally.trk kgate 33 78424962
+patches/headless/sine-finally.trk last 1 9b760e11
+patches/headless/twist-form.trk cut 7 eaf3f539
+patches/headless/twist-form.trk res 7 1dee4b70
+patches/headless/twist-form.trk drive 6 84781338
+patches/headless/twist-form.trk acid 5 35c59319
+patches/headless/twist-form.trk drums 6 737b77f5
+patches/headless/twist-form.trk talk 5 8f08de6e
+patches/headless/twist-form.trk verb 5 60401393
+patches/headless/twist-form.trk main 1 9049f6a6
+patches/headless/twist.patch song: 3:00.000, 1536 rows
+patches/headless/twist.patch form: 3:00.000, 96 rows
+patches/headless/twist.trk kick 351 af77967c
+patches/headless/twist.trk clap 160 9d037dd9
+patches/headless/twist.trk hat 828 5ef2c7dc
+patches/headless/twist.trk ohat 144 dced4de6
+patches/headless/twist.trk acid 1152 43559781
+patches/headless/twist.trk talk 28 c871c4dd
+patches/headless/two-strings-stiff-form.trk a 6 8fa9bb37
+patches/headless/two-strings-stiff-form.trk b 7 f997041d
+patches/headless/two-strings-stiff-form.trk c 6 b4adca6f
+patches/headless/two-strings-stiff-form.trk mallet 6 f5f4a05a
+patches/headless/two-strings-stiff-form.trk stiff 4 c93d1cb5
+patches/headless/two-strings-stiff-form.trk drone 5 c3a0d9c1
+patches/headless/two-strings-stiff-form.trk main 1 9049f6a6
+patches/headless/two-strings-stiff-form.trk motif 4 f4b6f103
+patches/headless/two-strings-stiff.patch form: 3:00.000, 72 rows
+patches/headless/wavetable-weather-form.trk stab 6 3727cd1c
+patches/headless/wavetable-weather-form.trk cut 7 75ee2cbf
+patches/headless/wavetable-weather-form.trk morph 6 3d1c0968
+patches/headless/wavetable-weather-form.trk echo 6 f6ec9f18
+patches/headless/wavetable-weather-form.trk sub 6 6cd28ca8
+patches/headless/wavetable-weather-form.trk drums 6 2dde4266
+patches/headless/wavetable-weather-form.trk wx 7 43334d69
+patches/headless/wavetable-weather-form.trk motif 5 257ac2d1
+patches/headless/wavetable-weather-form.trk main 2 570ba71a
+patches/headless/wavetable-weather.patch song: 3:15.254, 1536 rows
+patches/headless/wavetable-weather.patch form: 3:15.254, 96 rows
+patches/headless/wavetable-weather.trk kick 288 61fd1221
+patches/headless/wavetable-weather.trk hat 360 96cdedab
+patches/headless/wavetable-weather.trk ghost 216 d387e8d0
+patches/headless/wavetable-weather.trk rim 60 53170544
+patches/headless/wavetable-weather.trk harm 17 5fbf7c3d
+patches/headless/wavetable-weather.trk stab 230 64ba7cd0
+patches/headless/wavetable-weather.trk sub 216 3b50cd1d
+patches/headless/wavetable-weather.trk motif 72 d663e770
+patches/headless/window-form.trk pad 4 d1dfe526
+patches/headless/window-form.trk glint 5 5ed0692a
+patches/headless/window-form.trk motif 5 9df328ee
+patches/headless/window-form.trk freeze 2 b18104ac
+patches/headless/window-form.trk morph 4 ffcdb441
+patches/headless/window-form.trk cloud 3 6743d790
+patches/headless/window-form.trk main 1 9049f6a6
+patches/headless/window.patch song: 3:04.000, 184 rows
+patches/headless/window.patch form: 3:04.000, 46 rows
+patches/headless/window.trk harm 21 7bf34868
+patches/headless/window.trk motif 10 df402fb9
+patches/kits/ambient.patch song: 0:54.857, 256 rows
+patches/kits/ambient.trk harm 16 ff1ad2cd
+patches/kits/ambient.trk root 16 26a62e1f
+patches/kits/ambient.trk kick 16 a4d71905
+patches/kits/ambient.trk snare 12 ca1a1c09
+patches/kits/ambient.trk hat 32 5e7eae71
+patches/kits/ambient.trk perc 24 68e51dfa
+patches/kits/ambient.trk bass 16 499df545
+patches/kits/ambient.trk lead 12 f29e74da
+patches/kits/ambient.trk c1 4 90a9613b
+patches/kits/ambient.trk c2 4 64b3555e
+patches/kits/ambient.trk c3 4 88b7133a
+patches/kits/ambient.trk c4 4 7990adff
+patches/kits/deep-house.patch song: 0:31.475, 256 rows
+patches/kits/deep-house.trk harm 16 6a09e111
+patches/kits/deep-house.trk root 16 446c088b
+patches/kits/deep-house.trk kick 64 15b52527
+patches/kits/deep-house.trk snare 24 007e12b5
+patches/kits/deep-house.trk hat 64 86a44ef2
+patches/kits/deep-house.trk perc 48 556a1f61
+patches/kits/deep-house.trk bass 80 7f557cbe
+patches/kits/deep-house.trk lead 20 b59bc700
+patches/kits/deep-house.trk c1 16 305f0b29
+patches/kits/deep-house.trk c2 12 3916b638
+patches/kits/deep-house.trk c3 12 72626b7b
+patches/kits/deep-house.trk c4 4 3a4a6f8b
+patches/kits/drum-and-bass.patch song: 0:22.069, 256 rows
+patches/kits/drum-and-bass.trk harm 16 f00dc3e5
+patches/kits/drum-and-bass.trk root 16 25c6e997
+patches/kits/drum-and-bass.trk kick 32 f95d5cab
+patches/kits/drum-and-bass.trk snare 60 12b3791b
+patches/kits/drum-and-bass.trk hat 144 048ffa8a
+patches/kits/drum-and-bass.trk perc 48 c5f72377
+patches/kits/drum-and-bass.trk bass 48 6749f6a1
+patches/kits/drum-and-bass.trk lead 14 c1d25d11
+patches/kits/drum-and-bass.trk c1 12 f1cb21d4
+patches/kits/drum-and-bass.trk c2 4 4381c7e5
+patches/kits/drum-and-bass.trk c3 8 a2649431
+patches/kits/drum-and-bass.trk c4 12 bbeb291f
+patches/kits/dub-techno.patch song: 0:31.475, 256 rows
+patches/kits/dub-techno.trk harm 16 0c05666d
+patches/kits/dub-techno.trk root 16 c92092bd
+patches/kits/dub-techno.trk kick 64 15b52527
+patches/kits/dub-techno.trk snare 24 5104d922
+patches/kits/dub-techno.trk hat 80 69badd74
+patches/kits/dub-techno.trk perc 24 e6037bd1
+patches/kits/dub-techno.trk bass 48 534672c7
+patches/kits/dub-techno.trk lead 10 0d8d642b
+patches/kits/dub-techno.trk c1 8 9dc09001
+patches/kits/dub-techno.trk c2 4 a65900e6
+patches/kits/dub-techno.trk c3 8 7ab4f355
+patches/kits/dub-techno.trk c4 4 68f4985a
+patches/kits/funk-and-disco.patch song: 0:33.684, 256 rows
+patches/kits/funk-and-disco.trk harm 16 db8b8347
+patches/kits/funk-and-disco.trk root 16 84498145
+patches/kits/funk-and-disco.trk kick 64 15b52527
+patches/kits/funk-and-disco.trk snare 48 6593dce3
+patches/kits/funk-and-disco.trk hat 144 6e1993ce
+patches/kits/funk-and-disco.trk perc 24 c23ca1fb
+patches/kits/funk-and-disco.trk bass 144 11ecef8d
+patches/kits/funk-and-disco.trk lead 32 a3b98422
+patches/kits/funk-and-disco.trk c1 28 ce0c4177
+patches/kits/funk-and-disco.trk c2 40 5ef37a27
+patches/kits/funk-and-disco.trk c3 12 88b2ad3c
+patches/kits/funk-and-disco.trk c4 16 b4a646b9
+patches/kits/lo-fi.patch song: 0:46.829, 256 rows
+patches/kits/lo-fi.trk harm 16 9fac73d1
+patches/kits/lo-fi.trk root 16 3ca00dff
+patches/kits/lo-fi.trk kick 48 a033a9c3
+patches/kits/lo-fi.trk snare 36 d3867e7d
+patches/kits/lo-fi.trk hat 128 b6b558ca
+patches/kits/lo-fi.trk perc 24 6c75f254
+patches/kits/lo-fi.trk bass 64 d19281da
+patches/kits/lo-fi.trk lead 20 27e866f9
+patches/kits/lo-fi.trk c1 12 2a844279
+patches/kits/lo-fi.trk c2 12 20a25690
+patches/kits/lo-fi.trk c3 16 ae7555d4
+patches/kits/lo-fi.trk c4 8 6bd6f478
+patches/kits/rave.patch song: 0:26.483, 256 rows
+patches/kits/rave.trk harm 16 62e04eff
+patches/kits/rave.trk root 16 fff756d5
+patches/kits/rave.trk kick 80 2763091b
+patches/kits/rave.trk snare 60 c9b83d17
+patches/kits/rave.trk hat 64 86a44ef2
+patches/kits/rave.trk perc 144 40336233
+patches/kits/rave.trk bass 96 0dd1d7de
+patches/kits/rave.trk lead 80 0fa12132
+patches/kits/rave.trk c1 20 8d786715
+patches/kits/rave.trk c2 12 0347d154
+patches/kits/rave.trk c3 12 c100e6f7
+patches/kits/rave.trk c4 32 5a082ab2
+patches/kits/rock-and-metal.patch song: 0:29.091, 256 rows
+patches/kits/rock-and-metal.trk harm 16 245fa5c3
+patches/kits/rock-and-metal.trk root 16 d200932f
+patches/kits/rock-and-metal.trk kick 60 c3cb0158
+patches/kits/rock-and-metal.trk snare 36 c1fa87b2
+patches/kits/rock-and-metal.trk hat 128 0298a684
+patches/kits/rock-and-metal.trk perc 6 7016b230
+patches/kits/rock-and-metal.trk bass 128 5a40a912
+patches/kits/rock-and-metal.trk lead 28 49947dd9
+patches/kits/rock-and-metal.trk c1 88 fa43fd0b
+patches/kits/rock-and-metal.trk c2 24 073d76a3
+patches/kits/rock-and-metal.trk c3 8 cc7ecb31
+patches/kits/rock-and-metal.trk c4 12 67ce1801
+patches/kits/synthwave.patch song: 0:38.400, 256 rows
+patches/kits/synthwave.trk harm 16 3465d79f
+patches/kits/synthwave.trk root 16 6911078d
+patches/kits/synthwave.trk kick 32 e2a20dd9
+patches/kits/synthwave.trk snare 24 668804d5
+patches/kits/synthwave.trk hat 128 a7b11656
+patches/kits/synthwave.trk perc 36 8cb68db0
+patches/kits/synthwave.trk bass 128 bf4628e8
+patches/kits/synthwave.trk lead 22 09d5abc3
+patches/kits/synthwave.trk c1 12 f6f85a80
+patches/kits/synthwave.trk c2 4 dad65b77
+patches/kits/synthwave.trk c3 16 24adb07c
+patches/kits/synthwave.trk c4 32 979344a1
+patches/kits/trance.patch song: 0:27.826, 256 rows
+patches/kits/trance.trk harm 16 228e93ad
+patches/kits/trance.trk root 16 138db097
+patches/kits/trance.trk kick 64 15b52527
+patches/kits/trance.trk snare 24 668804d5
+patches/kits/trance.trk hat 64 86a44ef2
+patches/kits/trance.trk perc 192 e46801a1
+patches/kits/trance.trk bass 128 6775981d
+patches/kits/trance.trk lead 36 f7b78c57
+patches/kits/trance.trk c1 24 82d27cfb
+patches/kits/trance.trk c2 40 13babaeb
+patches/kits/trance.trk c3 48 2ae71f0f
+patches/kits/trance.trk c4 4 9508482b
+patches/mainstage-form.trk bass 15 5c705a48
+patches/mainstage-form.trk hats 15 ebb5ee7d
+patches/mainstage-form.trk arp 14 3a9d4f44
+patches/mainstage-form.trk pad 13 18bc0b22
+patches/mainstage-form.trk lead 5 af1bd627
+patches/mainstage-form.trk perc 10 b7ea81f2
+patches/mainstage-form.trk rise 7 7e4876e1
+patches/mainstage-form.trk main 4 6624e942
+patches/mainstage-trk.patch song: 4:00.000, 2048 rows
+patches/mainstage-trk.patch form: 4:00.000, 32 rows
+patches/mainstage.trk kick 208 bd8cccdf
+patches/mainstage.trk clap 104 5cd0da25
+patches/mainstage.trk chop 1280 1cb706ad
+patches/mainstage.trk hook 448 70fced55
+patches/mainstage.trk harm 128 8951fba5
+patches/mainstage.trk fx 2 c4517bc2
+patches/other-staircase.patch score: 1:12.000, 30 rows
+patches/other-staircase.trk edit 21 8539b337
+patches/other-staircase.trk mix 22 dea3cd3a
+patches/piano/keyboard.patch song: 1:00.000, 240 rows
+patches/piano/keyboard.trk keys 27 409659aa
+patches/piano/keyboard.trk ped 2 a4220051
+patches/piano/nocturne.patch song: 1:00.000, 288 rows
+patches/piano/nocturne.trk mel 72 1b45ecf2
+patches/piano/nocturne.trk lh 95 8cbd8d16
+patches/piano/nocturne.trk ch1 4 f3b7cd6f
+patches/piano/nocturne.trk ch2 3 4be0a133
+patches/piano/nocturne.trk ped 22 6ec4e0c2
+patches/riffs/engine-room-form.trk kit 5 3dae13ac
+patches/riffs/engine-room-form.trk ghost 5 289f7fdf
+patches/riffs/engine-room-form.trk chord 6 e2a6cb52
+patches/riffs/engine-room-form.trk ccut 6 b37d52cc
+patches/riffs/engine-room-form.trk bass 6 ecf78be5
+patches/riffs/engine-room-form.trk lead 4 e7381ce4
+patches/riffs/engine-room-form.trk hiss 5 339b36bb
+patches/riffs/engine-room-form.trk verb 5 4903245b
+patches/riffs/engine-room-form.trk main 2 d6132704
+patches/riffs/engine-room.patch song: 2:17.143, 896 rows
+patches/riffs/engine-room.patch form: 2:17.143, 56 rows
+patches/riffs/engine-room.trk kk 114 32d9cc8a
+patches/riffs/engine-room.trk kit 474 cefcc4bf
+patches/riffs/engine-room.trk ghost 609 3d0b339c
+patches/riffs/engine-room.trk chord 127 8b496cf1
+patches/riffs/engine-room.trk bass 160 92d6194d
+patches/riffs/engine-room.trk lead 57 1b849936
+patches/riffs/locks-form.trk bcut 6 d34fde0d
+patches/riffs/locks-form.trk bass 6 6bcec45c
+patches/riffs/locks-form.trk pad 6 564cfd6b
+patches/riffs/locks-form.trk pcut 6 64225923
+patches/riffs/locks-form.trk pluck 6 e9482ecf
+patches/riffs/locks-form.trk kick 6 e2d878b6
+patches/riffs/locks-form.trk top 6 8de7cf9a
+patches/riffs/locks-form.trk perc 5 53d7d5ae
+patches/riffs/locks-form.trk dust 6 b2fbb509
+patches/riffs/locks-form.trk verb 5 017873cd
+patches/riffs/locks-form.trk main 2 e0021562
+patches/riffs/locks-native.patch song: 2:19.355, 1152 rows
+patches/riffs/locks-native.patch form: 2:19.355, 72 rows
+patches/riffs/locks.patch song: 2:19.355, 1152 rows
+patches/riffs/locks.patch form: 2:19.355, 72 rows
+patches/riffs/locks.trk kick 224 68cd4256
+patches/riffs/locks.trk clap 106 591b7265
+patches/riffs/locks.trk hat 1008 337fa9f2
+patches/riffs/locks.trk ohat 128 9c475ff3
+patches/riffs/locks.trk rim 384 56266bb6
+patches/riffs/locks.trk shaker 1152 94cf76ab
+patches/riffs/locks.trk pad 53 50f19930
+patches/riffs/locks.trk bass 816 96600837
+patches/riffs/locks.trk pluck 312 b4edd606
+patches/skylight/1-opening-hour-form.trk drums 5 2d90e587
+patches/skylight/1-opening-hour-form.trk bass 5 1b124ece
+patches/skylight/1-opening-hour-form.trk keys 10 72897c4b
+patches/skylight/1-opening-hour-form.trk cut 9 67e17229
+patches/skylight/1-opening-hour-form.trk lead 6 e8158488
+patches/skylight/1-opening-hour-form.trk bells 10 f7dd3c02
+patches/skylight/1-opening-hour-form.trk fount 9 2ca3f787
+patches/skylight/1-opening-hour-form.trk verb 7 d606a0a1
+patches/skylight/1-opening-hour-form.trk main 2 763c899e
+patches/skylight/1-opening-hour-form.trk pa 1 932eedd9
+patches/skylight/1-opening-hour-form.trk walk 1 71cb9f96
+patches/skylight/1-opening-hour.patch song: 2:45.000, 1056 rows
+patches/skylight/1-opening-hour.patch form: 2:55.000, 70 rows
+patches/skylight/1-opening-hour.trk kick 240 73ee63f7
+patches/skylight/1-opening-hour.trk snare 112 5f5f14b7
+patches/skylight/1-opening-hour.trk hat 496 22ff17f1
+patches/skylight/1-opening-hour.trk keys 65 1aaf00eb
+patches/skylight/1-opening-hour.trk root 65 f04f8286
+patches/skylight/1-opening-hour.trk bass 332 5473a164
+patches/skylight/1-opening-hour.trk lead 80 c7e346be
+patches/skylight/1-opening-hour.trk bell 260 65515400
+patches/skylight/2-food-court-form.trk drums 5 08c6fd05
+patches/skylight/2-food-court-form.trk hats 5 6a6c3877
+patches/skylight/2-food-court-form.trk bass 6 d85952cf
+patches/skylight/2-food-court-form.trk keys 7 eaf5e123
+patches/skylight/2-food-court-form.trk clav 7 f88efb26
+patches/skylight/2-food-court-form.trk chops 6 8cb8a991
+patches/skylight/2-food-court-form.trk verb 9 e8e3764d
+patches/skylight/2-food-court-form.trk main 2 c019427b
+patches/skylight/2-food-court-form.trk tape 3 7c0f4af7
+patches/skylight/2-food-court-form.trk pa 1 6c944bc5
+patches/skylight/2-food-court-form.trk teen 1 7a43f45d
+patches/skylight/2-food-court.patch song: 3:05.455, 1088 rows
+patches/skylight/2-food-court.patch form: 3:16.364, 72 rows
+patches/skylight/2-food-court.trk kick 224 5f261bec
+patches/skylight/2-food-court.trk clap 183 71185ddd
+patches/skylight/2-food-court.trk hat 964 fcfe2b91
+patches/skylight/2-food-court.trk keys 68 8f41a00d
+patches/skylight/2-food-court.trk clav 336 a0b91cb6
+patches/skylight/2-food-court.trk bass 384 009de357
+patches/skylight/2-food-court.trk chop 298 bd95fd3f
+patches/skylight/3-atrium-form.trk drums 5 fad1d88c
+patches/skylight/3-atrium-form.trk bass 6 3d7e9d9f
+patches/skylight/3-atrium-form.trk keys 7 de3d8342
+patches/skylight/3-atrium-form.trk cut 6 a338ab69
+patches/skylight/3-atrium-form.trk lead 5 143436b2
+patches/skylight/3-atrium-form.trk verb 6 45a029bd
+patches/skylight/3-atrium-form.trk rain 7 5fbded7a
+patches/skylight/3-atrium-form.trk main 2 8114a592
+patches/skylight/3-atrium-form.trk stop 2 a58013c4
+patches/skylight/3-atrium-form.trk haze 8 933b1ce5
+patches/skylight/3-atrium-form.trk wxa 1 e2dc84ba
+patches/skylight/3-atrium-form.trk wxb 1 4df2f150
+patches/skylight/3-atrium.patch song: 3:20.000, 960 rows
+patches/skylight/3-atrium.patch form: 3:33.333, 64 rows
+patches/skylight/3-atrium.trk kick 81 c012793f
+patches/skylight/3-atrium.trk snare 42 444b5115
+patches/skylight/3-atrium.trk hat 360 a614fa43
+patches/skylight/3-atrium.trk keys 74 2aab94e0
+patches/skylight/3-atrium.trk bass 128 582e2bba
+patches/skylight/3-atrium.trk lead 61 1bb8abd9
+patches/skylight/4-escalator-form.trk drums 4 7f6f9f52
+patches/skylight/4-escalator-form.trk bass 4 722571e2
+patches/skylight/4-escalator-form.trk keys 4 daaaa6d0
+patches/skylight/4-escalator-form.trk cut 4 8f88998b
+patches/skylight/4-escalator-form.trk lead 3 78e907bb
+patches/skylight/4-escalator-form.trk haze 4 199dd299
+patches/skylight/4-escalator-form.trk esc 9 85cb5d75
+patches/skylight/4-escalator-form.trk verb 5 da62e182
+patches/skylight/4-escalator-form.trk rain 6 b3cf0b71
+patches/skylight/4-escalator-form.trk main 2 d6132704
+patches/skylight/4-escalator-form.trk pa 1 932eedd9
+patches/skylight/4-escalator-form.trk iv1 1 6754cbcc
+patches/skylight/4-escalator-form.trk iv2 1 b6b47b34
+patches/skylight/4-escalator-form.trk thunk 5 17b8b8ff
+patches/skylight/4-escalator.patch song: 3:30.000, 896 rows
+patches/skylight/4-escalator.patch form: 3:37.500, 58 rows
+patches/skylight/4-escalator.trk kick 88 ce20b7ad
+patches/skylight/4-escalator.trk rim 88 8ece3d2e
+patches/skylight/4-escalator.trk hat 160 00242ec9
+patches/skylight/4-escalator.trk keys 56 43c6bc56
+patches/skylight/4-escalator.trk bass 84 a25e4c6e
+patches/skylight/4-escalator.trk lead 45 5c64fe02
+patches/skylight/5-security-office-form.trk drone 2 2d9c00d0
+patches/skylight/5-security-office-form.trk freeze 5 69b82777
+patches/skylight/5-security-office-form.trk pasec 1 446daaed
+patches/skylight/5-security-office-form.trk guard 1 53dd7a3c
+patches/skylight/5-security-office-form.trk flood 1 4edd3a5e
+patches/skylight/5-security-office-form.trk closed 1 dbfb5ff8
+patches/skylight/5-security-office-form.trk rew 1 2eca49a6
+patches/skylight/5-security-office-form.trk ff 1 23bd3cfd
+patches/skylight/5-security-office-form.trk tstop 3 bc3c27a7
+patches/skylight/5-security-office-form.trk rain 3 625345fc
+patches/skylight/5-security-office-form.trk dlvl 3 b9243e8f
+patches/skylight/5-security-office-form.trk main 2 41beafd8
+patches/skylight/5-security-office-form.trk duck 11 7db74fb6
+patches/skylight/5-security-office.patch song: 1:00.000, 240 rows
+patches/skylight/5-security-office.patch form: 2:04.000, 31 rows
+patches/skylight/5-security-office.trk lead 16 08b3efd9
+patches/skylight/6-flooded-form.trk kick 6 b2412de6
+patches/skylight/6-flooded-form.trk bass 6 e287f319
+patches/skylight/6-flooded-form.trk keys 6 6ea15b44
+patches/skylight/6-flooded-form.trk lead 5 05449b88
+patches/skylight/6-flooded-form.trk verb 6 39839970
+patches/skylight/6-flooded-form.trk rain 7 20b711ca
+patches/skylight/6-flooded-form.trk open 7 1980ff8f
+patches/skylight/6-flooded-form.trk wind 2 21778514
+patches/skylight/6-flooded-form.trk main 2 1e4420a8
+patches/skylight/6-flooded-form.trk pa 1 3454e622
+patches/skylight/6-flooded-form.trk mom 1 e4e5feb4
+patches/skylight/6-flooded-form.trk frz 2 034d5004
+patches/skylight/6-flooded.patch form: 4:00.000, 56 rows
+patches/skylight/6-flooded.patch song: 9:40.593, 896 rows
+patches/skylight/6-flooded.trk kick 72 a4f52b66
+patches/skylight/6-flooded.trk keys 56 522028e5
+patches/skylight/6-flooded.trk bass 60 cb3d0c50
+patches/skylight/6-flooded.trk lead 57 da20e76a
+patches/tracker/dorian-sidestep.patch song: 2:00.000, 896 rows
+patches/tracker/dorian-sidestep.trk kick 187 ca5b5306
+patches/tracker/dorian-sidestep.trk snare 313 7f649a7a
+patches/tracker/dorian-sidestep.trk hat 567 7c3d22f6
+patches/tracker/dorian-sidestep.trk ohat 91 753b85bd
+patches/tracker/dorian-sidestep.trk tom 38 89037e22
+patches/tracker/dorian-sidestep.trk bass 241 f736f70a
+patches/tracker/dorian-sidestep.trk lead 149 8bc175b8
+patches/tracker/dorian-sidestep.trk keys 185 38ce5b14
+patches/tracker/drain-em-all-form.trk a 12 112efc43
+patches/tracker/drain-em-all-form.trk b 11 d55eb03a
+patches/tracker/drain-em-all-form.trk c 3 82e2a37c
+patches/tracker/drain-em-all-form.trk d 10 49de7a2b
+patches/tracker/drain-em-all.patch song: 3:23.636, 1792 rows
+patches/tracker/drain-em-all.patch form: 3:23.636, 112 rows
+patches/tracker/drain-em-all.trk kick 312 91b1642c
+patches/tracker/drain-em-all.trk hat 1120 4182a713
+patches/tracker/drain-em-all.trk ohat 176 1ee8f042
+patches/tracker/drain-em-all.trk clap 172 15c41ac5
+patches/tracker/drain-em-all.trk harm 112 f13b77c4
+patches/tracker/drain-em-all.trk blink 93 09874367
+patches/tracker/drain-em-all.trk bass 768 2d1261af
+patches/tracker/drain-em-all.trk jobs 832 4abc15bf
+patches/tracker/drain-em-all.trk lead 176 1a950c51
+patches/tracker/glasshouse-form.trk drums 1 8200ac91
+patches/tracker/glasshouse-form.trk bass 6 fd7b84e2
+patches/tracker/glasshouse-form.trk pad 11 50d4672b
+patches/tracker/glasshouse-form.trk cut 10 dd055af5
+patches/tracker/glasshouse-form.trk lead 4 5115d2d7
+patches/tracker/glasshouse-form.trk pluck 3 640ce3ca
+patches/tracker/glasshouse-form.trk verb 9 79d16520
+patches/tracker/glasshouse-form.trk main 2 e0021562
+patches/tracker/glasshouse.patch song: 2:40.000, 1152 rows
+patches/tracker/glasshouse.patch form: 2:40.000, 72 rows
+patches/tracker/glasshouse.trk kick 244 57615267
+patches/tracker/glasshouse.trk snare 155 b78ca561
+patches/tracker/glasshouse.trk hat 764 30655ca2
+patches/tracker/glasshouse.trk chord 74 a99ea918
+patches/tracker/glasshouse.trk ext 74 4c60d267
+patches/tracker/glasshouse.trk bass 440 dc082e39
+patches/tracker/glasshouse.trk lead 242 d2c74918
+patches/tracker/glasshouse.trk pluck 112 a93fc473
+patches/tracker/glasshouse.trk crash 11 62ceee76
+patches/tracker/glasshouse.trk ohat 128 92d3badc
+patches/tracker/glasshouse.trk tomhi 6 4784d888
+patches/tracker/glasshouse.trk tomlo 6 fbd34ea7
+patches/tracker/lantern-form.trk pad 6 7524b4c8
+patches/tracker/lantern-form.trk cut 7 187172bd
+patches/tracker/lantern-form.trk bass 7 ca30b7ae
+patches/tracker/lantern-form.trk mel 7 79e3f450
+patches/tracker/lantern-form.trk ctr 7 d26079c2
+patches/tracker/lantern-form.trk spark 4 653cb2f9
+patches/tracker/lantern-form.trk verb 5 2aca65e2
+patches/tracker/lantern-form.trk main 3 e6c5a510
+patches/tracker/lantern.patch song: 3:00.000, 768 rows
+patches/tracker/lantern.patch form: 3:00.000, 48 rows
+patches/tracker/lantern.trk pad 18 c59f0447
+patches/tracker/lantern.trk pad4 23 857fadf7
+patches/tracker/lantern.trk bass 16 6e7728b7
+patches/tracker/lantern.trk mel 50 283472bd
+patches/tracker/lantern.trk ctr 172 97e4444d
+patches/tracker/rollcall.patch song: loops 0:01.818..0:20.000, 176 rows
+patches/tracker/rollcall.trk kick 22 9e086979
+patches/tracker/rollcall.trk snare 43 8cd6743a
+patches/tracker/rollcall.trk hat 110 88ec0837
+patches/tracker/rollcall.trk ohat 13 2f0add55
+patches/tracker/rollcall.trk bass 40 6d564956
+patches/tracker/undertow-form.trk a 9 582e7f98
+patches/tracker/undertow-form.trk b 5 43320828
+patches/tracker/undertow-form.trk c 7 3726ae9c
+patches/tracker/undertow-form.trk d 3 fb7ca991
+patches/tracker/undertow-rules.patch song: 4:03.810, 2048 rows
+patches/tracker/undertow-rules.patch form: 4:03.810, 128 rows
+patches/tracker/undertow-rules.trk kick 448 426095f0
+patches/tracker/undertow-rules.trk hat 1632 2822b744
+patches/tracker/undertow-rules.trk ohat 224 26112a89
+patches/tracker/undertow-rules.trk clap 272 4267b8b7
+patches/tracker/undertow-rules.trk rim 360 0d94bff9
+patches/tracker/undertow-rules.trk harm 128 8fbdd843
+patches/tracker/undertow-rules.trk bass 960 7e5c671d
+patches/tracker/undertow-rules.trk riff 720 0ad61ba6
+patches/tracker/undertow-rules.trk ghost 528 11bc1cca
+patches/tracker/undertow.patch song: 4:03.810, 2048 rows
+patches/tracker/undertow.patch form: 4:03.810, 128 rows
+patches/tracker/undertow.trk kick 448 426095f0
+patches/tracker/undertow.trk hat 1632 2822b744
+patches/tracker/undertow.trk ohat 224 26112a89
+patches/tracker/undertow.trk clap 264 3db13bbd
+patches/tracker/undertow.trk rim 360 df5508ae
+patches/tracker/undertow.trk harm 128 8fbdd843
+patches/tracker/undertow.trk bass 960 7e5c671d
+patches/tracker/undertow.trk riff 720 e8917c3b
+patches/tracker/whole-step-form.trk drums 7 3fde7133
+patches/tracker/whole-step-form.trk bass 8 732b666f
+patches/tracker/whole-step-form.trk pad 6 867f8021
+patches/tracker/whole-step-form.trk arp 8 e1d36c94
+patches/tracker/whole-step-form.trk lead 7 24a8fffd
+patches/tracker/whole-step.patch song: 2:05.000, 800 rows
+patches/tracker/whole-step.patch form: 2:05.000, 8 rows
+patches/tracker/whole-step.trk kick 123 8430024a
+patches/tracker/whole-step.trk snare 118 3a20076f
+patches/tracker/whole-step.trk hat 520 eb3d6f8f
+patches/tracker/whole-step.trk root 49 6400f4a1
+patches/tracker/whole-step.trk bass 265 43765946
+patches/tracker/whole-step.trk pad 49 37193f55
+patches/tracker/whole-step.trk arp 384 1b1e23d3
+patches/tracker/whole-step.trk lead 169 015bcdbf
+patches/tutorial/arranged-song-form.trk drums 4 abdbf92f
+patches/tutorial/arranged-song-form.trk bass 4 25739ced
+patches/tutorial/arranged-song-form.trk pad 6 7f415867
+patches/tutorial/arranged-song-form.trk verb 6 372770a9
+patches/tutorial/arranged-song.patch song: 0:40.000, 320 rows
+patches/tutorial/arranged-song.patch form: 0:40.000, 20 rows
+patches/tutorial/first-song.patch song: 0:40.000, 320 rows
+patches/tutorial/first-song.trk harm 20 0cde8ed9
+patches/tutorial/first-song.trk bass 80 dd312e54
+patches/tutorial/first-song.trk kick 64 4cd131a5
+patches/tutorial/first-song.trk hat 80 e628a0a3

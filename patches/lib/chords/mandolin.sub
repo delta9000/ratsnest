@@ -33,16 +33,16 @@ ch.gate -> v.grip.in
 v.hush = math { op: mult, b: -0.7 }
 v.grip -> v.hush.a
 v.s = pluck { seed: 81, position: 0.13, hardness: 0.6, mute: 0.7 }
-ch.voct -> v.s.v_oct
+ch.voct -> v.s.voct
 v.go -> v.s.strike
 ch.vel -> v.s.vel
 v.hush -> v.s.mute
 v.t = pluck { seed: 82, position: 0.13, hardness: 0.6, mute: 0.7 }
-ch.voct -> v.t.v_oct
+ch.voct -> v.t.voct
 v.go -> v.t.strike
 ch.vel -> v.t.vel
 v.hush -> v.t.mute
-0.0035 -> v.t.v_oct
+0.0035 -> v.t.voct
 box = sub { file: "../guitar-body.sub", size: -0.9, width: 0.8 }
 v.s -> box.in
 v.t -> box.in

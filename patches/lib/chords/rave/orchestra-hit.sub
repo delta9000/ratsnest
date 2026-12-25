@@ -38,9 +38,9 @@ v.vib0 = vca { gain: 0 }
 v.l0 -> v.vib0.in
 v.late -> v.vib0.cv : 0
 v.b0 = bow { pressure: 0.36, position: 0.140, brightness: 0.93, noise: 0.25, decay: 0.5, seed: 60 }
-ch.voct -> v.b0.v_oct
-v.vib0 -> v.b0.v_oct
-v.w0 -> v.b0.v_oct : 0.004
+ch.voct -> v.b0.voct
+v.vib0 -> v.b0.voct
+v.w0 -> v.b0.voct : 0.004
 v.speed -> v.b0.speed
 ch.voct -> v.b0.pressure : -0.05
 v.a = vco { wave: saw }

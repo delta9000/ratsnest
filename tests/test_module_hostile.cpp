@@ -18,13 +18,17 @@
 //     discrete state (no float arithmetic), and `extin` is a pure pass-through
 //     ring whose contents drain within one ring length.
 #include <algorithm>
+#include <atomic>
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <string>
+#include <thread>
+#include <utility>
 #include <vector>
 #include <doctest/doctest.h>
 #include "dsp/module.h"
@@ -86,13 +90,21 @@ std::string fmt(float v) {
   return buf;
 }
 
+// A share of the inputs: a module with many, such as `stage`, is split between
+// cores. Every input belongs to exactly one part.
+struct Part {
+  size_t index = 0, of = 1;
+  bool has(size_t input) const { return input % of == index; }
+};
+
 void sweep(const ModuleInfo& info, const Config& cfg, const std::string& label,
-           int recover = kRecover) {
+           Part part, int recover) {
   const float hostile[] = {std::numeric_limits<float>::quiet_NaN(),
                            std::numeric_limits<float>::infinity(),
                            -std::numeric_limits<float>::infinity(),
                            1e30f, -1e30f, FLT_MAX, -FLT_MAX, 1e-40f /* denormal */};
   for (size_t i = 0; i < info.inputs.size(); ++i) {
+    if (!part.has(i)) continue;
     for (float v : hostile) {
       Rig a(info, cfg);
       a.run(kWarm);
@@ -116,6 +128,7 @@ void sweep(const ModuleInfo& info, const Config& cfg, const std::string& label,
                          << bad_b << " samples after the burst");
     }
   }
+  if (part.index > 0) return;
   // Copying between two clean instances must also stay finite.
   Rig a(info, cfg), b(info, cfg);
   a.run(kWarm);
@@ -201,7 +214,7 @@ bool late_in_bank(const std::string& name) {
 // frequency carry on from another position (or random draw), which is correct
 // and changes their level. `div` and `phrase` are such sequencers: `in` is a
 // clock, and a CV they store. The finite sweep above covers them all.
-void recovers(const ModuleInfo& info, const Config& cfg, const std::string& label, bool variant) {
+void recovers(const ModuleInfo& info, const Config& cfg, const std::string& label, Part part, bool variant) {
   const std::string type = info.type;
   if (type == "div" || type == "phrase" || info.outputs.empty() ||
       std::none_of(info.inputs.begin(), info.inputs.end(),
@@ -228,20 +241,29 @@ void recovers(const ModuleInfo& info, const Config& cfg, const std::string& labe
                          << ": level never came back (got/twin):" << off);
   };
   for (const Runaway r : {Runaway::Up, Runaway::Down, Runaway::Alternate, Runaway::Grow})
-    attempt(r, 12000, "all audio", [&](size_t i) { return is_audio(info.inputs[i].name); });
+    if (part.index == 0) attempt(r, 12000, "all audio", [&](size_t i) { return is_audio(info.inputs[i].name); });
   if (variant) return;  // the controls once, on the default setup
   for (const Runaway r : {Runaway::Down, Runaway::Alternate})
     for (size_t k = 0; k < info.inputs.size(); ++k) {
       const std::string name = info.inputs[k].name;
-      if (name != "rate" && !is_gate(name) && !late_in_bank(name))
+      if (name != "rate" && !is_gate(name) && !late_in_bank(name) && part.has(k))
         attempt(r, 2000, name, [k](size_t i) { return i == k; });
     }
 }
 
-// Calls fn(info, config, label, is_variant) for every module: bare, with its
-// file or song, and once per value of each enum config.
+// Calls check(info, config, label, part, is_variant) for every module: bare, with its
+// file or song, and once per value of each enum config. The setups share
+// nothing, so they run on every core.
 template <typename Fn>
-void for_each_setup(Fn&& fn) {
+void for_each_setup(Fn&& check) {
+  std::vector<std::pair<size_t, std::function<void()>>> jobs;  // with its inputs, which set how long it takes
+  const auto fn = [&](const ModuleInfo& info, const Config& cfg, const std::string& label, bool variant) {
+    const size_t parts = 1 + info.inputs.size() / 16;
+    for (size_t p = 0; p < parts; ++p)
+      jobs.emplace_back(info.inputs.size(), [&check, &info, cfg, label, variant, p, parts] {
+        check(info, cfg, label, Part{p, parts}, variant);
+      });
+  };
   const std::string wav = short_wav();
   for (const ModuleInfo* info : all_modules()) {
     fn(*info, Config{}, std::string(), false);
@@ -268,6 +290,14 @@ void for_each_setup(Fn&& fn) {
       }
     }
   }
+  std::stable_sort(jobs.begin(), jobs.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+  std::atomic<size_t> next{0};
+  std::vector<std::thread> pool;
+  for (unsigned w = 0; w < std::max(1u, std::thread::hardware_concurrency()); ++w)
+    pool.emplace_back([&] {
+      for (size_t i; (i = next++) < jobs.size();) jobs[i].second();
+    });
+  for (auto& t : pool) t.join();
   std::filesystem::remove(wav);
 }
 
@@ -275,12 +305,12 @@ void for_each_setup(Fn&& fn) {
 
 TEST_CASE("every module recovers from hostile input") {
   for_each_setup([](const ModuleInfo& info, const Config& cfg, const std::string& label,
-                    bool variant) {
-    sweep(info, cfg, label, variant ? kRecoverShort : kRecover);
+                    Part part, bool variant) {
+    sweep(info, cfg, label, part, variant ? kRecoverShort : kRecover);
   });
 }
 
 TEST_CASE("every module works again after a feedback runaway") {
   for_each_setup([](const ModuleInfo& info, const Config& cfg, const std::string& label,
-                    bool variant) { recovers(info, cfg, label, variant); });
+                    Part part, bool variant) { recovers(info, cfg, label, part, variant); });
 }

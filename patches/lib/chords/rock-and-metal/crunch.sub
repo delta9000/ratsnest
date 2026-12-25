@@ -46,16 +46,16 @@ ch.gate -> v.grip.in
 v.hush = math { op: mult, b: -0.6 }
 v.grip -> v.hush.a
 v.s = pluck { seed: 11, position: 0.14, hardness: 0.62, mute: 0.6, decay: 14, highs: 1.8, pickup: 0.13, noise: 0.15 }
-ch.voct -> v.s.v_oct
+ch.voct -> v.s.voct
 ch.gate -> v.s.strike
 ch.vel -> v.s.vel
 v.hush -> v.s.mute
 v.t = pluck { seed: 47, position: 0.18, hardness: 0.62, mute: 0.6, decay: 14, highs: 1.8, pickup: 0.17, noise: 0.15 }
-ch.voct -> v.t.v_oct
+ch.voct -> v.t.voct
 ch.gate -> v.t.strike
 ch.vel -> v.t.vel
 v.hush -> v.t.mute
-0.0025 -> v.t.v_oct
+0.0025 -> v.t.voct
 coill = svf { cutoff: 3600hz, res: 0.4 }
 v.s -> coill.in
 pushl = overdrive { model: midhump, drive: 0.15, tone: 0.6, level: 0.55 }

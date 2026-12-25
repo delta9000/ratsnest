@@ -51,7 +51,7 @@ arm = adsr { attack: 0.12, decay: 0.6, sustain: 0.75, release: 0.15, curve: lin 
 vio = bow { position: 0.13, brightness: 0.8, noise: 0.3 }
 box = sub { file: "lib/violin-body.sub" }     # or cello-body.sub
 song.gate1 -> arm.gate
-song.voct1 -> vio.v_oct
+song.voct1 -> vio.voct
 arm -> vio.speed : 0.6
 vio -> box.in
 box.l -> out.left : 0.2
