@@ -162,7 +162,19 @@ cab -> out.in : 0.5
 ```
 
 For other styles there are `lib/clean-amp.sub`, `lib/chime-amp.sub` (edge of
-breakup) and `lib/crunch-amp.sub` (classic rock); `patches/amps.patch` plays one phrase through all three, soft then hard. They need no pedal.
+breakup) and `lib/crunch-amp.sub` (classic rock); `patches/amps.patch` plays
+one phrase through all three, soft then hard. They need no pedal, and each has
+a cabinet that suits it: `cab-4x10`, `cab-2x12` and `cab-4x12-vintage`.
+
+The mic matters as much as the cabinet. If a high-gain guitar is fizzy, put a
+ribbon mic on it, or blend one with the mic that is already there:
+
+```text
+ribbon = sub { file: "lib/mic-ribbon.sub" }
+cab -> ribbon.in
+cab    -> out.in : 0.25
+ribbon -> out.in : 0.25
+```
 
 `patches/metal-riff.patch` is the metal rig with a riff and a noise gate. To design your
 own amp, wire the same [modules](../reference/modules.md#tube) differently.

@@ -1,0 +1,41 @@
+# mic-condenser.sub -- swaps the mic on a cabinet for a large-diaphragm
+# condenser mic. Mono in, mono out, after any `cab-*.sub`.
+#
+#   mic = sub { file: "lib/mic-condenser.sub" }
+#   cab -> mic.in
+#   mic -> gtr_s.in
+#
+# The cabinets are fitted with a small dynamic mic, the usual one on a guitar
+# amp. Next to it a condenser is 4 dB leaner around 100 Hz and 2 dB fuller from 400 Hz
+# to 2.5 kHz, so it brings a part forward.
+# For two mics on one cabinet, mix the cabinet with this at half level each.
+#
+# It is the average difference between the two mics on the same 21 cabinets,
+# within 0.5 dB from 60 Hz to 6 kHz (docs/attribution.md). On any one cabinet the
+# real difference strays 1 to 2 dB from that.
+
+in   = input {}
+main = output {}
+
+body = eq { mid1_freq: 145hz, mid1_gain: -4.5, mid1_q: 0.48,
+            mid2_freq: 436hz, mid2_gain: 4.6, mid2_q: 0.47 }
+air = eq { mid1_freq: 2273hz, mid1_gain: 2.7, mid1_q: 1.31,
+           mid2_freq: 6635hz, mid2_gain: -4.7, mid2_q: 3.26 }
+in -> body.in_l
+body.out_l -> air.in_l
+air.out_l -> main.in : 0.858
+
+# Audition: a high-gain riff through the 4x12.
+# `mise run play -- patches/lib/mic-condenser.sub`
+demo.clk = clock { bpm: 300 }
+demo.riff = stepseq { steps: [E2v, E2v, G2v, E2v, E2v, A2v, Bb2v, G2v] }
+demo.clk -> demo.riff.clock
+demo.gtr = guitar { strings: electric, vel: 0.7 }
+demo.riff.cv -> demo.gtr.voct
+demo.riff.gate -> demo.gtr.gate
+demo.amp = sub { file: "metal-amp.sub" }
+demo.gtr -> demo.amp.in
+demo.cab = sub { file: "cab-4x12.sub" }
+demo.amp -> demo.cab.in
+demo.cab -> in
+main -> demo.out.in : 0.4

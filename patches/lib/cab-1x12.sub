@@ -1,0 +1,54 @@
+# cab-1x12.sub -- a small open-back combo with one 12-inch speaker,
+# close-miked. Mono in, mono out, last in the chain after the amp.
+#
+#   cab = sub { file: "lib/cab-1x12.sub" }
+#   amp -> cab.in
+#   cab -> gtr_s.in
+#
+# Next to `cab-4x12.sub`: no thump, a bark around 2.5 kHz, and little above
+# 5 kHz. For clean and edge-of-breakup parts that should sit in a mix.
+#
+# Fitted to one small open-back combo, with a small dynamic mic close to the
+# grille (docs/attribution.md). The fit is 0.8 dB rms from 60 Hz to 6 kHz. It
+# is linear: no speaker breakup, no room. For another mic, add
+# `mic-ribbon.sub`, `mic-condenser.sub` or `mic-warm.sub` after it.
+#
+# Params, in dB around the real cabinet, as in `cab-4x12.sub`:
+#   thump   the 121 Hz resonance
+#   edge    the 2.6 kHz bite
+
+thump = param { default: 0 }
+edge  = param { default: 0 }
+
+in   = input {}
+main = output {}
+
+cone = eq { hp_freq: 50hz, lp_freq: 4.32khz,
+            mid1_freq: 121hz, mid1_gain: 3.2, mid1_q: 1.28,
+            mid2_freq: 2609hz, mid2_gain: 15.2, mid2_q: 1.34 }
+box = eq { hp_freq: 50hz, lp_freq: 12.2khz,
+           mid1_freq: 549hz, mid1_gain: 9.0, mid1_q: 1.24,
+           mid2_freq: 296hz, mid2_gain: 5.7, mid2_q: 3.08 }
+breakup = eq { lp_freq: 12.2khz,
+               mid1_freq: 3604hz, mid1_gain: 6.2, mid1_q: 5.54,
+               mid2_freq: 7867hz, mid2_gain: -11.7, mid2_q: 3.33 }
+thump -> cone.mid1_gain
+edge  -> cone.mid2_gain
+
+in -> cone.in_l
+cone.out_l -> box.in_l
+box.out_l -> breakup.in_l
+breakup.out_l -> main.in : 0.332
+
+# Audition: an arpeggio through its partner amp.
+# `mise run play -- patches/lib/cab-1x12.sub`
+demo.clk = clock { bpm: 300 }
+demo.riff = stepseq { steps: [E3v, B3v, E4v, G4v, B4v, G4v, E4v, B3v] }
+demo.clk -> demo.riff.clock
+demo.gtr = guitar { strings: electric, vel: 0.7 }
+demo.riff.cv -> demo.gtr.voct
+demo.riff.gate -> demo.gtr.gate
+demo.amp = sub { file: "chime-amp.sub" }
+demo.gtr -> demo.amp.in
+demo.amp -> in
+main -> demo.out.in : 0.25
