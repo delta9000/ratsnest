@@ -441,3 +441,23 @@ The authors ask to be cited when the data is used for research or commercial
 applications: Bill Gardner and Keith Martin, "HRTF Measurements of a KEMAR
 Dummy-Head Microphone", MIT Media Lab Perceptual Computing Technical Report
 #280, May 1994. Terms: https://sound.media.mit.edu/resources/KEMAR/hrtfdoc.txt
+
+## University of Iowa Musical Instrument Samples — free use
+
+Applies to `src/dsp/guitar_nylon.inc`, network weights fitted to these
+recordings. No audio from the set is included. The collection's page
+(<https://theremin.music.uiowa.edu/MIS.html>) states:
+
+> The University of Iowa Musical Instrument Samples (MIS) are created by
+> Lawrence Fritts, Director of the Electronic Music Studios and Professor of
+> Composition at the University of Iowa. Since 1997, these recordings have been
+> freely available on this website and may be downloaded and used for any
+> projects, without restrictions.
+
+## Meta Open Sound, Meta Steel Guitar — CC0 1.0
+
+Applies to `src/dsp/guitar_steel.inc`, network weights fitted to these
+recordings. No audio from the set is included. The set is dedicated to the
+public domain under Creative Commons CC0 1.0 Universal
+(<https://github.com/facebookincubator/Meta-open-sound>,
+<https://creativecommons.org/publicdomain/zero/1.0/>).
