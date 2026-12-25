@@ -18,9 +18,9 @@ every recipe here assumes you have it open.
 | `references/fm-voices.md` | operator recipes: EP, bell, brass, glass, wood, growl, kick |
 | `references/physical.md` | plucked, struck, bowed and blown parts: `modal`, `string`, and when to use `guitar` (nylon, steel, electric) or `piano` instead |
 | `references/granular.md` | `grains`: clouds, freeze, timestretch, smear, relay, shimmer |
-| `references/percussion.md` | drums from scratch, pinged filters, 808/909 anatomy, the kit subs |
+| `references/percussion.md` | drums from scratch, pinged filters, boom and punch kick anatomy, the kit subs |
 | `references/noise-texture.md` | wind, rain, hiss, crackle, static beds, field-recording fakes |
-| `references/bass.md` | which shipped bass to use (warm, upright, reese), then sub, reese, acid, neuro, 808 glide, dub bass |
+| `references/bass.md` | which shipped bass to use (warm, upright, reese), then sub, reese, acid, neuro, boom glide, dub bass |
 | `references/space.md` | delay, reverb, chorus, phaser, shimmer, dub chains, feedback nets, sounds placed round the head |
 | `references/lib-voices.md` | the `patches/lib/*.sub` voices: interfaces, the kit contract, **measured output levels** |
 | `references/writing-subs.md` | packaging a voice as a `.sub`: `param`/`input`/`output`, the demo section, interface design |

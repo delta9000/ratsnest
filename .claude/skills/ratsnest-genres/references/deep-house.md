@@ -34,7 +34,7 @@ bar -> four_bar.in
 | Element | Modules | Starting values |
 |---|---|---|
 | chord stack | 4× `vco { wave: saw/tri }` + `func` + `svf.lp` | cutoff 900, res 0.2, fall 2.75 (`exp`) |
-| Rhodes | `fm { algo: dual }` | ratio 14 modulator, `curve: log`, long t2 |
+| electric piano | `fm { algo: dual }` | ratio 14 modulator, `curve: log`, long t2 |
 | bass | `vco { wave: tri }` + `ladder` | cutoff 160, res 0.15, offbeat eighths |
 | kick | `vco` sine + `func { curve: log }` | 48 Hz, fall 0.2, bend 1.6 — soft, not techno |
 | duck | `func { rise: 0.004, fall: 0.78, curve: exp }` on `quarter` | the instrument |
@@ -136,14 +136,14 @@ ch_env -> ch_amp.cv : 0.8
 A rhythm needs no `steps:`. If you do write one it sets the length, and extra
 `gates:` entries are ignored.
 
-### 3. The Rhodes is FM, and it is one note
+### 3. The electric piano is FM, and it is one note
 
 A ratio-1 pair for the body, a quiet ratio-14 modulator for the tine,
 `curve: log`, a long second segment. Play
 it sparsely on the chord's 9th and let the reverb do the rest.
 
 ```text
-# ---- Rhodes: fm on the top voice, one note per bar ----
+# ---- electric piano: fm on the top voice, one note per bar ----
 ep = fm { algo: dual, ratios: [1, 1, 14, 1, 1, 1], levels: [.5, .3, .08, 0, 0, 0],
           t2: [.6, .09, .05, 0, 0, 0], l2: [.5, .2, .12, 0, 0, 0],
           l3: [.14, 0, 0, 0, 0, 0], curve: log }
@@ -232,7 +232,7 @@ breakdown pumps against nothing.
 
 Deep house arrangements work by removal. Get the full groove running first,
 then author lanes that *take things away* — a bar with no hats, eight with no
-bass, a break where only the Rhodes and the reverb survive.
+bass, a break where only the electric piano and the reverb survive.
 
 ## Arrangement
 
@@ -241,7 +241,7 @@ bass, a break where only the Rhodes and the reverb survive.
 #   0-1   intro    hats + chord stack only, filtered down
 #   2-3   pulse    kick in, bass still out
 #   4-7   groove   bass enters; the loop is now complete
-#   8-11  full     Rhodes comps on top
+#   8-11  full     EP comps on top
 #   12-13 subtract hats out for eight bars — the only "event"
 #   14-19 full2    everything back, filter opens 400 Hz
 #   20-21 break    kick + bass out; chord + reverb alone
@@ -256,8 +256,8 @@ bass, a break where only the Rhodes and the reverb survive.
   of RMS wobble inside a 4 s window — check with a short `--stats` window.
 - Kick soft and low (48 Hz, `drive: 0.18`); the bass, not the kick, carries the
   weight. Bass mono below 150.
-- Chords own 300 Hz–3 kHz, high-passed at 200. Rhodes sits inside that band —
-  carve a narrow `eq` dip in the chords at the Rhodes' centre, not a shelf.
+- Chords own 300 Hz–3 kHz, high-passed at 200. The electric piano sits inside that band —
+  carve a narrow `eq` dip in the chords at its centre, not a shelf.
 - Hats above 6 k, quiet, ducked −0.12 by the quarter so they breathe.
 - Reverb return wide (±0.9) and ducked. Long predelay (20–25 ms) keeps the
   chord's attack dry.
@@ -282,7 +282,7 @@ bass, a break where only the Rhodes and the reverb survive.
 2. **Swing the sixteenths.** Replace `master` with
    `t = transport { bpm: 122, division: 4, swing: 0.16 }` and clock from
    `t.gate`: every second sixteenth lands late, the quarters stay put.
-3. **Duck off something other than the kick.** Feed `follow` from the Rhodes
+3. **Duck off something other than the kick.** Feed `follow` from the electric piano
    and duck the pad with it. The pad now breathes around the melody.
 4. **Two chords, alternating on a 3-bar cycle** against a 4-bar drum loop. The
    harmony realigns every 12 bars and the loop stops sounding like a loop.
@@ -295,7 +295,7 @@ bass, a break where only the Rhodes and the reverb survive.
   bassline and one pad. Count the elements: three.
 - **Moodymann — "Shades of Jae"** — chords hitting late and dragging; that lag
   is a `func` rise, not a timing error.
-- **Kerri Chandler — "Rain"** — 9sus4 voicings and a Rhodes with more reverb
+- **Kerri Chandler — "Rain"** — 9sus4 voicings and an electric piano with more reverb
   than signal.
 - **Theo Parrish — "Falling Up"** — the pump as the only rhythmic event; the
   drums barely exist.

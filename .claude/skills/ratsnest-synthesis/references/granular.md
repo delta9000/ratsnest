@@ -4,7 +4,7 @@
 
 When you need texture you cannot compose note by note: a pad with no attack, a
 held chord that outlives its source, a field-recording smear, a stutter. The
-mental model is Clouds — a rolling buffer plus a scheduler that throws
+mental model is a rolling buffer plus a scheduler that throws
 overlapping windows at it — with the blend section left to cables, so dry/wet,
 feedback, reverb and width are yours to patch.
 
@@ -182,7 +182,7 @@ difference between a cloud and a rhythm:
 | size | density | result |
 |---|---|---|
 | 10 ms | 60 | stutter, grit, individual events audible |
-| 100 ms | 20 | classic Clouds texture — grainy but continuous |
+| 100 ms | 20 | classic granular texture — grainy but continuous |
 | 300 ms | 18 | pad; the source's pitch survives |
 | 500 ms | 6 | timestretch; you hear the source, slowed |
 

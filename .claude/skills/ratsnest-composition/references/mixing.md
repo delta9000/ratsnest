@@ -35,7 +35,7 @@ narrow `eq` cut in the pad at the lead's centre, not a broad shelf.
   kick duck on the same channel simply sum. More than eight channels, stereo
   parts or sends: use `patches/lib/strip.sub` per part instead.
 - `drive { amount: 0.1 }` is already a ~2× boost into the curve. On a full mix
-  that's a limiter, not glue. Use `overdrive { model: klon, mix: 0.5 }` or the
+  that's a limiter, not glue. Use `overdrive { model: transparent, mix: 0.5 }` or the
   master `clipper` instead.
 
 ## Sidechain ducking — three layers

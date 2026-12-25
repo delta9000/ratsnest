@@ -40,6 +40,12 @@ int cfg_enum(const Config& c, std::string_view name, const char* const* vals, in
   return def;
 }
 
+const char* ConfigInfo::enum_name(std::string_view v) const {
+  for (size_t i = 0; enum_vals[i]; ++i)
+    if (v == enum_vals[i] || (old_vals && v == old_vals[i])) return enum_vals[i];
+  return nullptr;
+}
+
 int ModuleInfo::input_index(std::string_view name) const {
   for (size_t i = 0; i < inputs.size(); ++i)
     if (name == inputs[i].name) return static_cast<int>(i);

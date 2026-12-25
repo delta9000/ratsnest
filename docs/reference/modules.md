@@ -325,7 +325,7 @@ and falls ignore it. `rate` (default) moves in a straight line, `rise`/`fall`
 seconds per 1.0, starting from 0: at 0.1 s an octave of pitch takes 100 ms, a
 semitone 8.3 ms, and a level lane in dB 4 s for 40 dB. `time` is an RC approach
 that covers 99% of any distance in `rise` or `fall` seconds, and it starts on
-the input's first value. Use `time` for a 303-style slide (try 60 ms; every
+the input's first value. Use `time` for an acid-style slide (try 60 ms; every
 interval takes as long) and for lanes in dB, Hz or any unit other than 0..1.
 
 ## `svf`
@@ -1057,7 +1057,7 @@ A stereo parametric mastering equalizer with 20 ms parameter smoothing; the
 first sample starts at the patched settings, so there is no startup sweep.
 Consists of six cascaded biquad sections per channel:
 1.  **HPF**: `hp_freq: 0` bypasses it (the default). Positive values enable a second-order high-pass, clamped `5..0.45*rate`, Q fixed to `0.707`.
-2.  **Low Shelf**: Low shelving filter. Frequency clamped `5..0.45*rate`, gain clamped `+/-24` dB. `low_q` (`0.3..3`, default 1) shapes the corner: 0.707 is the plain shelf with no bump, the default 1 has a slight resonant bump past the corner (the original shelf, bit-identical), 2 and up a pronounced Pultec-style bump and dip; under 0.707 the shelf is gentler and wider.
+2.  **Low Shelf**: Low shelving filter. Frequency clamped `5..0.45*rate`, gain clamped `+/-24` dB. `low_q` (`0.3..3`, default 1) shapes the corner: 0.707 is the plain shelf with no bump, the default 1 has a slight resonant bump past the corner (the original shelf, bit-identical), 2 and up a pronounced passive-EQ-style bump and dip; under 0.707 the shelf is gentler and wider.
 3.  **Mid1 Peaking**: Peaking/bell filter. Frequency clamped `5..0.45*rate`, gain clamped `+/-24` dB, Q clamped `0.1..18`.
 4.  **Mid2 Peaking**: Peaking/bell filter. Frequency clamped `5..0.45*rate`, gain clamped `+/-24` dB, Q clamped `0.1..18`.
 5.  **High Shelf**: High shelving filter. Frequency clamped `5..0.45*rate`, gain clamped `+/-24` dB. `high_q` as `low_q`.
@@ -1296,7 +1296,7 @@ filter.lp -> out.left
 
 ## `grains`
 
-`grains { secs: 4, seed: 1 }` — granular processor: the Clouds core (record/
+`grains { secs: 4, seed: 1 }` — granular processor: a classic open-source core (record/
 freeze buffer + grain scheduler + 64-voice grain player) with the blend
 section left to cables (`xfade`/`mix` for dry/wet, `delay` or a patched
 feedback loop, `reverb`, `stereo`). Mono `in`, stereo out. Inputs: `in` 0,
@@ -1530,25 +1530,26 @@ Controls are read every 32 samples.
 
 ## `overdrive`
 
-`overdrive { model: tubescreamer }` — voiced guitar overdrive/distortion.
+`overdrive { model: midhump }` — voiced guitar overdrive/distortion.
 A pre-emphasis filter → anti-aliased waveshaper → tone stack, with a clean⇄
 shaped blend. Inputs `in` 0 (mono), `drive` 0.5 (pre-gain into the curve, up to
-~2^14× on `rat`; ranges run hot so the sustain keeps grinding, not just the
+~2^14× on `hardclip`; ranges run hot so the sustain keeps grinding, not just the
 attack), `tone` 0.5 (sweeps the tone lowpass), `level` 0.5 (output gain, -12 to
 +12 dB; 0.5 is unity), `mix` 1 (dry/wet; lower it for the transparent "clean blend" of the
-`tubescreamer`/`klon` voicings — ~0.5). Output `out`. All four controls clamp
+`midhump`/`transparent` voicings — ~0.5). Output `out`. All four controls clamp
 to `0..1` (a `drive: 2` reads as 1). They are read every 32 samples: `drive`
 then ramps per sample and `mix`/`level` are smoothed over 5 ms, but `tone`
 steps, so a fast audio-rate tone sweep is coarser than the other inputs. Config `model`:
-`tubescreamer` (default, mid-hump soft clip), `klon` (transparent, more
-headroom), `rat` (hard clip, huge gain, dark), `ds1` (mid-scooped), `mxr`
-(bright soft clip), `muff` (two cascaded stages — fuzz), `clean` (flat-voiced
+`midhump` (default, soft clip after a low cut), `transparent` (mild, more
+headroom), `hardclip` (hard clip, huge gain, dark), `scooped` (mids cut), `bright`
+(open-topped soft clip), `fuzz` (two cascaded stages), `clean` (flat-voiced
 soft clipper). Anti-aliased by antiderivative anti-aliasing + 4× oversampling
-(reuses the clipper's oversampler), so even the hard-clip `rat` stays clean.
+(reuses the clipper's oversampler), so even the `hardclip` stays clean.
 The clean share of `mix` takes the same 4x round trip, so a blend does not
 comb.
-Recommended `mix`: 0.5 for `tubescreamer`/`klon`, 1.0 for the rest. Cascade two
-for extra saturation, or use `model: muff`.
+Recommended `mix`: 0.5 for `midhump`/`transparent`, 1.0 for the rest. Cascade two
+for extra saturation, or use `model: fuzz`. Patches written with the older model
+names still load and sound the same.
 
 ## `tube`
 

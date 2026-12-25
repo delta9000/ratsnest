@@ -193,7 +193,7 @@ f3.bp -> x2.b
 vow -> x2.mix : 0.25
 
 # Dirt last, then DC-block it.
-grind = overdrive { model: rat, drive: 0.45, tone: 0.55, mix: 1 }
+grind = overdrive { model: hardclip, drive: 0.45, tone: 0.55, mix: 1 }
 x2 -> grind.in
 gdc = dcblock { cutoff: 25hz }
 grind -> gdc.in_l

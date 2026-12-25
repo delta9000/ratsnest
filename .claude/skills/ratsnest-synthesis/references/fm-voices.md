@@ -300,9 +300,9 @@ onto their config bases. This is the module's best feature and the reason an
 
 ## Where it shows up
 
-DX7-era everything: 1980s electric pianos, bell pads, slap basses, tubular
-bells, "Lately Bass". Modern: Elektron Digitone leads and percussion, FM
-neuro-bass, Ableton Operator glass pads, plus FM drums (the wood/click recipe
+The 1980s FM era: electric pianos, bell pads, slap basses, tubular
+bells, solid FM basses. Modern: digital FM leads and percussion, FM
+neuro-bass, glass pads, plus FM drums (the wood/click recipe
 above is a rimshot away from a percussion voice). In this repo:
 `patches/fm.patch` is the reference generative EP played through a four-voice
 `alloc`, and `docs/reference/modules.md` §`fm` is the port authority.

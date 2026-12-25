@@ -14,7 +14,7 @@ hot-reload; the header comment in each file says what it exercises.
 |---|-------|-----------|-----------|
 | 01 | `free-additive` | `algo: free`, 6 carriers, `out` sum | drawbar organ / harmonic stack |
 | 02 | `triad-pairs` | `algo: triad`, 3 C:M pairs | chorused two-op stack |
-| 03 | `dual-ep` | `algo: dual`, feedback tine, `vel_sens` + live `vel`, `curve: log` | Rhodes electric piano |
+| 03 | `dual-ep` | `algo: dual`, feedback tine, `vel_sens` + live `vel`, `curve: log` | tine electric piano |
 | 04 | `cascade-bright` | `algo: cascade` (deep stack), `curve: exp` | aggressive bright lead |
 | 05 | `crown-bells` | `algo: crown`, inharmonic ratios, long tails | struck-metal bells |
 | 06 | `weave-evolve` | `algo: weave`, feedback + routing, staggered envelopes | evolving pad |

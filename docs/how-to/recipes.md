@@ -167,7 +167,7 @@ For a whole amp, see [below](#build-a-guitar-amp).
   fixed-rate wah). Q via `svf.res`.
 - **Octave-up (Octavia):** `math { op: abs } -> dcblock` (a full-wave
   rectifier; note it aliases on bright input).
-- **Big Muff fuzz:** `overdrive { model: muff }`, or cascade two `overdrive`
+- **Fuzz:** `overdrive { model: fuzz }`, or cascade two `overdrive`
   stages with a filter between them.
 
 ## Build a guitar amp
@@ -176,7 +176,7 @@ An amp is a chain: gain stages, tone controls, power amp, speaker. For metal,
 use the finished head and cabinet:
 
 ```text
-pedal = overdrive { model: tubescreamer, drive: 0.15, tone: 0.3, level: 0.6 }
+pedal = overdrive { model: midhump, drive: 0.15, tone: 0.3, level: 0.6 }
 amp = sub { file: "lib/metal-amp.sub", depth: 0.8, presence: 0.2 }
 cab = sub { file: "lib/cab-4x12.sub" }
 gtr -> pedal.in        # every string summed into one guitar first

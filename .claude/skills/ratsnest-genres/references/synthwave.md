@@ -142,7 +142,7 @@ lead_dc.out_l -> lead_vca.in
 lead_env -> lead_vca.cv
 ```
 
-For the fatter "Juno" version, run two of these a few cents apart into
+For the fatter chorused-poly version, run two of these a few cents apart into
 `chorus { voices: 3, rate: 0.4hz, depth: 0.6, mix: 0.5 }`.
 
 ### 4. Everything breathes with the kick
@@ -188,7 +188,7 @@ Blocks are 4 bars and phrases are 8 — the form is deliberately obvious.
 - Bass arp is mono. The pad and the gated snare return carry the width
   (`stereo { width: 1.5 }` on the pad bus only).
 - Drop-window RMS ≈ −12 to −13 dBFS, crest ~11–13 dB. Warm, not crushed —
-  `overdrive { model: klon, mix: 0.5 }` on the bus, then the standard chain
+  `overdrive { model: transparent, mix: 0.5 }` on the bus, then the standard chain
   (`ratsnest-composition/references/mastering.md`).
 - The gated snare return is loud: level ~0.42 per side against a 0.55 dry
   snare. If it is not startling it is not the effect.
@@ -204,7 +204,7 @@ Blocks are 4 bars and phrases are 8 — the form is deliberately obvious.
   chord-lane discipline; `halcyon` has the `switch` arp of move 2, `ion` the
   "big, dumb, correct" pentatonic hook.
 - `patches/lib/kit/snare.sub` — `snap` param trades wires against body; 0.7
-  for a cracking gated snare, 0.35 for a Linn-ish thud.
+  for a cracking gated snare, 0.35 for an early sampled-drum thud.
 
 ## How to break it
 
@@ -237,7 +237,7 @@ Blocks are 4 bars and phrases are 8 — the form is deliberately obvious.
 - Com Truise, *Colorvision* — PWM leads plus deliberately sloppy timing;
   borrow the humanization from `references/idm.md` and apply it here.
 - Perturbator, *Sentient* — the same palette pushed into distortion; the
-  bass arp goes through an `overdrive { model: rat }`.
+  bass arp goes through an `overdrive { model: hardclip }`.
 - Vangelis, *Blade Runner Blues* — the ancestor of the noir voicing: sustained
   minor chords with a lead that never resolves.
 - Miami Nights 1984, *Accelerated* — the major-key, unashamed version. Chord

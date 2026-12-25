@@ -133,8 +133,8 @@ air_hp.hp -> air_amp.in
 ### 3. The trance gate is a sixteenth `stepseq` gate lane
 
 An LFO into a VCA gives you tremolo. A **gate lane** gives you a rhythm: author
-the sixteenths by hand, drive a short `func` from `.gate` (which respects the
-array) rather than `.trig` (which fires every step), and put that on a VCA
+the sixteenths by hand, drive a short `func` from `.gate` (open
+while its clock is high) rather than `.trig` (one short pulse per open step), and put that on a VCA
 after the pad's filter. Uneven arrays are what make it groove — `[1,0,1,1,
 0,1,0,1, 1,0,1,0, 1,1,0,1]` is a pattern; all-ones is a buzz.
 

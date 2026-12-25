@@ -41,7 +41,7 @@ drum and resonator engines.
 
 Chords' "Type" picks the chord along 0..1. `engine-room.trk` uses sus4 .2,
 m .3, m7 .4, m9 .5, m11 .6, 6/9 .7, maj9 .8 and maj7 .9, which assumes
-Plaits' chord order. That mapping is **unverified**: pitch-check it before
+the original engine's chord order. That mapping is **unverified**: pitch-check it before
 you rely on a specific chord.
 
 ## FX types ("FX A1 FX Type=...")

@@ -217,7 +217,7 @@ class Sampler final : public Module {
     const double slice = end_ - lo_, n = std::round(at);
     pos_ = std::min((std::abs(at - n) < 1e-4 ? n : at) * slice, static_cast<double>(len_) - 1.0);
     seam_ = slices_ > 1.0 || pos_ > 0.0;
-    playing_ = true;
+    playing_ = !loop_ || slices_ == 1.0 || at + 1e-4 < slices_;  // past the last slice: nothing to loop
     for (Bus& b : bus_) b.last += b.seam_dc.offset;  // with what is left of the last slew
     if (seam_ || !sounding) return;
     old_pos_ = from;

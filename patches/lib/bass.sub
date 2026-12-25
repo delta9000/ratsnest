@@ -1,4 +1,4 @@
-# bass.sub -- FM bass voice with low-pass filter and tubescreamer-style overdrive.
+# bass.sub -- FM bass voice with low-pass filter and mid-hump overdrive.
 # 2-op FM (dual) into a ladder filter for warmth, then overdrive for grit.
 # One note per instance: there is no pitch input. Peaks at +3.5 dBFS at unity,
 # so cable it at 0.4-0.5.
@@ -18,7 +18,7 @@ fm = fm { algo: dual, freq: pitch,
 # Low-pass to roll off the FM brightness
 filt = ladder { cutoff: 1800hz, res: 0.3 }
 
-# Tubescreamer-style saturation: mid-focused drive
+# Mid-hump saturation: mid-focused drive
 od = overdrive { drive: 1, tone: 0.4, level: 0.6, mix: 0.8 }
 
 # Stretch any trigger into a decay-length gate so the operator envelopes

@@ -1,4 +1,4 @@
-# dual — Rhodes-style electric piano: two 3-op stacks (3->2->1, 6->5->4).
+# dual — tine electric piano: two 3-op stacks (3->2->1, 6->5->4).
 # A bright feedback tine on op3, velocity opening the modulators.
 # Tests: algo dual, feedback, vel_sens + live vel, log curve.
 clk = clock { bpm: 250 }

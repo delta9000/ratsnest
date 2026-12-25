@@ -107,17 +107,13 @@ comparator on your slowest LFO and it's a section: holds of a minute and a
 half, releasing back into live sampling without a seam.
 
 ```text
-cloud = grains { secs: 6, seed: 11 }
+cloud = grains { secs: 6, seed: 11, position: 0.5, size: 0.6, density: 6, spread: 0.85 }
 bed_lp.lp -> cloud.in : 0.6
 frz = logic { op: cmp }
 d4 -> frz.a
 0.35 -> frz.b                   # frozen for a third of a 303 s cycle
 frz -> cloud.freeze
-0.5 -> cloud.position
 d3 -> cloud.position : 0.35
-0.6 -> cloud.size
-6 -> cloud.density
-0.85 -> cloud.spread
 ```
 
 Two instances fed the same input hold identical buffers, so alternating their

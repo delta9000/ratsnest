@@ -108,7 +108,7 @@ one you have.
 
 ## Alessandro Cortini — the instrument as bandmate
 
-**Method.** Music Easel patches built around a single-oscillator drone gated by
+**Method.** West-coast patches built around a single-oscillator drone gated by
 the pulser into the low-pass gate. Deliberately minimal; the instrument is "an
 empty canvas" and a collaborator, not an executor of a prior idea.
 

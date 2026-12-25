@@ -3,7 +3,7 @@
 ## The feel
 
 Two ideas repeated until they become architecture: a drum machine that does not
-swing and does not fill, and one voice — the 303 — whose *timbre* carries every
+swing and does not fill, and one voice, the acid bass, whose *timbre* carries every
 bit of the melody. Detroit adds chords and sorrow; Chicago adds squelch and
 none. The patch is small; the automation is the composition.
 
@@ -30,14 +30,14 @@ bar -> four_bar.in
 
 | Element | Modules | Starting values |
 |---|---|---|
-| 303 line | `tracker`: slurs for slides, a second track for accents | one 16-row pattern |
-| 303 voice | `vco { wave: saw }` → `ladder` | cutoff base 180, res 0.85, drive 0.8 |
-| 303 accent | `func` + `math { op: mult }` | fall 0.42 (`exp`), depth ×1.9 |
-| 303 slide | the track's `slide` + `func { slew: time }` + `xfade { mix: 0 }` | rise/fall 0.06 |
-| 909 kick | `vco` sine + 2× `func` + noise click + `drive` | 50 Hz, bend 2.0, fall 0.18 |
-| 808 kick | `func` ping → `svf { res: 0.97 }.bp` | 55 Hz, res 0.97, slow cutoff drop |
+| acid line | `tracker`: slurs for slides, a second track for accents | one 16-row pattern |
+| acid voice | `vco { wave: saw }` → `ladder` | cutoff base 180, res 0.85, drive 0.8 |
+| acid accent | `func` + `math { op: mult }` | fall 0.42 (`exp`), depth ×1.9 |
+| acid slide | the track's `slide` + `func { slew: time }` + `xfade { mix: 0 }` | rise/fall 0.06 |
+| punch kick | `vco` sine + 2× `func` + noise click + `drive` | 50 Hz, bend 2.0, fall 0.18 |
+| boom kick | `func` ping → `svf { res: 0.97 }.bp` | 55 Hz, res 0.97, slow cutoff drop |
 | clap | `noise` → `svf.bp` 1800 + `func { fall: .13 }` | on 2 and 4 |
-| 808 hat | `patches/lib/kit/hat_model.sub` | ring-modded squares under a wash |
+| metal hat | `patches/lib/kit/hat_model.sub` | ring-modded squares under a wash |
 | reese | 2× detuned `vco` saw + `math { op: sub }` notch, or `lib/reese.sub` | detune 0.006 v/oct |
 | hoover | 2× `vco` pulse + PWM + pitch sweep + `chorus` | sweep 0.5 oct over 0.5 s |
 
@@ -75,13 +75,13 @@ order |: riff
 
 ### 1. Accent widens the envelope, it does not add a bump
 
-Roland called it the gimmick circuit. An accented step is louder *and* the
+An accented step is louder *and* the
 filter envelope reaches further — the whole "wow". Do not sum a DC offset onto
 cutoff; multiply the envelope. Give `math` a `b: 1` base so an unaccented note
 passes its envelope through untouched and an accented one scales it.
 
 ```text
-# ---- 303: the line, its envelope, its accent ----
+# ---- acid: the line, its envelope, its accent ----
 song = tracker { file: "acid.trk" }
 master -> song.clock
 
@@ -97,11 +97,11 @@ acc_env -> acid_depth.b : 0.9         # accented    = env x 1.9
 
 ### 2. Slide is a portamento that only slurs switch on
 
-`func` with nothing on `trig` slews toward `in` — that is the portamento. The
-303 only glides on slide steps, so crossfade between the raw stepped pitch
+`func` with nothing on `trig` slews toward `in` — that is the portamento. An
+acid line only glides on slide steps, so crossfade between the raw stepped pitch
 and the slewed one with the track's `slide` output, which is 1 while the
 sounding note was slurred into and 0 otherwise. `slew: time` gives every
-interval the 303's constant slide time; the default slews a semitone twelve
+interval the constant slide time of the original machines; the default slews a semitone twelve
 times faster than an octave. `xfade`'s `mix` base is 0.5; set it to
 0 in the config or `slide` cannot own it.
 
@@ -135,14 +135,14 @@ Now automate `acid_filt.cutoff` and `acid_filt.res` from slow LFOs or an
 arrangement lane. That knob-twiddle *is* the arrangement — DJ Pierre's whole
 technique.
 
-### 3. 909 kick: pitch sweep plus a click
+### 3. Punch kick: pitch sweep plus a click
 
-The 909 reads punchier than the 808 because a separate filtered noise click is
+It reads punchier than the boom kick below because a separate filtered noise click is
 summed under the attack. Three envelopes — pitch (fast), body (medium, `log`),
 click (near-instant) — then saturation, so the peak anchors the mix.
 
 ```text
-# ---- 909 kick ----
+# ---- punch kick ----
 k9_penv = func { rise: 0.0004, fall: 0.11, curve: exp }
 quarter -> k9_penv.trig
 k9_aenv = func { rise: 0.0006, fall: 0.18, curve: log }
@@ -168,7 +168,7 @@ k9_amp -> k9_drive.in : 0.9
 k9_camp -> k9_drive.in : 0.35
 ```
 
-### 4. 808 kick: ping a resonant filter and let it ring
+### 4. Boom kick: ping a resonant filter and let it ring
 
 Different topology entirely: no oscillator. A two-millisecond impulse excites a
 filter at `res: 0.97` and the filter's own ringdown *is* the boom; a slow
@@ -176,7 +176,7 @@ envelope pulls the cutoff down for the long fall. Read `bp`, not `lp` — you
 want the resonance, not the impulse.
 
 ```text
-# ---- 808 kick: pinged twin-T substitute ----
+# ---- boom kick: pinged twin-T substitute ----
 k8_ping = func { rise: 0.0002, fall: 0.002 }
 quarter -> k8_ping.trig
 k8_body = svf { cutoff: 52, res: 0.97 }
@@ -189,8 +189,8 @@ k8_body.bp -> k8_amp.in
 k8_drop -> k8_amp.cv : 0.85
 ```
 
-The same trick with a noise burst instead of an impulse is the 808 snare; with
-six inharmonic squares and a high-pass it is the 808 hat — already packaged as
+The same trick with a noise burst instead of an impulse is the matching analog snare; with
+six inharmonic squares and a high-pass it is the metal hat — already packaged as
 `patches/lib/kit/hat_model.sub`, so instantiate that rather than rebuilding it.
 
 ### 5. Reese and hoover are two different ancestors
@@ -200,7 +200,7 @@ six inharmonic squares and a high-pass it is the 808 hat — already packaged as
 Sweep the notch centre slowly and you have the DnB "phaser" movement; leave it
 static and you have the hollow, vowel-like liquid bass.
 
-**Hoover** (Persing's Alpha Juno "What The", by way of Mentasm): pulse
+**Hoover** (the late-80s rave stab, by way of Mentasm): pulse
 oscillators an octave apart under heavy PWM, a downward pitch sweep on every
 note, thick chorus. It is a stab, not a bass.
 
@@ -250,7 +250,7 @@ hv_ch.out_r -> hv_dc.in_r
 
 ```text
 # ---- mix ---- (both kicks are wired so the block stands alone; in a track
-# you pick one, or layer the 808 at 0.25 under the 909 for the low tail)
+# you pick one, or layer the boom at 0.25 under the punch for the low tail)
 band = mix { levels: [0.85, 0.25, 0.6, 0.5, 0.35],
              pans: [0, 0, 0.1, 0, 0.2] }
 k9_drive -> band.in1
@@ -269,12 +269,12 @@ band.out_r -> out.right
 ```text
 # Arrangement (32 four-bar blocks, 7.38 s each at 130 BPM):
 #   0-1   tools    kick + hat only, no melody
-#   2-4   acid-in  303 fades up dark; cutoff lane still low
+#   2-4   acid-in  acid fades up dark; cutoff lane still low
 #   5-6   build    hats thicken (euclid hits lane), riser at 6
 #   7-12  DROP 1   full groove; res and cutoff ride slow LFOs
-#   13-15 strip    kick out, 303 alone through the delay; riser 15
+#   13-15 strip    kick out, acid alone through the delay; riser 15
 #   16-23 DROP 2   drop 1 + reese, accent lane doubled
-#   24-26 groove   303 carries; peel the reese
+#   24-26 groove   acid carries; peel the reese
 #   27-29 fade
 #   30-31 tail     silent guard
 ```
@@ -282,9 +282,9 @@ band.out_r -> out.right
 ## Mix targets
 
 - Drop RMS ≈ **−12 dBFS**, crest ~11 dB. Dense and hot.
-- Kick channel 0.85, saturated to ~±1 — the peak anchor. The 909 owns 50–90 Hz;
-  the 808 layered under it owns 35–55. Never both at full at once.
-- The 303 lives 200 Hz–3 kHz and gets *no* sub. High-pass it at 150 if it fights
+- Kick channel 0.85, saturated to ~±1 — the peak anchor. The punch kick owns 50–90 Hz;
+  the boom kick layered under it owns 35–55. Never both at full at once.
+- The acid lives 200 Hz–3 kHz and gets *no* sub. High-pass it at 150 if it fights
   the kick, and duck it only lightly (−0.1) — the squelch should survive.
 - Reese: mono below 150, width only in its 250–700 Hz character band.
 - Hats above 6 k, ducked −0.13 off the quarter clock so they breathe.
@@ -314,21 +314,21 @@ band.out_r -> out.right
 3. **Two 303s at different resonances**, one panned ±0.4, both from the
    same `.trk` but one `tracker` clocked through a `div { by: 2 }`. Instant
    Hardfloor.
-4. **Overdrive the acid, not the kick.** `overdrive { model: rat, drive: 0.7 }`
+4. **Overdrive the acid, not the kick.** `overdrive { model: hardclip, drive: 0.7 }`
    after the ladder. The genre's "acid tracks are just distortion" school.
 5. **Take the kick out and leave the duck in.** Keep `k9_aenv` driving the mix
    ducks with the kick channel at 0. Sixteen bars of pumping nothing.
 
 ## Listening
 
-- **Phuture — "Acid Tracks"** — the 303 as lead instrument for twelve minutes.
+- **Phuture — "Acid Tracks"** — the acid bass as lead instrument for twelve minutes.
   Listen for how rarely the *notes* change and how constantly the filter does.
-- **Model 500 — "No UFO's"** — 909 anatomy in the open: click, body, sweep.
+- **Model 500 — "No UFO's"** — punch-kick anatomy in the open: click, body, sweep.
 - **Hardfloor — "Acperience 1"** — two 303s interleaved; different resonance
   settings are what separates them, not different notes.
 - **Robert Hood — *Minimal Nation*** — subtraction as arrangement. Count the
   simultaneous voices; it is rarely more than four.
 - **Second Phase — "Mentasm"** — the hoover in its original habitat; note the
   pitch dive on *every* stab, not just the first.
-- **Plastikman — *Sheet One*** — 808 kick ringdown with almost nothing on top;
+- **Plastikman — *Sheet One*** — boom-kick ringdown with almost nothing on top;
   the pinged-filter recipe at full length.

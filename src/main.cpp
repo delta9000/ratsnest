@@ -53,7 +53,7 @@ constexpr char kUsage[] =
       "                                      note and when it plays\n"
       "  ratsnest check  <song.trk> [--notes]  validate a tracker song on its own and\n"
       "                                      print its length and tracks, or every note\n"
-      "  ratsnest render <patch> [options]   offline render to a stereo WAV\n"
+      "  ratsnest render <patch> [options]   offline render to a WAV\n"
       "      -d <dur>          length (default 10s)\n"
       "      -d song           until every tracker song has ended, or first looped\n"
       "      -d loop           one pass of the tracker loop, to repeat seamlessly\n"

@@ -22,7 +22,7 @@ constexpr InputInfo kIns[] = {{"gate", 0.f, false}, in_voct("voct", 0.f),  {"vel
 constexpr ConfigInfo kCfgs[] = {{"seed", nullptr, ConfigKind::Number, 0.0, /*per_voice=*/false}};
 constexpr OutputInfo kOuts[] = {{"out"}};
 // Output scale: bridge force (N) to signal level, set so a mezzo-forte C4
-// peaks near 0.1 (-20 dBFS) (docs/reference/modules.md "piano").
+// peaks near 0.05 (-26 dBFS) (docs/reference/modules.md "piano").
 constexpr float kOutGain = 0.0035f;
 
 class PianoModule final : public Module {

@@ -133,8 +133,9 @@ code. See [CLAP reference](../reference/clap.md).
 
 The patch language has two statements, declarations and cables, and has not
 needed a third. New capability arrives as modules and configs, not syntax.
-That lesson comes from DROID, the closest prior art: seven firmware
-generations with no syntax changes. There are no inline expressions. A
+That lesson comes from the closest prior art, a hardware module programmed in
+a text language that went through seven firmware generations with no syntax
+changes ([notes](../research/2026-07-10-droid-prior-art.md)). There are no inline expressions. A
 cable's depth is the only arithmetic, and `math` does the rest. Voice groups
 and subpatches are compile-time expansions over dotted names, not new runtime
 machinery.

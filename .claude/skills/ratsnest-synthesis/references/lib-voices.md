@@ -78,7 +78,7 @@ lead_s.fx -> room.in_l            # post-fader, post-duck
   fizz above 5 kHz. Darker is `top: 3500hz`; a scooped metal tone is
   `scoop: -10` (1.6 LU quieter).
 - **metal-amp** then **cab-4x12** is the metal guitar: sum the strings into one
-  signal peaking near −10 dBFS, `gate`, `overdrive { model: tubescreamer,
+  signal peaking near −10 dBFS, `gate`, `overdrive { model: midhump,
   drive: 0.15, tone: 0.3,
   level: 0.6 }`, amp (`depth: 0.8, presence: 0.2`), cab, strip at `: 0.5`. For other amps wire
   `tube`, `tonestack` and `poweramp` yourself (recipes.md, "Build a guitar amp").
@@ -112,7 +112,7 @@ rebuilt from a hand-patched original; section RMS within 0.4 dB).
 
 ### The physical kit — one shared contract
 
-Every `lib/kit/*.sub` has a param `dyn` (0.5: a soft accent drops at most 6 dB;
+Every `lib/kit/*.sub` has a param `dyn` (default 0.5: how far a soft accent drops, by voice;
 1 lets ghost notes go to silence) and takes `trig` and `accent` (0..1, latched per hit, drives
 level *and* strike brightness) and gives `main`.
 

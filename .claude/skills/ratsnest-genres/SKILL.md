@@ -39,7 +39,7 @@ Source research: `docs/research/2026-07-20-genre-synthesis-technique.md`.
 | metal, rock, punk | `patches/metal-riff.patch` (riff, amp, cabinet) and `patches/power-metal.patch` (a whole song); "Build a guitar amp" in `docs/how-to/recipes.md`; `lib/metal-amp.sub` into `lib/cab-4x12.sub` |
 | folk, fingerstyle, acoustic guitar | the `guitar` module; `patches/guitar/fireside.patch` |
 | hip-hop, boom-bap, lo-fi, trip-hop | `patches/floor-plan/cloakroom.patch` (88 BPM) and `patches/ghost-notes/paper-lanterns.patch`; swing on `transport`; slicing from `breaks-jungle.md` move 1; `crush` for the sampler |
-| trap | the pinged 808 in `techno-acid.md` move 4, hat ratchets (`x*3`) in a `.trk`, half-time drums from `bass-music.md` |
+| trap | the pinged boom kick in `techno-acid.md` move 4, hat ratchets (`x*3`) in a `.trk`, half-time drums from `bass-music.md` |
 | UK garage, 2-step | `patches/ghost-notes/glasshouse.patch` (132 BPM, swung) |
 | chiptune, 8-bit | `synthwave.md` for form; `vco { wave: pulse, pw: 0.25 }` for the leads, `wave: tri` for the bass, `noise` into `crush` for drums, tracker tuplets (`C4,E4,G4`) for the fast arpeggios |
 | industrial | `patches/floor-plan/plant-room.patch`, then `techno-acid.md` |
@@ -69,7 +69,7 @@ The cards overlap heavily, and that's the useful part:
   motion out of a generative patch without writing a melody.
 - Motorik's separation of *motion* (drums) from *stasis* (pad) is the structural
   skeleton of half the ambient techno ever made.
-- The 808 hi-hat (six inharmonic squares → high-pass) is a bell if you drop the
+- The analog drum-machine hi-hat (six inharmonic squares → high-pass) is a bell if you drop the
   high-pass and lengthen the envelope.
 
 If a request doesn't name a genre, don't pick one. Ask what it should *feel*

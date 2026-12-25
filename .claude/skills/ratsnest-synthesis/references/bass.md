@@ -3,7 +3,7 @@
 ## When to reach for it
 
 Whenever the low end is the hook rather than the foundation: acid lines,
-808 glides, reese, neuro growls, dub weight. If you just need a root note
+boom glides, reese, neuro growls, dub weight. If you just need a root note
 under a pad, that's a sine and an `adsr` — skip to "Sub" below and stop.
 
 Shipped voices first (interfaces: `lib-voices.md`). A warm, round bass is
@@ -18,7 +18,7 @@ way.
 ## Core patch
 
 An acid line: resonant `ladder`, envelope squelch, and an **accent lane that
-hits both the level and the envelope depth** — that dual routing is the 303's
+hits both the level and the envelope depth** — that dual routing is the acid sound's
 "gimmick circuit" and the reason acid sounds alive instead of sequenced.
 
 ```text
@@ -31,7 +31,7 @@ notes = stepseq { steps: [A1v, A1v, C2v, A1v, G1v, A1v, E2v, D2v],
 eighth -> notes.clock
 
 # Slide: func with nothing on trig slews toward its `in`; `slew: time` takes
-# 60 ms over any interval, as a 303 does.
+# 60 ms over any interval, as an acid line does.
 glide = func { rise: 0.06, fall: 0.06, slew: time }
 notes.cv -> glide.in
 
@@ -87,7 +87,7 @@ drops two octaves silently.
 
 ## Variations
 
-**808 glide bass** — one long sine, `func` slewing the pitch, no filter at
+**Boom glide bass** — one long sine, `func` slewing the pitch, no filter at
 all. Everything comes from the glide time and the saturation.
 
 ```text
@@ -229,7 +229,7 @@ lean on the sine sub layer, not more gain.
   makes it thin. The kick and the sub share 30–100 Hz and must be ducked
   against each other, not filtered apart.
 - `drive { amount: 0.1 }` is already ~2x into the curve. On a bass that's
-  glue; at 0.3 it's a fuzz pedal.
+  glue; at 0.3 it's a fuzz.
 - Free-ringing pitched sources (`string`, `modal`) will ghost through a muted
   section. `func`/`adsr`-driven VCAs won't. Bass wants the VCA.
 
@@ -240,7 +240,7 @@ together), `dub-techno.patch` (the restrained filtered kick/bass economy),
 `patches/lib/bass.sub` (FM bass → `ladder` → `overdrive`, the reusable
 version), `ion.patch`/`halcyon.patch` for chord-lane-tracked roots. Genre
 map: acid → Chicago/Detroit techno, reese → DnB and jungle, neuro →
-dubstep/neurofunk, 808 glide → trap and modern electro, dub bass → dub
+dubstep/neurofunk, boom glide → trap and modern electro, dub bass → dub
 techno and its ambient descendants.
 
 ## Push it further
@@ -253,6 +253,6 @@ techno and its ambient descendants.
    overlapping notes each keep their own FM envelope through the tail.
 4. Run the sub through `grains { pitch: -1, size: 0.3 }` in parallel at low
    level for a sub-octave that tracks without a divider.
-5. Put the whole bass through `overdrive { model: rat, mix: 0.4 }` and
+5. Put the whole bass through `overdrive { model: hardclip, mix: 0.4 }` and
    high-pass the wet path at 200 Hz — distortion for the harmonics, clean
    fundamental underneath.

@@ -141,13 +141,8 @@ wind_bp = svf { cutoff: 420, res: 0.72 }
 wind -> wind_bp.in
 gust -> wind_bp.cutoff : 300
 
-smear = grains { secs: 8, seed: 3 }
+smear = grains { secs: 8, seed: 3, size: 1.6, density: 4, jitter: 0.9, spread: 0.8, pitch: -0.5 }
 wind_bp.bp -> smear.in : 0.7
-1.6 -> smear.size
-4 -> smear.density
-0.9 -> smear.jitter
-0.8 -> smear.spread
--0.5 -> smear.pitch
 ```
 
 ## Arrangement

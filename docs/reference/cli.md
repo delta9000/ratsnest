@@ -319,7 +319,7 @@ no plugin in it could be loaded with the values given. See
 | `build` | `cmake --preset dev && cmake --build build` |
 | `test` | build, then `ctest --test-dir build --output-on-failure` |
 | `test-san` | the tests under ASan + UBSan in `build-san/` |
-| `ci` | warnings-as-errors build and tests in `build-ci/`, after `test-san` |
+| `ci` | `test-san`, then the warnings-as-errors build (`build-ci/`) and the PipeWire-free one (`build-render/`), each with its tests |
 | `check -- <patch or .trk>` | `ratsnest check` |
 | `check-all` | `ratsnest check` on every `.patch` and `.sub` under `patches/` |
 | `render -- <patch> [opts]` | `ratsnest render` |

@@ -102,7 +102,8 @@ engines per row (`patches/riffs/engine-room.patch`).
 `$XDG_CONFIG_HOME/ratsnest/plugins`, else `~/.config/ratsnest/plugins`. Only
 `*.patch` files at its top level are listed. Symlinks are followed to the real
 file, so relative `.sub`, `.trk` and `.wav` paths resolve beside the real
-file. Adding or renaming a patch needs a plugin rescan; editing one does not.
+file. Adding or renaming a patch needs a plugin rescan; editing one does
+not, except to add or remove `extin`.
 A plugin's id is `org.ratsnest.patch.<file name>`, so a DAW project loses its
 plugin if you rename the patch it uses.
 Plugins appear under vendor `ratsnest`. `mise run plugin-install` builds and

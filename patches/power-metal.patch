@@ -209,7 +209,7 @@ ride -> cyms.in2
 crash -> cyms.in3
 
 # ===================== RHYTHM GUITAR (string power chords) =====================
-# Root + fifth strings, palm-muted on the selected strike source, into a RAT.
+# Root + fifth strings, palm-muted on the selected strike source, into a hard clipper.
 groot = string { seed: 11, damping: 0.34, position: 0.3, brightness: 0.55 }
 chord.cv -> groot.v_oct
 -2 -> groot.v_oct                 # A1 on the A chord
@@ -222,12 +222,12 @@ strike_src -> gfifth.strike
 gsum = mix { levels: [0.5, 0.5] }
 groot -> gsum.in1
 gfifth -> gsum.in2
-rhythm = overdrive { model: rat, drive: 0.64, tone: 0.5, mix: 1.0, level: 0.38 }
+rhythm = overdrive { model: hardclip, drive: 0.64, tone: 0.5, mix: 1.0, level: 0.38 }
 gsum.out_l -> rhythm.in
 arr_chorus.cv -> rhythm.tone : 0.15   # brighten the chug in big sections
 
 # Double-track: a second, independently seeded and detuned string pair
-# through its own RAT, panned opposite the first — the metal wall is two
+# through its own clipper, panned opposite the first — the metal wall is two
 # performances hard L/R, never one mono chug.
 groot2 = string { seed: 13, damping: 0.34, position: 0.3, brightness: 0.55 }
 chord.cv -> groot2.v_oct
@@ -243,7 +243,7 @@ strike_src -> gfifth2.strike
 gsum2 = mix { levels: [0.5, 0.5] }
 groot2 -> gsum2.in1
 gfifth2 -> gsum2.in2
-rhythm2 = overdrive { model: rat, drive: 0.6, tone: 0.5, mix: 1.0, level: 0.38 }
+rhythm2 = overdrive { model: hardclip, drive: 0.6, tone: 0.5, mix: 1.0, level: 0.38 }
 gsum2.out_l -> rhythm2.in
 arr_chorus.cv -> rhythm2.tone : 0.15
 
@@ -329,7 +329,7 @@ beat -> lvel_rnd.clock
 lvel_rnd.out -> lvel.cv : 0.3
 lstr.out -> lvel.in
 
-ldist = overdrive { model: tubescreamer, drive: 0.65, tone: 0.62, mix: 0.5, level: 0.5 }
+ldist = overdrive { model: midhump, drive: 0.65, tone: 0.62, mix: 0.5, level: 0.5 }
 lvel -> ldist.in
 sync_de = tempo { bpm: 168, beats: 0.75 }
 ldel = delay { time: 0ms, feedback: 0.3, mix: 0.18, tone: 5000hz }

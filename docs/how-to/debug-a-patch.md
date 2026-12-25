@@ -15,7 +15,7 @@ the bug. These print after `warning: `, most of them with the file in front:
 
 | Message | What to do |
 |---|---|
-| `nothing is cabled into 'out'; the patch is silent` | Cable the last stage to `out.in`, or `out.left` and `out.right`. `play` does not print this one. |
+| `nothing is cabled into 'out'; the patch is silent` | Cable the last stage to `out.in`, or `out.left` and `out.right`. |
 | `cable into 'o.vel' adds to its default of 1 and is clamped; write vel: 0 in o to let it play` | The input already rests at its maximum, so the cable does nothing. Set the base to 0. |
 | `cannot load sample 'no.wav'; using silence` | Fix the path. It starts from the folder of the patch or sub that names it. |
 | `` plugin 'No Such': not found (see `ratsnest plugins`); it will be silent `` | Use a name that `ratsnest plugins` lists. |

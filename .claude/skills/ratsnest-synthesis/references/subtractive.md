@@ -200,7 +200,7 @@ sweep sounds like rather than how much.
 - `func`'s `rise`/`fall` are seconds per **1.0 unit**, so as a portamento
   slew, `rise: 0.12` glides a whole octave in 120 ms and a semitone in 10 ms.
   Bigger leaps take proportionally longer. For a slide that takes as long
-  whatever the interval, as on a 303, set `slew: time` (try 60 ms).
+  whatever the interval, as on an acid line, set `slew: time` (try 60 ms).
 - Never patch anything to that glide `func`'s `trig`. One rising edge and it
   stops being a slew limiter and becomes an envelope, permanently.
 - `vca { response: exp }` squares the gain, so an envelope peaking at 0.9
@@ -210,8 +210,8 @@ sweep sounds like rather than how much.
 
 ## Where it shows up
 
-Everything from 1970s onward: Moog/Roland bass and leads, trance supersaws,
-acid 303 lines, string machines, film-score brass pads. In this repo:
+Everything from 1970s onward: analog mono bass and leads, trance supersaws,
+acid lines, string machines, film-score brass pads. In this repo:
 `patches/keys.patch` is the reference two-envelope voice, `patches/berlin.patch`
 runs PWM and relative FM with no filter at all (Phase 1a constraint, still
 instructive), `patches/pluck.patch` uses a plucked `ladder` for its bass, and

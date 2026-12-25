@@ -201,7 +201,7 @@ feedback is positive only.
 **`chorus` and `phaser`.** `chorus` is stereo (feed a mono source to both
 inputs to fan it out) and has no feedback — that's the flanger regime.
 `phaser` is mono, and `mix: 0.5` is where the notches are deepest; `spread`
-controls whether the stages are coincident (tight, Phase-90) or fanned
+controls whether the stages are coincident (tight, like a four-stage pedal) or fanned
 (vocal). Stack them: `phaser -> chorus` is `modfx.patch`.
 
 ```text

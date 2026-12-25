@@ -125,5 +125,10 @@ Before adapting a distinctive algorithm or implementation:
 4. When dependencies or borrowed implementations change, update their version,
    mapping, and notice in the same commit.
 
+Name things generically. No brand, product or trademark in a module, option,
+patch or file name, or in prose that describes a sound (`model: midhump`, "punch
+kick"). Exceptions: credits above, and software or formats we really
+interoperate with (Surge XT, CLAP, DX7 `.syx`).
+
 Never invent provenance. Mark an origin unresolved until a primary source can
 be verified.

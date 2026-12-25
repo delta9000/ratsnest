@@ -36,7 +36,7 @@ pattern relies on ghost notes.
 
 ## `lib/bass.sub`
 
-FM bass voice with low-pass filter and tubescreamer-style overdrive. 2-op FM (dual) into a ladder filter for warmth, then overdrive for grit. It has no pitch input: each instance plays one note, so use `synth-voice.sub` or `reese.sub` for a line. It peaks at +3.5 dBFS at unity; cable it at 0.4 to 0.5.
+FM bass voice with low-pass filter and mid-hump overdrive. 2-op FM (dual) into a ladder filter for warmth, then overdrive for grit. It has no pitch input: each instance plays one note, so use `synth-voice.sub` or `reese.sub` for a line. It peaks at +3.5 dBFS at unity; cable it at 0.4 to 0.5.
 
 **Inputs:** `trig`
 
@@ -118,7 +118,7 @@ sidechain pump as a RELATIVE gain: a kick trigger dips the gain to `depth_db` an
 
 ## `lib/frozen-cloud.sub`
 
-Clouds freeze locked to one chord. Records a mono drone bed into a grains buffer; freeze=high locks a kosmische pad. The source must hold one pitch or chord while it records, for longer than the buffer: grains read from the middle of it (0.5 to 0.67 of the way back), so a chord change less than a buffer before the freeze is heard as a smear.
+A frozen grain cloud locked to one chord. Records a mono drone bed into a grains buffer; freeze=high locks a kosmische pad. The source must hold one pitch or chord while it records, for longer than the buffer: grains read from the middle of it (0.5 to 0.67 of the way back), so a chord change less than a buffer before the freeze is heard as a smear.
 
 Cable the source into `in` and hold `freeze` high to lock the buffer. `lvl` is the fader; it also opens the low-pass. `main` and `dry` are the same mono pad (`main` at 0.72), and `hall` is a reverb send that follows `lvl`.
 
@@ -215,7 +215,7 @@ the mastering bus, as one instance: DC block -> parametric EQ -> kick-sidechain 
 
 ## `lib/metal-amp.sub`
 
-a high-gain tube head, tuned against a Peavey 6505+ on its red channel: four `tube`s, a `tonestack` and a `poweramp`. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS; sum the strings before it, so chords intermodulate. For tight riffing put `overdrive { model: tubescreamer, drive: 0.15, tone: 0.3, level: 0.6 }` and a `gate` in front, with `depth: 0.8, presence: 0.2`.
+a high-gain tube head, tuned against a Peavey 6505+ on its red channel: four `tube`s, a `tonestack` and a `poweramp`. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS; sum the strings before it, so chords intermodulate. For tight riffing put `overdrive { model: midhump, drive: 0.15, tone: 0.3, level: 0.6 }` and a `gate` in front, with `depth: 0.8, presence: 0.2`.
 
 **Inputs:** `in`
 
@@ -482,7 +482,7 @@ multi-burst noise clap. Not physical modeling; the kit roster needs it. NOTE: de
 
 ## `lib/kit/crash.sub`
 
-crash cymbal: the kit/hat.sub construction at cymbal scale. A 40-mode metal bank (the 808-hash ratio set, docs/attribution.md) tuned low and a band-passed noise wash, both CONTINUOUSLY DRIVEN by two-stage enveloped noise (a driven resonator gives coloured noise, not a clean ring): an 80 ms stick splash on top of a long exponential wash. Kit voice contract: `trig` fires, `accent` (0..1, latched per hit) sets level and brightness, `choke` grabs it (a hand on the cymbal).
+crash cymbal: the kit/hat.sub construction at cymbal scale. A 40-mode metal bank (an analog drum machine's ratio set, docs/attribution.md) tuned low and a band-passed noise wash, both CONTINUOUSLY DRIVEN by two-stage enveloped noise (a driven resonator gives coloured noise, not a clean ring): an 80 ms stick splash on top of a long exponential wash. Kit voice contract: `trig` fires, `accent` (0..1, latched per hit) sets level and brightness, `choke` grabs it (a hand on the cymbal).
 
 **Inputs:** `trig`, `accent` (0.7), `choke`
 
@@ -499,7 +499,7 @@ crash cymbal: the kit/hat.sub construction at cymbal scale. A 40-mode metal bank
 
 ## `lib/kit/hat.sub`
 
-struck-metal hat, calibrated against acoustic and TR-808 samples: a 40-mode metal bank driven by a burst of noise, under a band-passed wash of the same noise. Dark and acoustic-leaning; `hat_model.sub` is the brighter one. One file, both hats: a short `decay` for closed, a long one for open, and the closed hat's trigger into the open one's `choke`.
+struck-metal hat, calibrated against acoustic and analog drum-machine samples: a 40-mode metal bank driven by a burst of noise, under a band-passed wash of the same noise. Dark and acoustic-leaning; `hat_model.sub` is the brighter one. One file, both hats: a short `decay` for closed, a long one for open, and the closed hat's trigger into the open one's `choke`.
 
 **Inputs:** `trig`, `accent` (0.7), `choke`
 
@@ -516,7 +516,7 @@ struck-metal hat, calibrated against acoustic and TR-808 samples: a 40-mode meta
 
 ## `lib/kit/hat_model.sub`
 
-ring-modulated hi-hat (brighter, TR-808/electronic flavour; complements the darker, acoustic-leaning hat.sub). Open and closed hats work as in `hat.sub`.
+ring-modulated hi-hat (brighter, electronic flavour; complements the darker, acoustic-leaning hat.sub). Open and closed hats work as in `hat.sub`.
 
 **Inputs:** `trig`, `accent` (0.7), `choke`
 

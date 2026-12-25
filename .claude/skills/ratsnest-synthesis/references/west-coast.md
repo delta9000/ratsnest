@@ -3,7 +3,7 @@
 ## When to reach for it
 
 When a subtractive voice sounds like a synth patch and you want something
-that sounds like an *object being struck*. Buchla's design premise was that
+that sounds like an *object being struck*. The west-coast design premise is that
 brightness should come from driving a waveshaper harder, not from opening a
 filter — so loudness and timbre move together, the way they do in every
 physical instrument. That is why folded-and-gated voices read as percussive,
@@ -70,7 +70,7 @@ low residual glow under the plucks on every third step.
 
 ## Variations
 
-**Buchla bongo.** The canonical patch: a plain sine, a folder swept by a very
+**West-coast bongo.** The canonical patch: a plain sine, a folder swept by a very
 short envelope, an `lpg` with a ~90 ms decay. No noise, no filter, no
 oscillator pitch modulation.
 
@@ -228,11 +228,10 @@ own velocity.
 
 ## Where it shows up
 
-Buchla 200/Music Easel and its descendants: Alessandro Cortini's Easel work
+The 1970s California modulars and their descendants: Alessandro Cortini's work
 (one oscillator drone, pitch from the keyboard, envelope from the pulser into
-the LPG), Kaitlyn Aurelia Smith's 100/200e patches, Kali Malone's just-tuned
-Buchla sine drones, Suzanne Ciani's quad Buchla performances. Modern
-descendants: Make Noise DPO/Optomix, Verbos, Instruō. In this repo:
+the LPG), Kaitlyn Aurelia Smith's modular patches, Kali Malone's just-tuned
+sine drones, Suzanne Ciani's quadraphonic performances. In this repo:
 `patches/west-coast.patch` is the reference (folded triangle, vactrol plucks,
 noise ring-modulated by the raw oscillator), and `docs/research/
 2026-07-20-modular-ambient-technique.md` §2 has the sourced background.
@@ -245,7 +244,7 @@ noise ring-modulated by the raw oscillator), and `docs/research/
 - Two folders in series with a `math { op: mult }` between them, the second
   fed a different envelope. Serial folding is not the same as more folding.
 - Strike the LPG from a `bern` at `prob: 0.15` off a fast clock instead of a
-  regular pulse — Buchla bongos that decide their own rhythm.
+  regular pulse — bongos that decide their own rhythm.
 - Run the folder output into `modal.in` instead of the LPG. Wavefolded
   excitation into a physical resonator is a whole sound family neither card
   covers on its own.

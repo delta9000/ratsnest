@@ -1,4 +1,4 @@
-# kit/hat_model.sub -- ring-modulated hi-hat (brighter, TR-808/electronic
+# kit/hat_model.sub -- ring-modulated hi-hat (brighter, electronic
 # flavour; complements the darker, acoustic-leaning hat.sub).
 #
 # Model: five pairs of pulse oscillators ring-modulated together
@@ -10,7 +10,7 @@
 # steeper slope kills it. Mixed UNDER a louder broadband white-noise wash (a
 # real hat is mostly noise); a two-stage envelope gates both, and a
 # non-resonant lowpass ceiling sets brightness. Built and measured against
-# real hat samples (acoustic + TR-808): flatness ~0.30, peak/median 7, centroid
+# real hat samples (acoustic + drum machine): flatness ~0.30, peak/median 7, centroid
 # 7-9 kHz, no pitched low-mid peak -- all inside the sampled range. See
 # docs/research/2026-07-19-hihat-synthesis-recovered.md (Recipe 1) for the
 # derivation and the measurement trail.

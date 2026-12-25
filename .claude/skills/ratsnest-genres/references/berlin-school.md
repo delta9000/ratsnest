@@ -236,7 +236,7 @@ not a 30 s probe.
 
 ## Listening
 
-- **Tangerine Dream, *Phaedra*** — the cross-delayed Moog sequence over a
+- **Tangerine Dream, *Phaedra*** — the cross-delayed modular sequence over a
   17-minute side. Steal the drift: their sequencer was not stable, and the
   slow detune is why it breathes.
 - **Tangerine Dream, *Rubycon*** — the filter-opening arc at its most

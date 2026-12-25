@@ -5,7 +5,7 @@ trk = tracker { file: "chug.trk" }
 clk -> trk.clock
 
 # left: every string of one take into one amp, so the chords grind together
-lamp = overdrive { model: rat, drive: 0.6, tone: 0.55 }
+lamp = overdrive { model: hardclip, drive: 0.6, tone: 0.55 }
 lcab = sub { file: "../lib/cabinet.sub" }
 l6 = guitar { strings: electric, string: 6, seed: 1, release: 0.06s }
 trk.s6.gate -> l6.gate
@@ -29,7 +29,7 @@ lamp -> lcab.in
 lcab -> out.left : 0.35
 
 # right: every string of one take into one amp, so the chords grind together
-ramp = overdrive { model: rat, drive: 0.6, tone: 0.55 }
+ramp = overdrive { model: hardclip, drive: 0.6, tone: 0.55 }
 rcab = sub { file: "../lib/cabinet.sub" }
 r6 = guitar { strings: electric, string: 6, seed: 2, release: 0.06s }
 trk.s6.gate -> r6.gate

@@ -1,6 +1,6 @@
 # motorik -- krautrock / kosmische drone at 122 BPM, ~2:06.
 # With granular freeze: the drone bed is recorded into a 2.5 s
-# `grains` buffer and frozen mid-song to lock a Clouds-style soundscape,
+# `grains` buffer and frozen mid-song to lock a frozen-cloud soundscape,
 # which then feeds the plate verb. Live bed keeps moving underneath.
 #
 # Harmony: Em | D | C | Em (i - VII - VI - i), one chord per bar. The
@@ -202,7 +202,7 @@ gtr_str = string { seed: 3, damping: 0.72, position: 0.22 }
 gtr_note -> gtr_str.v_oct
 gtr_euclid.trig -> gtr_str.strike
 
-gtr_od = overdrive { model: klon, drive: 1, tone: 0.6, level: 0.5, mix: 0.65 }
+gtr_od = overdrive { model: transparent, drive: 1, tone: 0.6, level: 0.5, mix: 0.65 }
 gtr_str.out -> gtr_od.in : 0.6
 
 gtr_filt = svf { cutoff: 2200, res: 0.25 }
@@ -221,7 +221,7 @@ gtr_lvl -> gtr_amp.cv : 0.6
 
 # ---- granular freeze: records the drone bed, locks when freeze=1 ----
 # The mutable bed keeps evolving underneath; the frozen grain cloud IS the
-# kosmische pad — textbook Clouds: record 2.5 s, freeze, slow position drift.
+# kosmische pad — textbook granular freeze: record 2.5 s, freeze, slow position drift.
 # Only drone bed — single harmony, so freeze stays in tune.
 # Excluded guitar: different pitch each eighth = polyphonic smear.
 cloud_feed = mix { levels: [0.85, 0.45] }

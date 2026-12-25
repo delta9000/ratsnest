@@ -50,7 +50,7 @@ every bar for free.
 | wobble | `lfo` + `vca` + `func` + `ladder` | cutoff 260 base, depth 1400, res 0.62 |
 | growl | `fm { algo: dual }` | ratios `[1,1,3.5,1,7,2]`, `fb` on ops 2 and 5 |
 | formants | 3× `svf.bp` + 2× `xfade` | 700 / 1150 / 2400 Hz, `res: 0.85` |
-| dirt | `overdrive { model: rat }` | `drive: 0.45, mix: 1`, then `dcblock` |
+| dirt | `overdrive { model: hardclip }` | `drive: 0.45, mix: 1`, then `dcblock` |
 | drums | `lib/kit/*.sub` | snare on 3, big; hats sparse and wide |
 
 ## Signature moves
@@ -165,14 +165,14 @@ bar-clocked `stepseq` for a bass that pronounces words.
 ### 5. Dirt last, DC-block after it
 
 ```text
-grind = overdrive { model: rat, drive: 0.45, tone: 0.55, mix: 1 }
+grind = overdrive { model: hardclip, drive: 0.45, tone: 0.55, mix: 1 }
 x2 -> grind.in
 gdc = dcblock { cutoff: 25 }
 grind -> gdc.in_l                      # read .out_l
 ```
 
-`rat` is hard-clip, huge gain, dark — the neuro default. `muff` for a fuzzier
-dubstep growl, `klon` when the modulation is already doing the work. Never on
+`hardclip` has huge gain and a dark tone: the neuro default. `fuzz` for a fuzzier
+dubstep growl, `transparent` when the modulation is already doing the work. Never on
 the sub bus.
 
 ## Arrangement

@@ -35,9 +35,9 @@ bar -> four_bar.in
 | offbeat rim | `logic` (eighth AND NOT quarter) → `modal.strike` | `structure: 0.14`, `damping: 0.2` |
 | pad (stasis) | three `vco { wave: saw }`, **no envelope, ever** | root + fifth + octave tri |
 | pad motion | two `lfo` at 0.017 Hz and 0.0071 Hz → `svf.cutoff` | base 620, depths 180 / 240 |
-| ostinato | `euclid { steps: 7 }` → `stepseq` → `string` | `damping: 0.7`, klon overdrive |
+| ostinato | `euclid { steps: 7 }` → `stepseq` → `string` | `damping: 0.7`, `transparent` overdrive |
 | tape echo | `delay { feedback: 0.3, slew: 0.35 }` on the **drum bus** | 173 ms, wow + flutter LFOs |
-| glue | `overdrive { model: klon, mix: 0.6 }` | on the ostinato, not the mix |
+| glue | `overdrive { model: transparent, mix: 0.6 }` | on the ostinato, not the mix |
 
 ## Signature moves
 
@@ -160,7 +160,7 @@ ost_pat.trig -> ost_seq.clock
 ost = string { seed: 3, damping: 0.7, position: 0.24, brightness: 0.55 }
 ost_seq.cv -> ost.v_oct
 ost_pat.trig -> ost.strike
-ost_od = overdrive { model: klon, drive: 1, tone: 0.6, level: 0.5, mix: 0.6 }
+ost_od = overdrive { model: transparent, drive: 1, tone: 0.6, level: 0.5, mix: 0.6 }
 ost.out -> ost_od.in : 0.5
 ost_amp = vca { gain: 0.45 }
 ost_od.out -> ost_amp.in
@@ -217,7 +217,7 @@ apart (±0.3) and leave kick, snare and pad centred.
 ## In this repo
 
 - `patches/motorik.patch` — the direct ancestor of this card: 122 BPM,
-  Em–D–C–Em, string drone into `phaser`, guitar via `string` + klon overdrive,
+  Em–D–C–Em, string drone into `phaser`, guitar via `string` + `transparent` overdrive,
   and a `grains` freeze that locks the drone bed into a kosmische pad. Steal
   the freeze section and the guitar chain wholesale.
 - `patches/permafrost.patch` — motorik's structure at 118 BPM with a

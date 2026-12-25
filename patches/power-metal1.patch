@@ -156,7 +156,7 @@ hhp.hp -> hats.in
 henv -> hats.cv
 
 # ===================== RHYTHM GUITAR (string power chords) =====================
-# Root + fifth strings, palm-muted on the selected strike source, into a RAT.
+# Root + fifth strings, palm-muted on the selected strike source, into a hard clipper.
 groot = string { seed: 11, damping: 0.34, position: 0.3, brightness: 0.55 }
 chord.cv -> groot.v_oct
 -2 -> groot.v_oct                 # A1 on the A chord
@@ -169,7 +169,7 @@ strike_src -> gfifth.strike
 gsum = mix { levels: [0.5, 0.5] }
 groot -> gsum.in1
 gfifth -> gsum.in2
-rhythm = overdrive { model: rat, drive: 0.64, tone: 0.5, mix: 1.0, level: 0.38 }
+rhythm = overdrive { model: hardclip, drive: 0.64, tone: 0.5, mix: 1.0, level: 0.38 }
 gsum.out_l -> rhythm.in
 arr_chorus.cv -> rhythm.tone : 0.15   # brighten the chug in big sections
 
@@ -201,7 +201,7 @@ arr_leadgate.cv -> lead_gate.b     # only strike when the lead lane is open
 lstr = string { seed: 20, damping: 0.55, position: 0.22, brightness: 0.5 }
 lseq.cv -> lstr.v_oct
 lead_gate -> lstr.strike
-ldist = overdrive { model: tubescreamer, drive: 0.96, tone: 0.62, mix: 1.0, level: 0.4 }
+ldist = overdrive { model: midhump, drive: 0.96, tone: 0.62, mix: 1.0, level: 0.4 }
 lstr.out -> ldist.in
 ldel = delay { time: 0.214s, feedback: 0.24, mix: 0.12, tone: 5000hz }
 ldist.out -> ldel.in

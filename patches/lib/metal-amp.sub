@@ -9,7 +9,7 @@
 # Feed it a clean guitar whose hard low E peaks near -10 dBFS, and turn `input`
 # if yours differs. Sum the strings first: a chord has to go through one amp.
 # For tight modern riffing put a pedal in front, as players do:
-#   ped = overdrive { model: tubescreamer, drive: 0.15, tone: 0.3, level: 0.6 }
+#   ped = overdrive { model: midhump, drive: 0.15, tone: 0.3, level: 0.6 }
 # with `depth: 0.8, presence: 0.2` to give back the lows it takes and tame its bite,
 # and a `gate` before the amp, because this much gain lifts any noise.
 #

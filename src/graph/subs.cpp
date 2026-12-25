@@ -131,10 +131,7 @@ const dsl::Value* numeric_param(Ctx& ctx, const std::string& file, const ParamMa
 bool is_enum_value(const std::string& type, const std::string& key, const dsl::Value& v) {
   const dsp::ModuleInfo* info = dsp::find_module(type);
   const dsp::ConfigInfo* c = info ? info->config(key) : nullptr;
-  if (!c || !c->enum_vals || v.kind != dsl::Value::Kind::Ident) return false;
-  const char* const* e = c->enum_vals;
-  while (*e && v.str != *e) ++e;
-  return *e != nullptr;
+  return c && c->enum_vals && v.kind == dsl::Value::Kind::Ident && c->enum_name(v.str);
 }
 
 void substitute(Ctx& ctx, const std::string& file, dsl::PatchAst& body,

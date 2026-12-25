@@ -21,7 +21,7 @@ wow_hz    = param { default: 0.55hz }   # slow speed wobble
 wow_s     = param { default: 0.0018 }   # wow depth, seconds of delay swing
 flut_s    = param { default: 0.0004 }   # flutter depth, seconds
 hum       = param { default: 0.006 }    # 60 Hz into the overdrive
-drive     = param { default: 0.45 }     # tubescreamer drive
+drive     = param { default: 0.45 }     # overdrive drive
 tone      = param { default: 0.3 }
 level     = param { default: 0.45 }
 lo        = param { default: 150 }      # band high-pass, Hz
@@ -48,7 +48,7 @@ wow  -> tm.time : wow_s
 flut -> tm.time : flut_s
 in -> tm.in
 mains = vco { freq: 60hz }
-od = overdrive { model: tubescreamer, drive: drive, tone: tone, level: level }
+od = overdrive { model: midhump, drive: drive, tone: tone, level: level }
 tm    -> od.in
 mains -> od.in : hum
 band_hp = svf { cutoff: lo }

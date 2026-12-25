@@ -82,9 +82,7 @@ dsp::ConfigValue to_config_value(const dsl::Value& v) {
 std::string enum_error(const dsp::ConfigInfo& ci, const dsl::Value& v) {
   std::vector<std::string> vals;
   for (const char* const* e = ci.enum_vals; *e; ++e) vals.emplace_back(*e);
-  auto valid = [&](const dsl::Value& item) {
-    return std::find(vals.begin(), vals.end(), item.str) != vals.end();
-  };
+  auto valid = [&](const dsl::Value& item) { return ci.enum_name(item.str) != nullptr; };
   const bool array = ci.kind == dsp::ConfigKind::Enums;
   if (array ? (v.kind == dsl::Value::Kind::Array && std::all_of(v.items.begin(), v.items.end(), valid))
             : valid(v)) return {};
