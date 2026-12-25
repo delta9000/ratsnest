@@ -1,0 +1,55 @@
+# loading-dock -- a bass and a small kit: eight bars of fingers in A minor, with
+# muted ghost notes and slides, then eight of a pick in E minor and a last chord.
+# Every string is its own `bass`, so a new note stops only the old one on that
+# string. 36 seconds; play the whole of it with `-d song --tail 2s`.
+clk = transport { bpm: 116, division: 4 }
+trk = tracker { file: "loading-dock.trk" }
+clk.clock -> trk.clock
+trk.hand.cvb -> clk.swing
+
+# A slur slides: only then does the pitch take time to arrive, so a fresh note
+# is still plucked at its own fret.
+f4 = func { rise: 0, fall: 0, slew: time }
+f3 = func { rise: 0, fall: 0, slew: time }
+f2 = func { rise: 0, fall: 0, slew: time }
+f1 = func { rise: 0, fall: 0, slew: time }
+trk.s[4, 3, 2, 1].voct -> f[4, 3, 2, 1].in
+trk.s[4, 3, 2, 1].slide -> f[4, 3, 2, 1].rise : 0.12
+trk.s[4, 3, 2, 1].slide -> f[4, 3, 2, 1].fall : 0.2
+
+b4 = bass { string: 4, tone: 0.75, release: 0.07s }
+b3 = bass { string: 3, tone: 0.75, release: 0.07s }
+b2 = bass { string: 2, tone: 0.75, release: 0.07s }
+b1 = bass { string: 1, tone: 0.75, release: 0.07s }
+f[4, 3, 2, 1] -> b[4, 3, 2, 1].voct
+trk.s[4, 3, 2, 1].gate -> b[4, 3, 2, 1].gate
+trk.s[4, 3, 2, 1].vel -> b[4, 3, 2, 1].vel
+trk.s[4, 3, 2, 1].cva -> b[4, 3, 2, 1].mute
+# The pick comes with the tone knob all the way up.
+trk.hand.cva -> b[4, 3, 2, 1].pick
+trk.hand.cva -> b[4, 3, 2, 1].tone : 0.25
+
+# One gentle compressor over all four strings.
+squeeze = compressor { threshold: -20, ratio: 3, attack: 0.02, release: 0.12, makeup: 8 }
+b[4, 3, 2, 1] -> squeeze.in_l
+b[4, 3, 2, 1] -> squeeze.in_r
+
+kick = sub { file: "../lib/kit/kick.sub", tune: 52hz, decay: 0.3 }
+snare = sub { file: "../lib/kit/snare.sub", decay: 0.3, dyn: 0.8 }
+hat = sub { file: "../lib/kit/hat.sub", decay: 0.12, dyn: 0.8 }
+trk.kick.[gate, vel] -> kick.[trig, accent]
+trk.snare.[gate, vel] -> snare.[trig, accent]
+trk.hat.[gate, vel] -> hat.[trig, accent]
+room = reverb { model: hall, size: 0.3, decay: 0.3, mix: 1, predelay: 0.005s }
+snare -> room.in_l : 0.35
+snare -> room.in_r : 0.35
+hat -> room.in_r : 0.14
+
+bus = limiter { threshold: -1 }
+squeeze.out_[l, r] -> bus.in_[l, r]
+kick -> bus.in_[l, r] : 0.8
+snare -> bus.in_[l, r] : 0.55
+hat -> bus.in_l : 0.2
+hat -> bus.in_r : 0.3
+room.out_[l, r] -> bus.in_[l, r]
+bus.out_[l, r] -> out.[left, right]
