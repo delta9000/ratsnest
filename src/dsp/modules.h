@@ -75,5 +75,6 @@ extern const ModuleInfo fm_info;
 extern const ModuleInfo chorus_info;
 extern const ModuleInfo phaser_info;
 extern const ModuleInfo piano_info;
+extern const ModuleInfo guitar_info;
 extern const ModuleInfo soundboard_info;
 }  // namespace ms::dsp
