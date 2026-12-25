@@ -19,7 +19,8 @@ For a guitar, use `guitar { strings: nylon }`, `steel` or `electric`, learned
 from recordings, one module per string (`patches/guitar/fireside.patch`). The
 acoustics need no body or EQ after them; the electric is a bare pickup signal
 that wants an amp and a cabinet (`patches/guitar/chug.patch`). `mute` is the
-palm. Its `vel` base is 0 too.
+palm; `bend` (semitones) and `vibrato` (cents) are the fretting hand
+(`patches/guitar/lead.patch`). Its `vel` base is 0 too.
 
 Excitation → resonance → shaping, with the shaping *inside* the resonance:
 `damping` is the envelope. That is the whole reason these voices sound alive.

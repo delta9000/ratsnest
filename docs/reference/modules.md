@@ -1470,8 +1470,10 @@ E4 at 0.583), `vel` 0 (`0..1`; **base 0, so cable velocity in**, or write
 `vel: 0.6`), `string` 0 (`1` = high E to `6` = low E, `0` = whichever plays the
 note lowest on the neck), `decay` 1 (ring time multiplier, `0.05..8`), `body` 1
 (the thump of the box, `0..4`), `noise` 1 (finger or pick noise, `0..4`),
-`release` 0.12 s (how long a damped note takes to fall 60 dB) and `mute` 0
-(`0..1`: a palm resting on the strings at the bridge). Output `out`.
+`release` 0.12 s (how long a damped note takes to fall 60 dB), `mute` 0
+(`0..1`: a palm resting on the strings at the bridge), and the fretting hand:
+`bend` 0 (semitones, `-12..24`), `vibrato` 0 (cents, `0..400`) and `glide`
+0.45 s (how long a bend takes). Output `out`.
 
 Two small neural networks run once, at the pluck. One writes the level, the
 decay and the beating of up to 80 partials from the string, the fret and the
@@ -1491,14 +1493,23 @@ neural runs per sample.
   own guess. A mute shortens the ring and darkens it, least on the low E, which
   keeps its pick edge. Only the electric was recorded muted, so nylon and steel borrow
   the change it makes to the electric's strings.
+- `bend` and `vibrato` can change while a note rings. A bend that is already set
+  when the note is plucked is there from the start; one that changes later eases
+  in and out over `glide`. Vibrato runs near 4 Hz, a little uneven, and pulls
+  the string up from its fret, or lets it down if it is bent. 25 is what the
+  recorded player does on a plain note; a wide rock vibrato is 60 to 100. In a tracker, give the
+  track a `cva` for the bend and a `cvb` for the vibrato
+  (`patches/guitar/lead.patch`).
 - For distortion, sum the strings of one guitar before the amp, so that chords
   grind (`patches/guitar/chug.patch`, a double-tracked palm-muted riff).
 - No two plucks are identical. `seed` picks the instrument's own unevenness
   from fret to fret and the order of the variation; a render repeats exactly.
 
 A hard low E peaks near -10 dBFS. A note costs less as its high partials die,
-and nothing once it is silent. Bends and `release` are written by hand, not
-learned.
+and nothing once it is silent. `release` is written by hand.
+The bend and vibrato follow the pace, direction and shape measured on 53
+recorded bends and 85 vibrato notes; no network is involved, because in those
+recordings a string with vibrato rings about as long as one without.
 [Attribution](../attribution.md) lists the recordings; `tools/train_guitar.py`
 repeats the training.
 
