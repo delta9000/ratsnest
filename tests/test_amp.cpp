@@ -100,7 +100,7 @@ TEST_CASE("tube: a loud burst blocks the grid, then lets go") {
 }
 
 TEST_CASE("tonestack: bass and treble raise their ends, mid at noon is scooped") {
-  for (const char* model : {"slo", "marshall", "bassman"}) {
+  for (const char* model : {"slo", "marshall", "bassman", "twin", "vox"}) {
     CAPTURE(model);
     const auto at = [&](double hz, float bass, float mid, float treble) {
       auto m = make("tonestack", "model", model);

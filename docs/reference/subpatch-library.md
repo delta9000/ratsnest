@@ -70,6 +70,48 @@ a closed 4x12 guitar cabinet and close mic as a filter, for after distortion (`o
 | `top` | `5khz` | where the steep top roll-off starts |
 
 
+## `lib/chime-amp.sub`
+
+a chiming British combo at the edge of breakup, tuned against a Vox AC15: soft picking is nearly clean, hard picking barks and compresses. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS.
+
+**Inputs:** `in`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `input` | `0` | dB, to match your guitar's level |
+| `gain` | `0` | dB around the captured amp |
+| `bass` | `0` | tone stack, 0..1 |
+| `mid` | `0.88` | tone stack, 0..1 |
+| `treble` | `0.5` | tone stack, 0..1 |
+| `presence` | `0.49` | power amp highs, 0..1 |
+| `depth` | `0.28` | power amp lows, 0..1 |
+| `sag` | `0.41` | supply sag, 0..1 |
+
+
+## `lib/clean-amp.sub`
+
+a clean American combo with a wide, glassy top, tuned against a Fender Twin Reverb. It stays clean however hard you play. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS.
+
+**Inputs:** `in`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `input` | `0` | dB, to match your guitar's level |
+| `gain` | `0` | dB around the captured amp |
+| `bass` | `0.22` | tone stack, 0..1 |
+| `mid` | `0.07` | tone stack, 0..1 |
+| `treble` | `0.37` | tone stack, 0..1 |
+| `presence` | `1` | power amp highs, 0..1 |
+| `depth` | `0.03` | power amp lows, 0..1 |
+| `sag` | `0` | supply sag, 0..1 |
+
+
 ## `lib/club-master.sub`
 
 master-chain.sub preset for club loudness (about -8 to -7 LUFS on a full techno mix), true-peak safe.
@@ -85,6 +127,27 @@ master-chain.sub preset for club loudness (about -8 to -7 LUFS on a full techno 
 | `drive` | `12.5` | clipper drive, dB: the loudness knob |
 | `key_bus` | `0.35` | share of the bus in the comp key |
 | `hold_back` | `6` | dB withheld while the glue idles; 0 = never. Keeps a kick-less section under the full band |
+
+
+## `lib/crunch-amp.sub`
+
+a classic-rock crunch head, tuned against a Marshall JCM2000: hard picking grinds, soft picking cleans it up. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS.
+
+**Inputs:** `in`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `input` | `0` | dB, to match your guitar's level |
+| `gain` | `0` | dB around the captured amp |
+| `bass` | `0.49` | tone stack, 0..1 |
+| `mid` | `0.52` | tone stack, 0..1 |
+| `treble` | `0.74` | tone stack, 0..1 |
+| `presence` | `0.53` | power amp highs, 0..1 |
+| `depth` | `0.19` | power amp lows, 0..1 |
+| `sag` | `0.54` | supply sag, 0..1 |
 
 
 ## `lib/duck.sub`

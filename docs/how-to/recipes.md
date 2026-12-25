@@ -161,7 +161,11 @@ amp -> cab.in
 cab -> out.in : 0.5
 ```
 
-`patches/metal-riff.patch` is that with a riff and a noise gate. To design your
+For other styles there are `lib/clean-amp.sub` (Fender Twin), `lib/chime-amp.sub`
+(Vox AC15) and `lib/crunch-amp.sub` (Marshall JCM2000); `patches/amps.patch`
+plays one phrase through all three, soft then hard. They need no pedal.
+
+`patches/metal-riff.patch` is the metal rig with a riff and a noise gate. To design your
 own amp, wire the same [modules](../reference/modules.md#tube) differently.
 This is an older, crunchier one: fewer stages, no cold one, more mids, and a
 power amp that does part of the clipping.

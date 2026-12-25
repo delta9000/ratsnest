@@ -1543,8 +1543,9 @@ guitar amp. Inputs `in` 0, `bass`, `mid`, `treble` 0.5 (all `0..1`); output
 `out`. A third-order filter solved from the network's resistors and
 capacitors, so the knobs interact as they do on an amp. It only ever cuts:
 expect 3 to 10 dB less out with everything at noon, and a scoop near 500 Hz.
-`model` is `slo` (47k slope resistor), `marshall` (33k, more mids) or
-`bassman` (56k). Put it after the preamp's distortion for a modern amp, or
+`model` is `slo` (47k slope resistor), `marshall` (33k, more mids),
+`bassman` (56k), `twin` (100k, a deep scoop) or `vox` (100k, small treble
+capacitor, bright). Put it after the preamp's distortion for a modern amp, or
 between two `tube`s for an older one. `bass` is a log pot.
 
 ## `poweramp`

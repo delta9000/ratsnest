@@ -1,0 +1,42 @@
+# One guitar, three amps in turn: clean, chime, crunch. Each gets the same
+# phrase picked softly, then hard, which is what tells them apart. All three are
+# the amp kit wired differently; open the .sub files to see how.
+clk = clock { bpm: 440 }
+notes = stepseq { steps: [E2v, B2v, E3v, G3v, A2v, E3v, A3v, D4v],
+                  vels: [.3, .3, .3, .3, .3, .3, .3, .3, 1, 1, 1, 1, 1, 1, 1, 1] }
+clk -> notes.clock
+str = string { seed: 3, damping: 0.7, position: 0.15 }
+notes.cv -> str.v_oct
+notes.gate -> str.strike
+pick = vca { gain: 0 }
+str -> pick.in : 0.35
+notes.vel -> pick.cv
+
+# Whose turn: sixteen notes each.
+turn1 = stepseq { steps: [1, 0, 0], lens: [16, 16, 16] }
+turn2 = stepseq { steps: [0, 1, 0], lens: [16, 16, 16] }
+turn3 = stepseq { steps: [0, 0, 1], lens: [16, 16, 16] }
+clk -> turn1.clock
+clk -> turn2.clock
+clk -> turn3.clock
+clean = sub { file: "lib/clean-amp.sub" }
+chime = sub { file: "lib/chime-amp.sub" }
+crunch = sub { file: "lib/crunch-amp.sub" }
+pick -> clean.in
+pick -> chime.in
+pick -> crunch.in
+hear1 = vca { gain: 0 }
+hear2 = vca { gain: 0 }
+hear3 = vca { gain: 0 }
+clean -> hear1.in : 6      # the string is soft for a clean amp
+chime -> hear2.in : 0.7
+crunch -> hear3.in : 0.7
+turn1.cv -> hear1.cv
+turn2.cv -> hear2.cv
+turn3.cv -> hear3.cv
+
+cab = sub { file: "lib/cab-4x12.sub" }
+hear1 -> cab.in
+hear2 -> cab.in
+hear3 -> cab.in
+cab -> out.in : 0.5

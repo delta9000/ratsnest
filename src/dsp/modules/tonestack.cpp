@@ -16,7 +16,7 @@ namespace {
 constexpr InputInfo kIns[] = {
     {"in", 0.0f}, {"bass", 0.5f}, {"mid", 0.5f}, {"treble", 0.5f}};
 constexpr OutputInfo kOuts[] = {{"out"}};
-constexpr const char* kModel[] = {"slo", "marshall", "bassman", nullptr};
+constexpr const char* kModel[] = {"slo", "marshall", "bassman", "twin", "vox", nullptr};
 constexpr ConfigInfo kCfg[] = {{"model", kModel}};
 
 struct Parts { double treble, bass, mid, slope, c1, c2, c3; };  // ohm, farad
@@ -24,6 +24,8 @@ constexpr Parts kParts[] = {
     {250e3, 1e6, 25e3, 47e3, 470e-12, 22e-9, 22e-9},
     {220e3, 1e6, 22e3, 33e3, 470e-12, 22e-9, 22e-9},
     {250e3, 1e6, 25e3, 56e3, 250e-12, 20e-9, 20e-9},
+    {250e3, 250e3, 10e3, 100e3, 250e-12, 100e-9, 47e-9},
+    {1e6, 1e6, 10e3, 100e3, 56e-12, 22e-9, 22e-9},
 };
 
 class ToneStack final : public Module {

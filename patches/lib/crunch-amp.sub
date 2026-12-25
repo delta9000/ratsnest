@@ -1,0 +1,58 @@
+# crunch-amp.sub -- a classic-rock crunch head, tuned against a Marshall
+# JCM2000 on its crunch channel. Hard picking grinds, soft picking or a guitar
+# turned down cleans it up.
+#
+#   amp = sub { file: "lib/crunch-amp.sub" }
+#   cab = sub { file: "lib/cab-4x12.sub" }
+#   gtr -> amp.in
+#   amp -> cab.in
+#
+# Mono in, mono out, no cabinet. Expects a clean guitar whose hard low E peaks
+# near -10 dBFS; turn `input` if yours differs. Wired from the amp kit (`tube`,
+# `tonestack`, `poweramp`) and fitted to a capture of the real amp on soft and
+# hard playing (docs/attribution.md).
+# On notes left out of the fit, half-octave levels over time and on average differ
+# by 1.8 and 0.4 dB rms.
+input    = param { default: 0 }     # dB, to match your guitar's level
+gain     = param { default: 0 }     # dB around the captured amp
+bass     = param { default: 0.49 }
+mid      = param { default: 0.52 }
+treble   = param { default: 0.74 }
+presence = param { default: 0.53 }
+depth    = param { default: 0.19 }
+sag      = param { default: 0.54 }
+
+in   = input {}
+main = output {}
+
+v1 = tube { stage: warm, drive: 17.7, tight: 23hz, top: 5.5khz }
+v2 = tube { stage: bright, drive: 10.6, tight: 14hz, top: 9.4khz }
+v3 = tube { stage: warm, drive: 5.3, tight: 307hz, top: 12.6khz }
+tone = tonestack { model: marshall, bass: bass, mid: mid, treble: treble }
+power = poweramp { drive: 16.9, presence: presence, depth: depth, sag: sag }
+input -> v1.drive
+gain -> v2.drive
+
+in -> v1.in
+v1 -> v2.in
+v2 -> v3.in
+v3 -> tone.in
+tone -> power.in
+power -> main.in
+
+# Audition: the same phrase soft, then hard, with the cabinet on the end.
+# `mise run play -- patches/lib/crunch-amp.sub`
+demo.clk = clock { bpm: 220 }
+demo.riff = stepseq { steps: [E2v, B2v, E3v, G3v, A2v, E3v, A3v, D4v],
+                      vels:  [.3, .3, .3, .3, .3, .3, .3, .3, 1, 1, 1, 1, 1, 1, 1, 1] }
+demo.clk -> demo.riff.clock
+demo.str = string { seed: 3, damping: 0.7, position: 0.15 }
+demo.riff.cv -> demo.str.v_oct
+demo.riff.gate -> demo.str.strike
+demo.pick = vca { gain: 0 }
+demo.str -> demo.pick.in : 0.35
+demo.riff.vel -> demo.pick.cv
+demo.pick -> in
+demo.cab = sub { file: "cab-4x12.sub" }
+main -> demo.cab.in
+demo.cab -> demo.out.in : 0.35
