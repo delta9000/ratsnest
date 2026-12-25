@@ -50,7 +50,7 @@ discontinuities they create are not predictable from the waveform alone.
 ## Oversampled nonlinearities
 
 A waveshaper creates new harmonics, and those can alias too. The mastering
-`clipper`, `saturate`, `overdrive` and the limiter's true-peak detector run
+`clipper`, `saturate`, `overdrive`, `tube`, `poweramp` and the limiter's true-peak detector run
 at 4× oversampling, by two polyphase allpass half-bands flat to 20 kHz that
 take 99 dB off what a shape adds between 22 kHz and the 4× Nyquist. Their
 `mix` blends dry and wet inside the oversampler, so a parallel blend stays
