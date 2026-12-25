@@ -37,8 +37,8 @@ hold -> chord.cv : 2.5
 noise_gate = gate { threshold: -45, release: 60ms }
 root -> noise_gate.in_l : 0.35
 chord -> noise_gate.in_l : 0.35
-pedal = overdrive { model: tubescreamer, drive: 0.15, tone: 0.6, level: 0.8 }
-amp = sub { file: "lib/metal-amp.sub" }
+pedal = overdrive { model: tubescreamer, drive: 0.15, tone: 0.3, level: 0.6 }
+amp = sub { file: "lib/metal-amp.sub", depth: 0.8, presence: 0.2 }
 cab = sub { file: "lib/cab-4x12.sub" }
 noise_gate.out_l -> pedal.in
 pedal -> amp.in

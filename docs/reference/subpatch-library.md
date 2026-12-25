@@ -201,7 +201,7 @@ the mastering bus, as one instance: DC block -> parametric EQ -> kick-sidechain 
 
 ## `lib/metal-amp.sub`
 
-a high-gain tube head, tuned against a Peavey 6505+ on its red channel: four `tube`s, a `tonestack` and a `poweramp`. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS; sum the strings before it, so chords intermodulate. For tight riffing put `overdrive { model: tubescreamer, drive: 0.15, tone: 0.6, level: 0.8 }` and a `gate` in front.
+a high-gain tube head, tuned against a Peavey 6505+ on its red channel: four `tube`s, a `tonestack` and a `poweramp`. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS; sum the strings before it, so chords intermodulate. For tight riffing put `overdrive { model: tubescreamer, drive: 0.15, tone: 0.3, level: 0.6 }` and a `gate` in front, with `depth: 0.8, presence: 0.2`.
 
 **Inputs:** `in`
 

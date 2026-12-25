@@ -152,8 +152,8 @@ An amp is a chain: gain stages, tone controls, power amp, speaker. For metal,
 use the finished head and cabinet:
 
 ```text
-pedal = overdrive { model: tubescreamer, drive: 0.15, tone: 0.6, level: 0.8 }
-amp = sub { file: "lib/metal-amp.sub" }
+pedal = overdrive { model: tubescreamer, drive: 0.15, tone: 0.3, level: 0.6 }
+amp = sub { file: "lib/metal-amp.sub", depth: 0.8, presence: 0.2 }
 cab = sub { file: "lib/cab-4x12.sub" }
 gtr -> pedal.in        # every string summed into one guitar first
 pedal -> amp.in

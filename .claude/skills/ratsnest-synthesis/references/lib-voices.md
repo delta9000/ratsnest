@@ -74,7 +74,8 @@ lead_s.fx -> room.in_l            # post-fader, post-duck
   `scoop: -10` (1.6 LU quieter).
 - **metal-amp** then **cab-4x12** is the metal guitar: sum the strings into one
   signal peaking near −10 dBFS, `gate`, `overdrive { model: tubescreamer,
-  drive: 0.15, level: 0.8 }`, amp, cab, strip at `: 0.5`. For other amps wire
+  drive: 0.15, tone: 0.3,
+  level: 0.6 }`, amp (`depth: 0.8, presence: 0.2`), cab, strip at `: 0.5`. For other amps wire
   `tube`, `tonestack` and `poweramp` yourself (recipes.md, "Build a guitar amp").
 - **Chord pads** are one tone stamped per note, never an instance per chord
   tone by hand. `lib/poly-pad.sub` is one line plus a cable per pitch:
