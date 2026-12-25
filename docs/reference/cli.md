@@ -2,8 +2,9 @@
 
 The `ratsnest` binary (built to `build/ratsnest`) and the `mise` tasks that
 wrap it. `ratsnest` with no arguments prints this summary with every
-default. Exit status is 0 on success, 1 on a patch or file error, and 2 on a
-usage error. The file comes first and options after it.
+default, and `ratsnest <command> --help` (or `-h`) prints one command's part.
+Exit status is 0 on success, 1 on a patch or file error, and 2 on a
+usage error. The patch comes first, before any option.
 
 ```text
 ratsnest check    <patch> [--notes]
@@ -114,7 +115,7 @@ deterministic: the same patch, options and seeds give the same bytes
 | `-d loop` | | One pass of the tracker's loop, to repeat seamlessly. |
 | `--tail <dur>` | `0` | Render this much more after `-d`, for the last releases and reverb. The default adds nothing, so `-d song` is exactly the song and a looping one does not run into its second pass. |
 | `--start <dur>` | `0` | Begin the take this far in. The patch still runs from zero (a stateful graph has no seek) and the skipped samples are discarded, so it costs the same time as rendering the whole span. Stats report absolute piece time. |
-| `-o <file.wav>` | `out.wav` | Output path. |
+| `-o <file.wav>` | `out.wav` | Output path; an existing file is replaced. Always a WAV, whatever the extension. A `.patch`, `.sub` or `.trk`, the patch itself and the `--midi` file are refused. |
 | `--rate <hz>` | `48000` | Sample rate, 8000 to 384000. Modules sound the same at any rate ([Signal conventions](patch-syntax.md#signal-conventions)). |
 | `--bits 16\|24\|32` | `32` | `32` is float and keeps headroom above 0 dBFS. `16`/`24` write integer PCM with TPDF dither from a fixed seed, so a take's bytes repeat. |
 | `--stats [<dur>]` | window `10s` | Print peak (dBFS), true peak (dBTP), integrated loudness (LUFS, ITU-R BS.1770-4 gating), loudness range (LU, EBU Tech 3342), RMS, DC and brightness (Hz), then a timeline of RMS, peak, LUFS and brightness per window. |
@@ -234,7 +235,7 @@ Live output through PipeWire, with hot-reload. A build without PipeWire (the
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--latency <N/RATE>` | PipeWire's choice | Requested buffer, e.g. `256/48000`. |
+| `--latency <N/RATE>` | PipeWire's choice | Requested buffer as frames/rate, e.g. `256/48000`. |
 | `--rate <hz>` | `48000` | Graph sample rate, 8000 to 384000. A warning prints if the device runs at another rate. |
 | `--watch <mod[.port]>` | | Show that signal's current value in the status line. Names a module: a voice member needs its number (`'harp.osc#0'`), and a sub's own ports have no name here, so watch the module behind one (`k.kosc`). |
 
@@ -291,7 +292,9 @@ ratsnest plugins "Surge XT" "FX A1 FX Type=Reverb 2"   # params after these sets
 ```
 
 Lists CLAP plugins on the search path, and with a file, each plugin's params
-with their range, current value and that value as a `p` base. See
+with their range, current value and that value as a `p` base. A
+`Name=value` that is refused is reported on stderr. With a file, exits 1 when
+no plugin in it could be loaded with the values given. See
 [CLAP reference](clap.md).
 
 ## Environment

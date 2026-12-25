@@ -2,6 +2,8 @@
 #include <array>
 #include <sys/stat.h>
 #include <atomic>
+#include <cctype>
+#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <csignal>
@@ -14,6 +16,7 @@
 #include <limits>
 #include <unistd.h>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -43,8 +46,7 @@
 
 namespace {
 
-int usage() {
-  std::fprintf(stderr,
+constexpr char kUsage[] =
       "usage:\n"
       "  ratsnest check  <patch> [--notes]   validate; errors print as file:line:col; with\n"
       "                                      trackers, print each song's length, or every\n"
@@ -79,8 +81,52 @@ int usage() {
       "  ratsnest plugins [file [Name=v...]] installed CLAP plugins; with a file, its\n"
       "                                      plugin ids and params (for `plugin`),\n"
       "                                      after applying any `set:`-style values\n"
-      "durations: 90, 90s, 500ms, 2m.  Docs: docs/README.md (CLI: docs/reference/cli.md)\n");
+      "ratsnest <command> --help prints one command's part.  <patch>: a .patch or a .sub\n"
+      "durations: 90, 90s, 500ms, 2m.  Docs: docs/README.md (CLI: docs/reference/cli.md)\n";
+
+const std::vector<std::string> kCommands = {"check", "render", "play", "describe", "plugins"};
+
+bool is_help(const char* arg) { return !std::strcmp(arg, "--help") || !std::strcmp(arg, "-h"); }
+
+// The lines of kUsage about one command; empty for a command this build lacks.
+std::string usage_of(const std::string& cmd) {
+  std::istringstream lines(kUsage);
+  std::string part;
+  bool in = false;
+  for (std::string line; std::getline(lines, line);) {
+    if (!line.starts_with("   ")) in = line.starts_with("  ratsnest " + cmd + " ");
+    if (in) part += line + "\n";
+  }
+  return part;
+}
+
+// After the line saying what is wrong with a command's arguments. Always 2, a usage error.
+int see_help(const char* cmd) {
+  std::fprintf(stderr, "'ratsnest %s --help' lists what it takes\n", cmd);
   return 2;
+}
+
+// Says what is wrong with an argument the command did not take: an option it
+// lacks, one missing its value, or a stray word. Always false. The options are
+// those kUsage names, so the help and the suggestions cannot disagree.
+bool bad_option(const char* cmd, const std::string& arg) {
+  std::vector<std::string> known;
+  std::string word;
+  for (const char c : usage_of(cmd)) {
+    if (std::isalnum(static_cast<unsigned char>(c)) || c == '-') { word += c; continue; }
+    if (word.starts_with("-") && word.size() > 1 && std::isalpha(static_cast<unsigned char>(word.back())) &&
+        std::ranges::count(known, word) == 0)
+      known.push_back(word);
+    word.clear();
+  }
+  if (!arg.starts_with("-"))
+    std::fprintf(stderr, "error: unexpected argument '%s'\n", arg.c_str());
+  else if (std::ranges::count(known, arg) > 0)
+    std::fprintf(stderr, "error: %s needs a value\n", arg.c_str());
+  else
+    std::fprintf(stderr, "error: unknown option '%s'%s\n", arg.c_str(),
+                 ms::dsl::did_you_mean(arg, known, " (options: " + ms::dsl::join(known) + ")").c_str());
+  return false;
 }
 
 // ---- describe ---------------------------------------------------------------
@@ -132,7 +178,7 @@ void describe(const ms::dsp::ModuleInfo& m) {
 }
 
 int cmd_describe(int argc, char** argv) {
-  if (argc > 3) return usage();
+  if (argc > 3) return bad_option("describe", argv[3]), see_help("describe");
   if (argc == 3) {
     const auto* m = ms::dsp::find_module(argv[2]);
     if (!m) {
@@ -160,17 +206,18 @@ int cmd_describe(int argc, char** argv) {
 // One plugin's params, as a `plugin { params: [...] }` author needs them: the
 // name to list and the default as a normalized p-input base.
 // Any `Name=value` arguments are applied first, as `set:` would, so the
-// listing shows the names and values they lead to.
-void list_params(const clap_plugin_factory_t* f, const clap_plugin_descriptor_t* d,
+// listing shows the names and values they lead to. False if the plugin cannot
+// be made or refuses one; the reason goes to stderr, out of a piped listing.
+bool list_params(const clap_plugin_factory_t* f, const clap_plugin_descriptor_t* d,
                  const std::vector<std::string>& sets) {
   const clap_plugin_t* p = f->create_plugin(f, ms::dsp::clap::host(), d->id);
   if (!p || !p->init(p)) {
-    std::printf("    (cannot create)\n");
+    std::fprintf(stderr, "error: %s: cannot create the plugin\n", d->id);
     if (p) p->destroy(p);
-    return;
+    return false;
   }
-  if (const std::string err = ms::dsp::clap::apply(p, sets); !err.empty())
-    std::printf("    %s\n", err.c_str());
+  const std::string err = ms::dsp::clap::apply(p, sets);
+  if (!err.empty()) std::fprintf(stderr, "error: %s: %s\n", d->id, err.c_str());
   for (const auto& q : ms::dsp::clap::params(p)) {
     const double span = q.max - q.min;
     const std::string shown = ms::dsp::clap::text(p, q.id, q.value);
@@ -180,6 +227,7 @@ void list_params(const clap_plugin_factory_t* f, const clap_plugin_descriptor_t*
                 q.stepped ? "  stepped" : "");
   }
   p->destroy(p);
+  return err.empty();
 }
 
 int cmd_plugins(int argc, char** argv) {
@@ -192,6 +240,9 @@ int cmd_plugins(int argc, char** argv) {
     std::fprintf(stderr, "error: no plugin '%s' on the CLAP search path\n", argv[2]);
     return 1;
   }
+  if (files.empty())
+    std::fputs("no CLAP plugins in $CLAP_PATH, ~/.clap, /usr/lib/clap or /usr/local/lib/clap\n", stderr);
+  bool listed = false;  // some plugin in the one file took every value
   for (const auto& file : files) {
     std::string err;
     const auto* f = ms::dsp::clap::factory(file, err);
@@ -199,16 +250,10 @@ int cmd_plugins(int argc, char** argv) {
     for (uint32_t i = 0, n = f ? f->get_plugin_count(f) : 0; i < n; ++i) {
       const auto* d = f->get_plugin_descriptor(f, i);
       std::printf("  id: \"%s\"  (%s)\n", d->id, d->name);
-      if (one) list_params(f, d, sets);
+      if (one) listed |= list_params(f, d, sets);
     }
   }
-  return 0;
-}
-
-// A flag the command does not take, or one missing its value.
-bool bad_option(const char* arg) {
-  std::fprintf(stderr, "error: unknown option '%s', or it is missing its value\n", arg);
-  return false;
+  return one && !listed;
 }
 
 // ---- loading ----------------------------------------------------------------
@@ -221,34 +266,66 @@ void report(const std::string& patch, const ms::Diags& ds, const char* kind = "e
                  d.line, d.col, kind, d.msg.c_str());
 }
 
+// Why read_text_file refused `path`; for a missing file, with the nearest name
+// beside it.
+std::string why_unreadable(const std::filesystem::path& path) {
+  namespace fs = std::filesystem;
+  std::error_code ec;
+  const fs::file_status st = fs::status(path, ec);
+  if (fs::is_directory(st)) return "it is a directory";
+  if (fs::is_regular_file(st) || st.type() == fs::file_type::none) return "permission denied";
+  if (fs::exists(st)) return "it is not a regular file";
+  std::vector<std::string> names;
+  const fs::path dir = path.has_parent_path() ? path.parent_path() : ".";
+  for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
+    if (const auto ext = it->path().extension(); ext == ".patch" || ext == ".sub" || ext == ".trk")
+      names.push_back(it->path().filename().string());
+  std::ranges::sort(names);
+  return "no such file" + ms::dsl::did_you_mean(path.filename().string(), names);
+}
+
+// Reads a patch or song named on the command line; false after printing why not.
+bool read_source(const std::string& path, std::string& src) {
+  std::string why;
+  if (!ms::graph::read_text_file(path, src)) why = why_unreadable(path);
+  else if (src.find('\0') != std::string::npos) why = "it is not a text file";
+  if (!why.empty()) std::fprintf(stderr, "error: cannot read '%s': %s\n", path.c_str(), why.c_str());
+  return why.empty();
+}
+
+// read_source for a command that needs a patch: a song has no sound of its own.
+bool read_patch(const std::string& path, std::string& src) {
+  if (!path.ends_with(".trk")) return read_source(path, src);
+  std::fprintf(stderr, "error: '%s' is a tracker song, not a patch; 'ratsnest check' takes it alone,"
+               " and a patch plays it with tracker { file: \"...\" }\n", path.c_str());
+  return false;
+}
+
 // Reads and builds the patch; false after printing why it failed.
 bool build(const std::string& path, double rate, std::string& src, ms::graph::PatchBuild& b) {
-  if (!ms::graph::read_text_file(path, src)) {
-    std::fprintf(stderr, "error: cannot read '%s'\n", path.c_str());
-    return false;
-  }
+  if (!read_patch(path, src)) return false;
   b = ms::graph::build_patch(src, path, rate);
   if (!b.compiled.ok()) report(path, b.compiled.errors);
   report(path, b.warnings, "warning");
   return b.compiled.ok();
 }
 
-// Takes the built graph, warning if nothing reaches `out`.
-std::unique_ptr<ms::graph::Graph> take_graph(const std::string& path, ms::graph::PatchBuild& b) {
-  const auto& g = *b.compiled.graph;
+void warn_silent(const std::string& path, const ms::graph::Graph& g) {
   if (g.in_cables[static_cast<size_t>(g.out_node)].empty())
     std::fprintf(stderr, "%s: warning: nothing is cabled into 'out'; the patch is silent\n",
                  path.c_str());
+}
+
+// Takes the built graph, warning if nothing reaches `out`.
+std::unique_ptr<ms::graph::Graph> take_graph(const std::string& path, ms::graph::PatchBuild& b) {
+  warn_silent(path, *b.compiled.graph);
   return std::move(b.compiled.graph);
 }
 
 // A .trk on its own: its errors and warnings, then its shape or its notes.
 int check_song(const std::string& path, bool list) {
   std::string text;
-  if (!ms::graph::read_text_file(path, text)) {
-    std::fprintf(stderr, "error: cannot read '%s'\n", path.c_str());
-    return 1;
-  }
+  if (!read_source(path, text)) return 1;
   const ms::io::TrkParse p = ms::io::parse_trk(text);
   report(path, p.errors);
   if (!p.ok()) return 1;
@@ -260,8 +337,8 @@ int check_song(const std::string& path, bool list) {
 }
 
 int cmd_check(const std::string& path, int argc, char** argv) {
-  const bool song = path.ends_with(".trk"), notes = argc == 4 && !std::strcmp(argv[3], "--notes");
-  if (argc > 3 && !notes) return bad_option(argv[3]), usage();
+  const bool song = path.ends_with(".trk"), notes = argc > 3 && !std::strcmp(argv[3], "--notes");
+  if (argc > 3 + notes) return bad_option("check", argv[3 + notes]), see_help("check");
   if (song) return check_song(path, notes);
   std::string src;
   ms::graph::PatchBuild b;
@@ -303,16 +380,17 @@ bool rate_option(const char* s, double& rate) {
 
 // --bits: 16, 24 or 32.
 bool bits_option(const char* s, int& bits) {
-  bits = std::atoi(s);
-  if (bits == 16 || bits == 24 || bits == 32) return true;
+  for (const int b : {16, 24, 32})
+    if (std::to_string(b) == s) return bits = b, true;
   std::fprintf(stderr, "error: --bits takes 16, 24 or 32, not '%s'\n", s);
   return false;
 }
 
 // When argv[i] is `name` and a value follows, consumes both and returns the
-// value; otherwise returns nullptr and leaves i alone.
+// value; otherwise returns nullptr and leaves i alone. Another --option is no
+// value: `-o --stats` is a missing name, not a file called --stats.
 const char* option(int argc, char** argv, int& i, const char* name) {
-  if (std::strcmp(argv[i], name) != 0 || i + 1 >= argc) return nullptr;
+  if (std::strcmp(argv[i], name) != 0 || i + 1 >= argc || !std::strncmp(argv[i + 1], "--", 2)) return nullptr;
   return argv[++i];
 }
 
@@ -363,12 +441,12 @@ bool parse_render(int argc, char** argv, RenderOpts& o) {
     else if (tap_option(argc, argv, i, o.taps)) continue;
     else if (const char* v = option(argc, argv, i, "--midi")) o.midi_path = v;
     else if (!std::strcmp(argv[i], "--stats")) {
-      // The window length is optional: take the next word only if it is one.
+      // The window length is optional: the next word, unless it is an option.
       o.stats = true;
-      if (i + 1 < argc && parse_duration(argv[i + 1]) > 0.0)
+      if (i + 1 < argc && argv[i + 1][0] != '-')
         o.stats_window = parse_duration(argv[++i]);
     }
-    else return bad_option(argv[i]);
+    else return bad_option("render", argv[i]);
   }
   return true;
 }
@@ -553,7 +631,7 @@ class RenderFile {
     }
   }
   bool failed() const {
-    std::fprintf(stderr, "error: cannot write '%s'\n", path_.c_str());
+    std::fprintf(stderr, "error: cannot write '%s': %s\n", path_.c_str(), std::strerror(errno));
     return false;
   }
 
@@ -637,13 +715,25 @@ bool render_files(ms::engine::Engine& engine, const RenderOpts& o, size_t frames
   return true;
 }
 
-// What is wrong with -d, --start and --tail, or "".
+// What is wrong with -d, --start, --tail and --stats, or "".
 std::string bad_length(const RenderOpts& o) {
   // Negated so a NaN (an unparsable duration) fails too.
   if (o.span < 0 && !(o.seconds > 0.0)) return "-d needs a positive duration (90, 90s, 500ms, 2m), song or loop";
   if (!(o.start_sec >= 0.0 && o.tail >= 0.0)) return "--start and --tail need a duration >= 0 (90, 90s, 500ms, 2m)";
+  if (!(o.stats_window > 0.0)) return "--stats takes a positive window (90, 90s, 500ms, 2m), or none";
   if (o.span == kLoop && o.start_sec + o.tail > 0.0)
     return "-d loop writes exactly one pass; it takes no --start or --tail";
+  return "";
+}
+
+// Refuses an output that would replace the patch, or any other patch source or
+// the --midi file, with audio; "" if -o is fine.
+std::string bad_output(const std::string& patch, const RenderOpts& o) {
+  const std::string ext = std::filesystem::path(o.out_path).extension().string();
+  std::error_code ec;
+  if (ext == ".patch" || ext == ".sub" || ext == ".trk" || std::filesystem::equivalent(o.out_path, patch, ec) ||
+      std::filesystem::equivalent(o.out_path, o.midi_path, ec))
+    return "-o '" + o.out_path + "' would write audio over a source file; name a .wav";
   return "";
 }
 
@@ -668,8 +758,8 @@ std::string resolve_span(const std::string& patch, RenderOpts& o, const ms::grap
 
 int cmd_render(const std::string& patch, int argc, char** argv) {
   RenderOpts o;
-  if (!parse_render(argc, argv, o)) return usage();
-  for (const std::string& bad : {bad_length(o), ms::graph::check_taps(o.taps)})
+  if (!parse_render(argc, argv, o)) return see_help("render");
+  for (const std::string& bad : {bad_length(o), ms::graph::check_taps(o.taps), bad_output(patch, o)})
     if (!bad.empty()) { std::fprintf(stderr, "error: %s\n", bad.c_str()); return 2; }
 
   std::string src;
@@ -926,37 +1016,50 @@ struct PlayOpts {
   double rate = 48000.0;
 };
 
+// --latency: frames/rate, as PipeWire reads it. PipeWire ignores anything else
+// without a word.
+bool latency_option(const char* s, const char*& latency) {
+  unsigned frames = 0, rate = 0;
+  int end = 0;
+  latency = s;
+  if (std::isdigit(static_cast<unsigned char>(*s)) && std::sscanf(s, "%u/%u%n", &frames, &rate, &end) == 2 &&
+      s[end] == '\0' && frames > 0 && rate > 0)
+    return true;
+  std::fprintf(stderr, "error: --latency needs frames/rate, such as 256/48000, not '%s'\n", s);
+  return false;
+}
+
 bool parse_play(int argc, char** argv, PlayOpts& o) {
   for (int i = 3; i < argc; ++i) {
-    if (const char* v = option(argc, argv, i, "--latency")) o.latency = v;
+    if (const char* v = option(argc, argv, i, "--latency")) { if (!latency_option(v, o.latency)) return false; }
     else if (const char* v = option(argc, argv, i, "--rate")) { if (!rate_option(v, o.rate)) return false; }
     else if (const char* v = option(argc, argv, i, "--watch")) o.watch = v;
-    else return bad_option(argv[i]);
+    else return bad_option("play", argv[i]);
   }
   return true;
 }
 
 int cmd_play(const std::string& patch, int argc, char** argv) {
   PlayOpts o;
-  if (!parse_play(argc, argv, o)) return usage();
+  if (!parse_play(argc, argv, o)) return see_help("play");
   std::string src;
-  if (!ms::graph::read_text_file(patch, src)) {
-    std::fprintf(stderr, "error: cannot read '%s'\n", patch.c_str());
-    return 1;
-  }
+  if (!read_patch(patch, src)) return 1;
 
   ms::engine::RtRunner runner(o.rate);
   ms::engine::Controller ctl(runner, o.rate);
 
   auto first = ctl.load(src, patch);
   if (!first.ok) {
-    std::fputs("\n", stderr);
     report(patch, first.errors);
     return 1;
   }
   report(patch, first.warnings, "warning");
+  warn_silent(patch, *ctl.graph());
   if (o.watch != nullptr && !ctl.set_watch(o.watch)) {
-    std::fprintf(stderr, "error: cannot watch '%s' (unknown module or port)\n", o.watch);
+    std::vector<std::string> names;
+    for (const auto& n : ctl.graph()->nodes) names.push_back(n.name);
+    std::fprintf(stderr, "error: cannot watch '%s': unknown module or port%s\n", o.watch,
+                 ms::dsl::did_you_mean(o.watch, names).c_str());
     return 1;
   }
 
@@ -1008,17 +1111,32 @@ int cmd_play(const std::string&, int, char**) {
 }
 #endif
 
-}  // namespace
-
-int main(int argc, char** argv) {
-  if (argc < 2) return usage();
-  const std::string cmd = argv[1];
+int run(const std::string& cmd, int argc, char** argv) {
   if (cmd == "describe") return cmd_describe(argc, argv);
   if (cmd == "plugins") return cmd_plugins(argc, argv);
-  if (argc < 3) return usage();
+  if (argc < 3 || argv[2][0] == '-') {
+    if (argc < 3) std::fprintf(stderr, "error: %s needs a patch\n", cmd.c_str());
+    else std::fprintf(stderr, "error: %s takes its patch first, before any option, not '%s'\n", cmd.c_str(), argv[2]);
+    return see_help(cmd.c_str());
+  }
   const std::string patch = argv[2];
   if (cmd == "check") return cmd_check(patch, argc, argv);
   if (cmd == "render") return cmd_render(patch, argc, argv);
-  if (cmd == "play") return cmd_play(patch, argc, argv);
-  return usage();
+  return cmd_play(patch, argc, argv);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  if (argc < 2) return std::fputs(kUsage, stderr), 2;
+  const std::string cmd = argv[1];
+  if (is_help(argv[1]) || cmd == "help") return std::fputs(kUsage, stdout), 0;
+  if (std::ranges::count(kCommands, cmd) == 0) {
+    std::fprintf(stderr, "error: unknown command '%s'%s\n'ratsnest --help' lists them\n", argv[1],
+                 ms::dsl::did_you_mean(cmd, kCommands, " (commands: " + ms::dsl::join(kCommands) + ")").c_str());
+    return 2;
+  }
+  const std::string part = usage_of(cmd);
+  if (!part.empty() && std::any_of(argv + 2, argv + argc, is_help)) return std::fputs(part.c_str(), stdout), 0;
+  return run(cmd, argc, argv);
 }
