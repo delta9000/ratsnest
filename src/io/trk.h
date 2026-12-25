@@ -3,6 +3,7 @@
 // docs/superpowers/specs/2026-10-21-tracker-design.md. Parsing and flattening
 // run off the audio thread; the result is plain arrays the module indexes.
 #include <cstdint>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -73,6 +74,8 @@ struct TrkParse {
   Diags warnings;  // what is legal but probably not meant, without errors
   std::vector<std::string> track_names, pattern_names;
   std::vector<std::vector<std::string>> track_fields;  // as declared: note, vel, cva..
+  std::vector<int> track_lines;   // where each is declared
+  std::set<std::string> sources;  // the tracks others read chord tones `from`
   bool ok() const { return errors.empty(); }
 };
 

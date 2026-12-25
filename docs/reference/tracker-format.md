@@ -88,7 +88,7 @@ order <entries>                         what plays, in order; lines add up
 | `\|:` | the loop point |
 
 A note's suffixes go in any order, and so do a layer's marks, before the `*N`.
-Of a mark given twice, the last counts.
+A mark given twice is an error; `^2d^5` is two marks.
 
 ## Declarations
 
@@ -553,6 +553,11 @@ polyphony per track: patch modules to the CVs (`func { slew: time }` for portame
   and as plain numbers, since only the notes move.
 
   Those two are reported once per track.
+- a number past 10 in a note field (`60`): numbers are v/oct, so that is 60
+  octaves up, not a MIDI note. Once per track.
+- a declared value column that the patch never reads: neither by name, nor by
+  number, nor as a bank. Only a patch's check can tell; a track that others
+  read chord tones `from` may leave `cva`, `cvb` and `cvd` uncabled.
 - an `x` that sounds before any pitch on its track, which plays A3, if the
   track reads chord tones (`from`) or writes pitches elsewhere in the song.
   Write the first note as a pitch (`C3`, `t1`). Drum tracks are not reported.
