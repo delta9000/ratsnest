@@ -19,7 +19,7 @@ defaults to 1; what it does on reload and in a voice group is in
 
 | Area | Modules |
 |---|---|
-| Sources | `vco`, `additive`, `talbot`, `lfo`, `noise`, `dust`, `random`, `sampler`, `modal`, `string`, `piano`, `guitar`, `drum`, `fm` |
+| Sources | `vco`, `additive`, `talbot`, `lfo`, `noise`, `dust`, `random`, `sampler`, `modal`, `string`, `piano`, `guitar`, `bass`, `drum`, `fm` |
 | Tone/dynamics | `vca`, `adsr`, `func`, `lpg`, `svf`, `ladder`, `fold`, `drive`, `overdrive`, `tube`, `tonestack`, `poweramp`, `crush` |
 | Routing | `math`, `xfade`, `mix`, `logic`, `switch`, `sh`, `quant`, `retune`, `follow` |
 | Sequencing | `transport`, `scene`, `phrase`, `clock`, `div`, `euclid`, `bern`, `turing`, `stepseq`, `tracker`, `tempo`, `alloc`, `chord`, `midi` |
@@ -1520,6 +1520,59 @@ trk.s1.gate -> g1.gate
 trk.s1.voct -> g1.voct
 trk.s1.vel -> g1.vel
 g1 -> out.in
+```
+
+## `bass`
+
+`bass { seed: 1 }` — one string of an electric bass, learned from recordings
+that mix its direct signal with a miked amp, so it needs no amp after it. It
+runs on the engine of [`guitar`](#guitar). Inputs `gate` (rising edge = pluck;
+falling = the finger damps the string), `voct` (A3 = 0; open strings run from
+E1 at -2.417 to G2 at -1.167), `vel` 0 (`0..1`; **base 0, so cable velocity
+in**, or write `vel: 0.6`), `string` 0 (`1` = G to `4` = low E, `0` = whichever
+plays the note lowest on the neck), `decay` 1 (ring time multiplier,
+`0.05..8`), `body` 1 (the low thump of the pluck, `0..4`), `noise` 1 (the short
+knock above it, `0..4`), `release` 0.12 s (how long a damped note takes to fall 60 dB), `mute`
+0 (`0..1`: a palm resting on the strings at the bridge), the fretting hand
+`bend` 0 (semitones, `-12..24`), `vibrato` 0 (cents, `0..400`) and `glide`
+0.45 s (how long a bend takes), and two of its own: `pick` 0 (`0` = fingers,
+`1` = a pick) and `tone` 1 (the knob on the bass: `1` = open, `0` = rolled
+off). Output `out`.
+
+- `vel`, `string`, `decay`, `body`, `noise`, `mute`, `pick` and `tone` are read
+  at the pluck, so each note can have its own.
+- `pick` and `tone` were recorded at their two ends. The settings between are
+  the network's own guess. `tone` takes away what is above 1 kHz.
+- The bass itself was recorded at one level per note. How `vel` changes a note
+  is measured on two other basses: a harder pluck gains 2 dB a doubling at the
+  bottom and far more above 500 Hz. So a soft note is dark rather than quiet;
+  cable a `vca` after the bass for a fade.
+- `mute` makes each partial die faster, in proportion to its frequency. 0.4 is
+  lightly damped strings, 1 a full palm mute.
+- The recordings cover the open strings to the 12th fret. Pitches outside that
+  sound, with the timbre of the nearest fret.
+- Slurs, bends and vibrato work as they do on `guitar`. Their pace and shape
+  were measured on a guitar.
+- For chords, or to choose the fingering, give each string its own `bass` and
+  its own track (`patches/bass/last-ferry.patch`, a solo). One `bass` is enough
+  for a line.
+- To slide between notes, put a `func { slew: time }` in the `voct` cable and
+  open it with the tracker's `slide`, so that only slurs take time to arrive
+  (`patches/bass/loading-dock.patch`, fingers and then a pick).
+- No two plucks are identical. `seed` picks the instrument's own unevenness
+  from fret to fret and the order of the variation; a render repeats exactly.
+
+It costs what a `guitar` costs: a note gets cheaper as its high partials die,
+and is free once it is silent.
+[Attribution](../attribution.md) lists the recordings.
+
+```text
+trk = tracker { file: "tune.trk" }
+b = bass { tone: 0.6 }
+trk.bass.gate -> b.gate
+trk.bass.voct -> b.voct
+trk.bass.vel -> b.vel
+b -> out.in
 ```
 
 ## `drum`

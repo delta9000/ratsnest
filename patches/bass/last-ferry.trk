@@ -1,0 +1,47 @@
+# last-ferry.trk -- one row per eighth at 76 BPM. A bass alone, playing chords:
+# a root on a low string and the tenth above it on the top one, left to ring.
+# `cva` is the vibrato in cents.
+track s4 note vel cva     # low E
+track s3 note vel cva     # A
+track s2 note vel cva     # D
+track s1 note vel cva     # G
+
+pattern tune 7x8 s4 s3 s2 s1
+#      E           A           D           G
+1:00 | E1 .75 0  | .         | .         | .
+1:02 | .         | B1 .45 0  | .         | .
+1:03 | .         | .         | E2 .5 0   | .
+1:04 | .         | .         | .         | B2 .7 0
+1:06 | .         | .         | .         | A2 .55 0
+1:07 | .         | .         | .         | G2 .5 0
+2:00 | off       | C2 .7 0   | off       | .
+2:02 | .         | .         | E2 .45 0  | .
+2:04 | .         | .         | .         | B2 .7 0
+2:05 | .         | .         | .         | . . 15
+2:07 | .         | .         | .         | A2 .5 0
+3:00 | G1 .7 0   | off       | off       | B2 .65 0      # a tenth, plucked together
+3:02 | .         | .         | D2 .45 0  | .
+3:03 | .         | .         | .         | A2 .5 0
+3:04 | .         | .         | .         | ~B2           # and a slide back
+3:06 | .         | .         | .         | D3 .6 0
+4:00 | Fs1 .7 0  | .         | off       | A2 .7 0
+4:02 | .         | .         | D2 .45 0  | .
+4:04 | .         | .         | .         | A2 .5 0
+4:06 | .         | .         | .         | B2 .55 0
+4:07 | off       | .         | .         | .
+5:00 | .         | A1 .75 0  | off       | C3 .75 0
+5:02 | .         | .         | E2 .45 0  | . . 18
+5:04 | .         | .         | .         | B2 .6 0
+5:06 | .         | .         | .         | A2 .5 0
+6:00 | .         | B1 .7 0   | off       | A2 .6 0
+6:02 | .         | .         | Ds2 .5 0  | .
+6:04 | .         | .         | .         | B2 .55 0
+6:05 | .         | .         | .         | A2 .5 0
+7:00 | E1 .7 0   | off       | off       | G2 .55 0
+7:01 | .         | B1 .4 0   | .         | .
+7:02 | .         | .         | E2 .45 0  | .
+
+pattern ring 8 s4
+0 | .
+
+order tune ring
