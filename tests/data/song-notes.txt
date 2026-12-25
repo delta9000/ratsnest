@@ -649,6 +649,22 @@ patches/headless/window.patch song: 3:04.000, 184 rows
 patches/headless/window.patch form: 3:04.000, 46 rows
 patches/headless/window.trk harm 21 7bf34868
 patches/headless/window.trk motif 10 df402fb9
+patches/infinidub/infinidub.patch song: loops 0:00.000..0:24.930, 192 rows
+patches/infinidub/infinidub.trk kick 51 cbdd2d82
+patches/infinidub/infinidub.trk hat 78 3964c97c
+patches/infinidub/infinidub.trk ohat 18 501eac5a
+patches/infinidub/infinidub.trk rim 18 29213d63
+patches/infinidub/infinidub.trk perc 64 2014876a
+patches/infinidub/infinidub.trk stab_a 15 ec4dc276
+patches/infinidub/infinidub.trk stab_b 30 768a9acf
+patches/infinidub/infinidub.trk stab_c 9 e7d5cedf
+patches/infinidub/infinidub.trk stab_g 170 f334b672
+patches/infinidub/infinidub.trk bass_a 36 bdc3b029
+patches/infinidub/infinidub.trk bass_b 21 967f2a50
+patches/infinidub/infinidub.trk bass_c 60 63447761
+patches/infinidub/infinidub.trk bass_g 192 8974f9eb
+patches/infinidub/infinidub.trk lead_a 18 b6b39c6a
+patches/infinidub/infinidub.trk lead_b 24 2f8c213b
 patches/mainstage-form.trk bass 15 5c705a48
 patches/mainstage-form.trk hats 15 ebb5ee7d
 patches/mainstage-form.trk arp 14 3a9d4f44

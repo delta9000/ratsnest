@@ -6,6 +6,7 @@
 #include <doctest/doctest.h>
 #include "dsl/parser.h"
 #include "graph/graph.h"
+#include "dsp/util.h"
 #include "graph/subs.h"
 
 using namespace ms;
@@ -705,4 +706,31 @@ TEST_CASE("no shipped patch cables into an input that clamps it away") {
       CHECK_MESSAGE(w.msg.find("adds to") == std::string::npos,
                     (e.path().string() + ": " + w.msg));
   }
+}
+
+TEST_CASE("build_patch: a take moves every seed that draws, together, and 0 leaves them") {
+  const char* src =
+      "a = noise {}\nb = noise { seed: 1 }\nc = noise { seed: 2 }\np = piano { seed: 3 }\n"
+      "poly = alloc { n: 3 }\ng = voice { notes: poly }\ng.r = random { seed: 4 }\n"
+      "a -> out.in\nb -> out.in\nc -> out.in\np -> out.in\ng.r -> out.in\n";
+  const auto seeds = [&](int take) {
+    const auto b = graph::build_patch(src, "p.patch", 48000.0, /*instances=*/false, take);
+    REQUIRE(b.compiled.ok());
+    std::map<std::string, double> out;
+    for (const auto& n : b.compiled.graph->nodes) out[n.name] = ms::dsp::cfg_num(n.config, "seed", -1.0);
+    return out;
+  };
+  auto written = seeds(0), one = seeds(1), two = seeds(2);
+  CHECK(written["a"] == -1.0);  // not written, so still not there
+  CHECK(written["c"] == 2.0);
+  CHECK(one["a"] == one["b"]);  // both seed 1, written or default
+  CHECK(one["b"] != one["c"]);
+  for (const char* n : {"a", "b", "c", "g.r#0", "g.r#1", "g.r#2"}) {
+    CAPTURE(n);
+    CHECK(one[n] != written[n]);
+    CHECK(one[n] != two[n]);
+  }
+  CHECK(one["g.r#1"] != one["g.r#2"]);
+  CHECK(one["p"] == 3.0);  // a piano's seed builds the instrument
+  CHECK(one == seeds(1));
 }

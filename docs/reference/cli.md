@@ -127,6 +127,7 @@ deterministic: the same patch, options and seeds give the same bytes
 | `--tap 'NAME=node->node'` | | The same, for what the patch's own cables carry from one node to another, after their gains. Either side may be left out: `--tap 'verb=->rev'` is all that enters `rev`. |
 | `--tap NAME[=node[.port]]` | | Also write `<out-stem>.NAME.wav` from that endpoint and print its own stats table. Repeatable. `NAME` alone taps the node of that name. |
 | `--values NAME[=...]` | | A `--tap` (either form) whose table shows values instead of levels, for a control signal. |
+| `--seed <N>\|random` | seeds as written | Another take of a patch with chance in it: every `seed` in the patch (written or default) moves to a new value worked out from it and `N`, 1 to 9999. The same `N` gives the same take. `random` picks one and prints it, so you can have it again. Modules that share a seed go on sharing one, and a `piano` or `guitar` stays the same instrument. |
 | `--midi <file.mid>` | | Play a Standard MIDI File (format 0 or 1, any tempo map) into every `midi` module, each event on its own sample. Without it, `midi` modules output their defaults offline. |
 
 **`-d loop`** writes the second pass, from the first wrap to the next, so the
@@ -242,6 +243,7 @@ Live output through PipeWire, with hot-reload. A build without PipeWire (the
 |---|---|---|
 | `--latency <N/RATE>` | PipeWire's choice | Requested buffer as frames/rate, e.g. `256/48000`. |
 | `--rate <hz>` | `48000` | Graph sample rate, 8000 to 384000. A warning prints if the device runs at another rate. |
+| `--seed <N>\|random` | seeds as written | Another take of a patch with chance in it, as in [`render`](#render). `random` prints the number it picked. Hot-reload keeps it. |
 | `--watch <mod[.port]>` | | Show that signal's current value in the status line. Names a module: a voice member needs its number (`'harp.osc#0'`), and a sub's own ports have no name here, so watch the module behind one (`k.kosc`). |
 
 The status line shows a peak meter per side (a dB figure per channel past two), the xrun count, and the
@@ -329,6 +331,7 @@ no plugin in it could be loaded with the values given. See
 | `check-all` | `ratsnest check` on every `.patch` and `.sub` under `patches/` |
 | `render -- <patch> [opts]` | `ratsnest render` |
 | `play -- <patch> [opts]` | `ratsnest play` |
+| `infinidub` | `ratsnest play patches/infinidub/infinidub.patch --seed random`: endless dub techno, a new set each time |
 | `syx -- <bank.syx> -o <dir>` | `tools/syx2patch.py` ([DX7 voices](../how-to/import-dx7-voices.md)) |
 | `plugin-install` | build, then copy `ratsnest.clap` to `~/.clap/` and create the plugin folder |
 | `complexity` | `tools/complexity.py --check` against the ceiling in `docs/complexity.json` |

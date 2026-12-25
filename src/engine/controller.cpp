@@ -5,15 +5,15 @@
 
 namespace ms::engine {
 
-Controller::Controller(RtRunner& runner, double sample_rate)
-    : runner_(runner), rate_(sample_rate) {}
+Controller::Controller(RtRunner& runner, double sample_rate, int seed)
+    : runner_(runner), rate_(sample_rate), seed_(seed) {}
 
 Controller::LoadResult Controller::load(std::string_view src, const std::string& patch_path) {
   LoadResult res;
   drain_retired();
   pending_ = false;  // this edit is newer than anything held back
 
-  auto b = graph::build_patch(src, patch_path, rate_, /*instances=*/false);
+  auto b = graph::build_patch(src, patch_path, rate_, /*instances=*/false, seed_);
   auto& c = b.compiled;
   res.files = std::move(b.files);
   res.warnings = std::move(b.warnings);

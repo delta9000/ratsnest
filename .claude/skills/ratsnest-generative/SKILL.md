@@ -216,6 +216,24 @@ get the same take, then change one seed and get a sibling. Two `grains`
 instances fed identical input hold identical buffers. Use that: relay freezes,
 multi-player-per-buffer textures, A/B voices that diverge only in seed.
 
+## When it should have a form, not just drift
+
+`patches/infinidub/infinidub.patch` runs for hours with builds, breakdowns and
+key changes. Its four tools (`subdef`s at the top) are worth taking:
+
+- **`die`**: a held random value, thrown again on a slow clock only with some
+  chance. Riff, key and echo choices hang off these, so they stay long enough
+  to be heard.
+- **`layer`**: a part is in when a shared `energy` plus luck of its own passes
+  its threshold. Parts then enter in a musical order without a timeline.
+- **`grow`**: a `phrase` of random numbers against hand-written odds per step
+  gives a riff that holds and mutates one step at a time.
+- **`tone`**: chord degrees through `quant`, folded into an octave, so any
+  chord leads smoothly to any other in any key.
+
+The first phrase must throw every die (`first`), or each take opens on the same
+defaults. Try takes with `render --seed N`.
+
 ## Skeleton: a self-playing patch
 
 ```text

@@ -64,16 +64,20 @@ void warn_written(const dsl::PatchAst& ast, const SubOutputs& subs, Diags& warni
 // `files` lists the subpatch and tracker files it names, whether or not they
 // could be read. Errors are in compiled.errors; `warnings` are the trackers',
 // cables an input at its maximum would clamp away, and warn_written's.
+// `seed` 1..kMaxSeed moves every random stream in the patch on together, for
+// another take of the same piece; 0 plays the seeds as written.
+constexpr int kMaxSeed = 9999;
 struct PatchBuild {
   dsl::PatchAst ast;
   std::vector<std::string> files;
   SubOutputs sub_outputs;
+  int seed = 0;         // as given to build_patch
   bool is_sub = false;  // the patch declares outputs, so `out` may be unused
   std::vector<WrittenCable> cables;
   Diags warnings;
   CompileResult compiled;
 };
 PatchBuild build_patch(std::string_view src, const std::string& patch_path, double rate,
-                       bool instances = true);
+                       bool instances = true, int seed = 0);
 
 }  // namespace ms::graph

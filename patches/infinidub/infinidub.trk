@@ -1,0 +1,127 @@
+# infinidub.trk -- the rhythms infinidub chooses between. One row per
+# sixteenth, and one four-bar loop that never ends: which of these you hear,
+# in what key and over what chord, is decided in infinidub.patch.
+#
+# Stabs have no pitch here (the patch supplies the chord). Bass riffs carry
+# scale steps above the chord's root in `cva`: 0 root, 4 fifth, 6 seventh,
+# 7 octave. The `grow` tracks hold odds, not notes: the digit is the chance in
+# ten that a sixteenth may sound, and the patch grows a riff out of them.
+
+track kick   note vel len 1            # 1
+track hat    note vel len 1            # 2
+track ohat   note vel len 1            # 3
+track rim    note vel len 1            # 4
+track perc   note vel len 1            # 5
+track stab_a note vel len 1            # 6
+track stab_b note vel len 1            # 7
+track stab_c note vel len 1            # 8
+track stab_g cva                       # 9  odds
+track bass_a note vel cva              # 10
+track bass_b note vel cva              # 11
+track bass_c note vel cva              # 12
+track bass_g cva                       # 13 odds
+track lead_a note vel len 2            # 14
+track lead_b note vel len 2            # 15
+
+# ---- drums ----
+pattern kick 16 kick
+lane kick 9... 9... 9... 9...
+
+pattern kick_b 16 kick                 # a push into the next bar
+00 | x .95
+04 | x .95
+08 | x .95
+12 | x .95
+14 | x?.5 .5
+
+pattern hat 16 hat
+lane hat  ..5. ..6. ..5. ..62
+
+pattern hat_b 16 hat
+lane hat  2.52 ..63 .252 3.64
+
+pattern ohat 2x16 ohat
+1:06 | x?.3 .4
+1:14 | x?.6 .45
+2:14 | x .6
+
+pattern rim 4x16 rim
+1:07 | x?.7 .5
+2:12 | x .7
+3:03 | x?.3 .4
+4:03 | x?.6 .6
+4:12 | x@.2 .5
+4:15 | x*2?.4 .4
+
+pattern perc 12 perc                   # twelve against sixteen
+lane perc 5..3 ..4. 2...
+
+# ---- stabs ----
+pattern stab_a 4x16 stab_a             # one, and its shadow
+1:06 | x .8
+2:03 | x?.6 .45
+3:06 | x .75
+4:03 | x?.5 .5
+4:10 | x .6
+
+pattern stab_b 2x16 stab_b             # the skank
+1:03 | x .6
+1:06 | x .85
+2:03 | x?.7 .5
+2:06 | x .8
+2:11 | x?.4 .45
+
+pattern stab_c 4x16 stab_c             # long gaps: the echo plays the rest
+1:10 | x .9
+3:02 | x .8
+3:05 | x?.5 .4
+
+pattern stab_g 16 stab_g
+lane stab_g.cva 1015 0171 0251 0142
+
+# ---- bass: around the kick, not on it ----
+pattern bass_a 2x16 bass_a
+1:02 | x:3 .85 0
+1:07 | x:2 .6  0
+1:10 | x:4 .9  0
+2:02 | x:3 .85 0
+2:07 | x:2 .55 4
+2:10 | x:4 .9  0
+
+pattern bass_b 4x16 bass_b
+1:02 | x:5 .9  0
+1:11 | x:3 .7  6
+2:06 | x:6 .85 0
+3:02 | x:5 .9  0
+3:11 | x:3 .7  4
+4:06 | x:3 .8  0
+4:13 | x:2?.7 .6 7
+
+pattern bass_c 16 bass_c
+02 | x:1.5 .8 0
+06 | x:1.5 .7 0
+10 | x:1.5 .85 0
+13 | x:1.5?.4 .6 4
+14 | x:1.5 .7 0
+
+pattern bass_g 16 bass_g
+lane bass_g.cva 0181 0252 0181 0262
+
+# ---- when the melody may speak (what it says is in the patch) ----
+pattern lead_a 4x16 lead_a
+1:06 | x .85
+1:12 | x .6
+2:06 | x .75
+3:10 | x .8
+4:02 | x?.6 .6
+4:08 | x .7
+
+pattern lead_b 2x16 lead_b
+1:04 | x .8
+1:07 | x .55
+1:10 | x .7
+2:03 | x?.6 .6
+
+section groove stab_a+kick%4:kick_b+hat%4:hat_b+ohat+rim+perc~+stab_b+stab_c+stab_g+bass_a+bass_b+bass_c+bass_g+lead_a+lead_b
+
+order |: groove*3

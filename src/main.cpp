@@ -16,6 +16,7 @@
 #include <limits>
 #include <unistd.h>
 #include <memory>
+#include <random>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -72,11 +73,13 @@ constexpr char kUsage[] =
       "                        gains: what a part adds to a bus\n"
       "      --values NAME[=...]  a --tap printed as values, for a control signal (min, max,\n"
       "                        mean, start, end); the default for tracker, lfo, adsr...\n"
+      "      --seed <N>|random  another take of a patch with chance in it (1..9999)\n"
       "      --midi <file.mid>  play a Standard MIDI File into the patch's midi modules\n"
 #ifdef RATSNEST_PIPEWIRE
       "  ratsnest play   <patch> [options]   live PipeWire output; hot-reloads on save\n"
       "      --latency <N/RATE>  e.g. 256/48000\n"
       "      --rate <hz>         sample rate (default 48000)\n"
+      "      --seed <N>|random  as in render; random prints the number it picked\n"
       "      --watch <mod[.port]>  show that signal's value in the status line\n"
 #endif
       "  ratsnest describe [module_type]     module interfaces as JSON\n"
@@ -317,9 +320,9 @@ bool read_patch(const std::string& path, std::string& src) {
 }
 
 // Reads and builds the patch; false after printing why it failed.
-bool build(const std::string& path, double rate, std::string& src, ms::graph::PatchBuild& b) {
+bool build(const std::string& path, double rate, int seed, std::string& src, ms::graph::PatchBuild& b) {
   if (!read_patch(path, src)) return false;
-  b = ms::graph::build_patch(src, path, rate);
+  b = ms::graph::build_patch(src, path, rate, /*instances=*/true, seed);
   if (!b.compiled.ok()) report(path, b.compiled.errors);
   report(path, b.warnings, "warning");
   return b.compiled.ok();
@@ -357,7 +360,7 @@ int cmd_check(const std::string& path, int argc, char** argv) {
   if (song) return check_song(path, notes);
   std::string src;
   ms::graph::PatchBuild b;
-  if (!build(path, 48000.0, src, b)) return 1;
+  if (!build(path, 48000.0, 0, src, b)) return 1;
   // A sub sounds through its outputs, not `out`.
   const auto graph = b.is_sub ? std::move(b.compiled.graph) : take_graph(path, b);
   std::printf("ok\n");
@@ -401,12 +404,38 @@ bool bits_option(const char* s, int& bits) {
   return false;
 }
 
+// --seed: 1..9999, or `random` to pick one and print it, so that a take worth
+// keeping can be had again.
+bool seed_option(const char* s, int& seed) {
+  constexpr int kMax = ms::graph::kMaxSeed;
+  if (!std::strcmp(s, "random")) {
+    std::random_device entropy;
+    seed = std::uniform_int_distribution<int>(1, kMax)(entropy);
+    std::fprintf(stderr, "seed %d  (--seed %d plays this again)\n", seed, seed);
+    return true;
+  }
+  char* end = nullptr;
+  const long n = std::strtol(s, &end, 10);
+  seed = static_cast<int>(std::clamp(n, 0L, kMax + 1L));
+  if (*end == '\0' && seed >= 1 && seed <= kMax) return true;
+  std::fprintf(stderr, "error: --seed takes a whole number from 1 to %d, or random, not '%s'\n", kMax, s);
+  return false;
+}
+
 // When argv[i] is `name` and a value follows, consumes both and returns the
 // value; otherwise returns nullptr and leaves i alone. Another --option is no
 // value: `-o --stats` is a missing name, not a file called --stats.
 const char* option(int argc, char** argv, int& i, const char* name) {
   if (std::strcmp(argv[i], name) != 0 || i + 1 >= argc || !std::strncmp(argv[i + 1], "--", 2)) return nullptr;
   return argv[++i];
+}
+
+// --rate and --seed, which render and play share. False if argv[i] is neither;
+// a bad value clears `ok`.
+bool shared_option(int argc, char** argv, int& i, double& rate, int& seed, bool& ok) {
+  if (const char* r = option(argc, argv, i, "--rate")) return ok = rate_option(r, rate), true;
+  if (const char* s = option(argc, argv, i, "--seed")) return ok = seed_option(s, seed), true;
+  return false;
 }
 
 // 20-cell text meter with `fill` cells lit.
@@ -428,7 +457,7 @@ struct RenderOpts {
   std::string out_path = "out.wav";
   double stats_window = 10.0;  // also the window of each --tap's table
   bool stats = false;
-  int bits = 32;
+  int bits = 32, seed = 0;
   std::vector<ms::graph::Tap> taps;
   std::string midi_path;  // --midi: a Standard MIDI File to play into the patch
 };
@@ -446,12 +475,13 @@ bool tap_option(int argc, char** argv, int& i, std::vector<ms::graph::Tap>& taps
 }
 
 bool parse_render(int argc, char** argv, RenderOpts& o) {
-  for (int i = 3; i < argc; ++i) {
-    if (const char* v = option(argc, argv, i, "-d")) o.span = ms::dsp::enum_index(kSpans, v, -1), o.seconds = parse_duration(v);
+  bool ok = true;
+  for (int i = 3; i < argc && ok; ++i) {
+    if (shared_option(argc, argv, i, o.rate, o.seed, ok)) continue;
+    else if (const char* v = option(argc, argv, i, "-d")) o.span = ms::dsp::enum_index(kSpans, v, -1), o.seconds = parse_duration(v);
     else if (const char* v = option(argc, argv, i, "--tail")) o.tail = parse_duration(v);
     else if (const char* v = option(argc, argv, i, "-o")) o.out_path = v;
     else if (const char* v = option(argc, argv, i, "--start")) o.start_sec = parse_duration(v);
-    else if (const char* v = option(argc, argv, i, "--rate")) { if (!rate_option(v, o.rate)) return false; }
     else if (const char* v = option(argc, argv, i, "--bits")) { if (!bits_option(v, o.bits)) return false; }
     else if (tap_option(argc, argv, i, o.taps)) continue;
     else if (const char* v = option(argc, argv, i, "--midi")) o.midi_path = v;
@@ -463,7 +493,7 @@ bool parse_render(int argc, char** argv, RenderOpts& o) {
     }
     else return bad_option("render", argv[i]);
   }
-  return true;
+  return ok;
 }
 
 struct Level {
@@ -784,7 +814,7 @@ int cmd_render(const std::string& patch, int argc, char** argv) {
 
   std::string src;
   ms::graph::PatchBuild b;
-  if (!build(patch, o.rate, src, b)) return 1;
+  if (!build(patch, o.rate, o.seed, src, b)) return 1;
   const std::string tap_err = ms::graph::add_taps(b, src, patch, o.rate, o.taps);
   if (!tap_err.empty()) { std::fprintf(stderr, "error: %s\n", tap_err.c_str()); return 1; }
   ms::engine::Engine engine(take_graph(patch, b));
@@ -1034,6 +1064,7 @@ struct PlayOpts {
   const char* latency = nullptr;
   const char* watch = nullptr;
   double rate = 48000.0;
+  int seed = 0;
 };
 
 // --latency: frames/rate, as PipeWire reads it. PipeWire ignores anything else
@@ -1050,13 +1081,14 @@ bool latency_option(const char* s, const char*& latency) {
 }
 
 bool parse_play(int argc, char** argv, PlayOpts& o) {
-  for (int i = 3; i < argc; ++i) {
-    if (const char* v = option(argc, argv, i, "--latency")) { if (!latency_option(v, o.latency)) return false; }
-    else if (const char* v = option(argc, argv, i, "--rate")) { if (!rate_option(v, o.rate)) return false; }
+  bool ok = true;
+  for (int i = 3; i < argc && ok; ++i) {
+    if (shared_option(argc, argv, i, o.rate, o.seed, ok)) continue;
+    else if (const char* v = option(argc, argv, i, "--latency")) { if (!latency_option(v, o.latency)) return false; }
     else if (const char* v = option(argc, argv, i, "--watch")) o.watch = v;
     else return bad_option("play", argv[i]);
   }
-  return true;
+  return ok;
 }
 
 int cmd_play(const std::string& patch, int argc, char** argv) {
@@ -1066,7 +1098,7 @@ int cmd_play(const std::string& patch, int argc, char** argv) {
   if (!read_patch(patch, src)) return 1;
 
   ms::engine::RtRunner runner(o.rate);
-  ms::engine::Controller ctl(runner, o.rate);
+  ms::engine::Controller ctl(runner, o.rate, o.seed);
 
   auto first = ctl.load(src, patch);
   if (!first.ok) {
