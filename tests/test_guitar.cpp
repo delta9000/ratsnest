@@ -2,9 +2,9 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
-#include <numbers>
 #include <vector>
 #include "dsp/modules.h"
+#include "note_measures.h"
 
 using namespace ms::dsp;
 
@@ -38,50 +38,6 @@ struct GuitarRig {
     return y;
   }
 };
-
-double rms_db(const std::vector<float>& x) {
-  double s = 0.0;
-  for (float v : x) s += static_cast<double>(v) * v;
-  return 10.0 * std::log10(s / static_cast<double>(x.size()) + 1e-30);
-}
-
-// Energy of the derivative over the energy: rises with brightness.
-double brightness(const std::vector<float>& x) {
-  double e = 1e-30, d = 0.0;
-  for (std::size_t i = 1; i < x.size(); ++i) {
-    e += static_cast<double>(x[i]) * x[i];
-    d += static_cast<double>(x[i] - x[i - 1]) * (x[i] - x[i - 1]);
-  }
-  return d / e;
-}
-
-// Hann-windowed level at f.
-double level_at(const std::vector<float>& x, double f, double fs) {
-  double re = 0.0, im = 0.0;
-  const double w = 2.0 * std::numbers::pi * f / fs, n = static_cast<double>(x.size());
-  for (std::size_t i = 0; i < x.size(); ++i) {
-    const double t = static_cast<double>(i);
-    const double v = (0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * t / n)) * x[i];
-    re += v * std::cos(w * t);
-    im -= v * std::sin(w * t);
-  }
-  return std::hypot(re, im) / n;
-}
-
-double hz(int midi) { return 440.0 * std::exp2((midi - 69) / 12.0); }
-
-// Cents from f to the strongest frequency near it.
-double cents_off(const std::vector<float>& x, double f, double fs) {
-  double best = 0.0, top = -1.0;
-  for (double c = -30.0; c <= 30.0; c += 0.5) {
-    const double l = level_at(x, f * std::exp2(c / 1200.0), fs);
-    if (l > top) {
-      top = l;
-      best = c;
-    }
-  }
-  return best;
-}
 }  // namespace
 
 TEST_CASE("guitar: notes are in tune on every guitar at any rate") {
@@ -153,10 +109,7 @@ TEST_CASE("guitar: a palm mutes the string, more the harder it rests") {
           r.ins[kMute] = mute;
           r.pluck(midi);
           r.run(0.05);
-          auto y = r.run(0.1);
-          for (int twice = 0; twice < 2; ++twice)  // each difference tilts the spectrum 6 dB an octave
-            for (std::size_t i = y.size() - 1; i > 0; --i) y[i] -= y[i - 1];
-          highs += rms_db({y.begin() + 2, y.end()}) / 4.0;
+          highs += highs_db(r.run(0.1)) / 4.0;
           r.run(0.25);
           t += rms_db(r.run(0.1)) / 4.0;
         }

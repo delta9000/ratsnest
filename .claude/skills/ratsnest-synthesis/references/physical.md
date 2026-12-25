@@ -22,6 +22,10 @@ that wants an amp and a cabinet (`patches/guitar/chug.patch`). `mute` is the
 palm; `bend` (semitones) and `vibrato` (cents) are the fretting hand
 (`patches/guitar/lead.patch`). Its `vel` base is 0 too.
 
+For an electric bass, use `bass`: the same engine with its own recordings, and
+the same inputs plus `pick` (fingers to a pick) and `tone` (the knob on the
+bass). One is enough for a line.
+
 For a cello, or any held string line, use `cello`, one module per voice
 (`patches/cello/tideline.patch`). `vel` is the bow, live: ramp it through the
 note, or a long note sounds parked. Slur inside a phrase and give each new

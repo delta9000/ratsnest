@@ -502,6 +502,23 @@ public domain under Creative Commons CC0 1.0 Universal
 (<https://github.com/facebookincubator/Meta-open-sound>,
 <https://creativecommons.org/publicdomain/zero/1.0/>).
 
+## Meta Open Sound, Meta Electric Bass — CC0 1.0
+
+Applies to `src/dsp/bass.inc`, network weights fitted to these recordings. No
+audio from the set is included. The set is dedicated to the public domain under
+Creative Commons CC0 1.0 Universal
+(<https://github.com/facebookincubator/Meta-open-sound>,
+<https://creativecommons.org/publicdomain/zero/1.0/>).
+
+## Growlybass, Black And Blue Basses, Pastabass — CC0 1.0
+
+Applies to the rules for velocity and damping in `src/dsp/modules/bass.cpp`,
+fitted to these recordings published by Karoryfer Samples. No audio from the
+sets is included. Public domain under Creative Commons CC0 1.0 Universal
+(<https://github.com/sfzinstruments/karoryfer.growlybass>,
+<https://github.com/sfzinstruments/karoryfer.black-and-blue-basses>,
+<https://github.com/sfzinstruments/karoryfer.pastabass>).
+
 ## Black And Green Guitars — CC0 1.0
 
 Applies to `src/dsp/guitar_electric.inc`, network weights fitted to these
