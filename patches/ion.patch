@@ -27,6 +27,8 @@
 #   24-26 groove   hook out, acid carries
 #   27-29 fade     master fade
 #   30-31 tail     silent guard
+#
+# Render: mise run render -- patches/ion.patch -d 232s -o ion.wav
 
 # ---- clock tree: sixteenths at 132 BPM ----
 master   = clock { bpm: 528 }

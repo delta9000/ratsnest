@@ -37,7 +37,7 @@ constexpr int kMaxLen = 4096;  // note length in rows
 // second's: `t5`..`t8`) read; none, one or two.
 constexpr int kTones = 4;  // chord tones per source track
 // `late`: rows everything on the track sounds late; negative is early.
-struct Track { std::string name; std::vector<int> fields; float len = 0.0f; std::vector<int> src = {}; float late = 0.0f; };
+struct Track { std::string name; std::vector<int> fields; float len = 0.0f; std::vector<int> src = {}; float late = 0.0f; int line = 0; };
 
 bool has(const Track& t, int f) { return std::count(t.fields.begin(), t.fields.end(), f) > 0; }
 
@@ -145,7 +145,8 @@ struct Pattern {
 // `key E minor`: the root in semitones from A, and the scale's semitones
 // above it, rising from 0.
 struct Key { int root = 0; std::vector<int> scale; };
-constexpr std::pair<std::string_view, std::string_view> kScales[] = {
+struct Scale { std::string_view name, semis; };
+const std::vector<Scale> kScales = {
     {"major", "0 2 4 5 7 9 11"},      {"minor", "0 2 3 5 7 8 10"},  {"dorian", "0 2 3 5 7 9 10"},
     {"phrygian", "0 1 3 5 7 8 10"},   {"lydian", "0 2 4 6 7 9 11"}, {"mixolydian", "0 2 4 5 7 9 10"},
     {"locrian", "0 1 3 5 6 8 10"}};
@@ -367,6 +368,45 @@ std::string_view chord_part(std::string_view s, float& root) {
   return to_value(s.substr(0, cut), root) ? s.substr(cut) : std::string_view{};
 }
 
+// The chord name that `n` is another way to write: `min7` m7, `M7` maj7, `7`
+// dom7, `6` maj6; `n` itself if it is one, empty if neither.
+std::string chord_alias(std::string_view n) {
+  constexpr std::pair<std::string_view, const char*> kAlso[] = {{"", ""}, {"min", "m"}, {"M", "maj"}, {"", "dom"}, {"", "maj"}, {"5", "pow"}};
+  for (const auto& [also, name] : kAlso)
+    if (const std::string x = name + std::string(n.substr(std::min(also.size(), n.size()))); n.starts_with(also) && find_named(kChords, x) >= 0)
+      return x;
+  return {};
+}
+
+// The note, or note and chord name, that `s` is a common misspelling of:
+// `c4`, `C#4`, `C-4`, `E♭3m7`, `Dm7` (no octave: 3). Empty if none.
+std::string respelled(std::string_view s) {
+  constexpr std::pair<std::string_view, const char*> kSigns[] = {{"♯", "s"}, {"#", "s"}, {"♭", "b"}};
+  std::string n(s);
+  for (const auto& [sign, letter] : kSigns)
+    if (const size_t at = n.find(sign); at != std::string::npos) n.replace(at, sign.size(), letter);
+  if (n.empty() || !std::isalpha(static_cast<unsigned char>(n[0]))) return {};
+  if (const size_t dash = n.find('-'); dash < 3 && !std::isdigit(static_cast<unsigned char>(n[dash - 1]))) n.erase(dash, 1);
+  n[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(n[0])));
+  float v = 0.0f;
+  for (const size_t octave : {size_t{0}, size_t{1}, size_t{2}}) {
+    std::string x = n;
+    if (octave) x.insert(std::min(octave, n.size()), "3");
+    if (to_value(x, v)) return x;
+    const std::string_view name = chord_part(x, v);
+    if (const std::string known = chord_alias(name); !name.empty() && !known.empty()) return x.substr(0, x.size() - name.size()) + known;
+  }
+  return {};
+}
+
+// What is wrong with a token that starts in a way people write by mistake.
+using Hints = std::initializer_list<std::pair<std::string_view, const char*>>;
+std::string hint_at(std::string_view s, Hints hints) {
+  for (const auto& [start, hint] : hints)
+    if (s.starts_with(start)) return hint;
+  return {};
+}
+
 // A plain number (no note name) in 0..1.
 bool to_unit(std::string_view s, float& out) {
   return !s.empty() && !std::isupper(static_cast<unsigned char>(s[0])) && to_value(s, out) && out >= 0.0f && out <= 1.0f;
@@ -421,6 +461,8 @@ class Parser {
       out_.track_names.push_back(t.name);
       auto& fields = out_.track_fields.emplace_back();
       for (int f : t.fields) fields.emplace_back(kFields[f]);
+      out_.track_lines.push_back(t.line);
+      for (int id : t.src) out_.sources.insert(tracks_[static_cast<size_t>(id)].name);
     }
     for (const auto& p : pats_)
       if (p.of < 0) out_.pattern_names.push_back(p.name);
@@ -441,12 +483,40 @@ class Parser {
         {"track", &Parser::track}, {"pattern", &Parser::pattern}, {"lane", &Parser::lane},
         {"section", &Parser::section}, {"order", &Parser::order}, {"key", &Parser::key}};
     const std::string_view w = t[0].s;
+    for (const Tok& x : t)
+      if (const size_t at = x.s.find("\xC2\xA0"); at != std::string_view::npos)
+        return err(x.col + static_cast<int>(at), "a no-break space here (it looks like a space but is not one); type a plain space");
     for (const auto& [name, fn] : kDirectives)
       if (w == name) return (this->*fn)(t);
     if (w == "|" || std::isdigit(static_cast<unsigned char>(w[0]))) return row(t);
     err(t[0], "unknown directive '" + std::string(w) +
-              "' (directives: track, key, pattern, lane, section, order; rows start with '|')" +
-              dsl::did_you_mean(w, {"track", "key", "pattern", "lane", "section", "order"}));
+              "' (directives: track, key, pattern, lane, section, order; rows start with '|' or a row number)" + stray(w));
+  }
+
+  // What a line that starts with `w`, no directive, was likely meant as.
+  std::string stray(std::string_view w) const {
+    if (find_named(tracks_, w) >= 0) return " (a lane is 'lane " + std::string(w) + " x...x...')";
+    if (const std::string why = hint_at(w, {{"\xEF\xBB\xBF", " (the file starts with an invisible byte order mark; save it as UTF-8 without one)"},
+                                            {"//", " (comments start with '#')"}, {"--", " (comments start with '#')"}, {";", " (comments start with '#')"},
+                                            {"tempo", " (a song has no tempo: the patch's clock sets it)"}, {"bpm", " (a song has no tempo: the patch's clock sets it)"}});
+        !why.empty())
+      return why;
+    return dsl::did_you_mean(w, {"track", "key", "pattern", "lane", "section", "order"});
+  }
+
+  // Whether `t` can name a `what` (a track, pattern or section).
+  bool named(const Tok& t, const std::string& what) {
+    if (is_name(t.s)) return true;
+    std::string like;
+    for (const char c : t.s.substr(0, t.s.find_last_not_of(":,") + 1))
+      like += c == '-' ? '_' : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return err(t, what + " name must be lowercase (a-z, 0-9, _) and start with a letter, not '" + std::string(t.s) + "'" +
+                      (is_name(like) ? " (did you mean '" + like + "'?)" : "")),
+           false;
+  }
+  // ` hint` for name `n`, unless it is several run together with commas.
+  static std::string or_commas(std::string_view n, std::string hint) {
+    return n.find(',') == std::string_view::npos ? hint : " (separate names with spaces, not commas)";
   }
 
   // track <name> <field>... [len <rows>] [late <rows>] [from <track>]
@@ -454,7 +524,7 @@ class Parser {
     if (!pats_.empty()) return err(t[0], "tracks are declared before the first pattern");
     if (tracks_.size() == kTrkTracks) return err(t[0], "at most " + std::to_string(kTrkTracks) + " tracks");
     if (t.size() < 3) return err(t[0], std::string("track needs a name and fields (") + kFieldNames + ")");
-    if (!is_name(t[1].s)) return err(t[1], "track name must be lowercase (a-z, 0-9, _)");
+    if (!named(t[1], "track")) return;
     if (find_named(tracks_, t[1].s) >= 0) return err(t[1], "duplicate track '" + std::string(t[1].s) + "'");
     Track tr{std::string(t[1].s), {}};
     for (size_t i = 2; i < t.size() && out_.errors.empty(); ++i) {
@@ -464,14 +534,21 @@ class Parser {
       }
       const auto* f = std::find(std::begin(kFields), std::end(kFields), t[i].s);
       if (f == std::end(kFields))
-        return err(t[i], "unknown field '" + std::string(t[i].s) + "' (fields: " + kFieldNames + ")");
+        return err(t[i], "unknown field '" + std::string(t[i].s) + "' (fields: " + kFieldNames + ")" + field_hint(t[i].s, tr));
       const int id = static_cast<int>(f - std::begin(kFields));
       if (has(tr, id))
         return err(t[i], "field '" + std::string(t[i].s) + "' listed twice");
       tr.fields.push_back(id);
     }
     if (tr.fields.empty()) err(t[0], std::string("track needs a name and fields (") + kFieldNames + ")");
+    tr.line = line_;
     tracks_.push_back(std::move(tr));
+  }
+
+  std::string field_hint(std::string_view n, const Track& tr) const {
+    if (find_named(tracks_, n) >= 0 && !tr.src.empty()) return " (two sources are joined by a comma: 'from a,b')";
+    if (const std::string why = hint_at(n, {{"cvc", " (did you mean 'cvd'?)"}, {"len", " (write 'len 1')"}, {"late", " (write 'late .1')"}}); !why.empty()) return why;
+    return or_commas(n, dsl::did_you_mean(n, {std::begin(kFields), std::end(kFields)}));
   }
 
   // `len <rows>`, `late <rows>` or `from <track>` among a track's fields.
@@ -479,6 +556,8 @@ class Parser {
     if (i + 1 == t.size())
       return err(t[i], "'" + std::string(t[i].s) + "' needs a value ('len 1' rows, 'late .1' of a row, 'from <track>')");
     const Tok& v = t[i + 1];
+    if (t[i].s == "len" ? tr.len != 0.0f : t[i].s == "late" ? tr.late != 0.0f : !tr.src.empty())
+      return err(t[i], "'" + std::string(t[i].s) + "' is given twice" + (t[i].s == "from" ? " (two sources are joined by a comma: 'from a,b')" : ""));
     if (t[i].s == "len") {
       if (!to_len(v.s, tr.len)) err(v, kBadLen);
       return;
@@ -506,16 +585,22 @@ class Parser {
            false;
   }
 
+  // Adds the track `n` names to `ids`, which may not have it yet; `why` ends
+  // the error for one that is not declared.
+  bool add_track(const Tok& n, const std::string& why, std::vector<int>& ids) {
+    const int id = find_named(tracks_, n.s);
+    if (id < 0) return err(n, "unknown track '" + std::string(n.s) + "'" + why + or_commas(n.s, hint(tracks_, n.s))), false;
+    if (std::count(ids.begin(), ids.end(), id)) return err(n, "track '" + std::string(n.s) + "' listed twice"), false;
+    return ids.push_back(id), true;
+  }
+
   // The tracks of a comma list (`a,b`), each once; empty after an error.
   std::vector<int> named_tracks(const Tok& t, const std::string& why) {
     std::vector<int> ids;
     for (size_t at = 0; at <= t.s.size();) {
       const size_t comma = std::min(t.s.find(',', at), t.s.size());
       const Tok n{t.s.substr(at, comma - at), t.col + static_cast<int>(at)};
-      const int id = find_named(tracks_, n.s);
-      if (id < 0) return err(n, "unknown track '" + std::string(n.s) + "'" + why + hint(tracks_, n.s)), std::vector<int>{};
-      if (std::count(ids.begin(), ids.end(), id)) return err(n, "track '" + std::string(n.s) + "' listed twice"), std::vector<int>{};
-      ids.push_back(id);
+      if (!add_track(n, why, ids)) return {};
       at = comma + 1;
     }
     return ids;
@@ -528,38 +613,40 @@ class Parser {
     if (t.size() < 3) return err(t[0], "key needs a root and a scale ('key E minor', 'key A 0 2 3 5 7 8 11')");
     double root = 0.0;
     if (!dsl::note_num(std::string(t[1].s) + "3v", root))
-      return err(t[1], "'" + std::string(t[1].s) + "' is not a key root (uppercase, no octave: E, Fs, Bb)");
+      return err(t[1], "'" + std::string(t[1].s) + "' is not a key root (uppercase, no octave: E, Fs, Bb)" + root_hint(t[1].s));
     Key k{static_cast<int>(std::lround(root * 12.0)), {}};
-    const auto* named = std::find_if(std::begin(kScales), std::end(kScales), [&](const auto& x) { return x.first == t[2].s; });
-    const bool known = named != std::end(kScales);
-    for (const Tok& n : known ? tokenize(named->second) : std::vector<Tok>(t.begin() + 2, t.end())) {
+    const int named = find_named(kScales, t[2].s);
+    for (const Tok& n : named < 0 ? std::vector<Tok>(t.begin() + 2, t.end()) : tokenize(kScales[static_cast<size_t>(named)].semis)) {
       int semi = 0;
       if (!to_int(n.s, 0, 11, semi) || semi != (k.scale.empty() ? 0 : std::max(semi, k.scale.back() + 1)))
-        return err(n, "a scale is major, minor, dorian, phrygian, lydian, mixolydian, locrian, or rising semitones from 0 (0 2 3 5 7 8 11)");
+        return err(n, "'" + std::string(n.s) + "' does not fit: a scale is major, minor, dorian, phrygian, lydian, mixolydian, locrian, or rising semitones from 0 to 11 (harmonic minor: 0 2 3 5 7 8 11)" + hint(kScales, n.s));
       k.scale.push_back(semi);
     }
-    if (known && t.size() > 3) return err(t[3], "nothing follows a scale name");
+    if (named >= 0 && t.size() > 3) return err(t[3], "nothing follows a scale name");
     keys_.push_back(std::move(k));
+  }
+
+  static std::string root_hint(std::string_view n) {
+    std::string like = respelled(n);
+    like = like.substr(0, like.find_last_of("0123456789"));
+    double root = 0.0;
+    return dsl::note_num(like + "3v", root) ? " (did you mean '" + like + "'?)" : "";
   }
 
   // pattern <name> <rows|BARSxROWS[+...]> [<track>...]
   void pattern(const std::vector<Tok>& t) {
     if (tracks_.empty()) return err(t[0], "declare tracks before patterns ('track <name> <fields>')");
     if (t.size() < 3) return err(t[0], "pattern needs a name and a row count");
-    if (!is_name(t[1].s)) return err(t[1], "pattern name must be lowercase (a-z, 0-9, _)");
+    if (!named(t[1], "pattern")) return;
     if (taken(t[1])) return;
     if (t[2].s == "=") return derive(t);
+    if (find_named(pats_, t[2].s) >= 0) return err(t[2], "'" + std::string(t[2].s) + "' is not a row count; a copy is 'pattern " + std::string(t[1].s) + " = " + std::string(t[2].s) + " ...'");
     Pattern p{std::string(t[1].s), 0, {}, {}};
     if (!size(t[2], p)) return;
     p.key = static_cast<int>(keys_.size()) - 1;
     p.line = line_;
-    for (size_t i = 3; i < t.size(); ++i) {
-      const int id = find_named(tracks_, t[i].s);
-      if (id < 0) return err(t[i], "unknown track '" + std::string(t[i].s) + "'" + hint(tracks_, t[i].s));
-      if (std::count(p.tracks.begin(), p.tracks.end(), id))
-        return err(t[i], "track '" + std::string(t[i].s) + "' listed twice");
-      p.tracks.push_back(id);
-    }
+    for (size_t i = 3; i < t.size(); ++i)
+      if (!add_track(t[i], "", p.tracks)) return;
     if (p.tracks.empty())
       for (int i = 0; i < static_cast<int>(tracks_.size()); ++i) p.tracks.push_back(i);
     p.ev.resize(static_cast<size_t>(p.rows) * p.tracks.size());
@@ -574,8 +661,7 @@ class Parser {
     const Spec from = spec(t[3]);
     const int id = find_named(pats_, from.name.s);
     if (id < 0)
-      return err(t[3], "unknown pattern '" + std::string(from.name.s) + "' (a source pattern is declared earlier)" +
-                           hint(pats_, from.name.s));
+      return err(t[3], "unknown pattern '" + std::string(from.name.s) + "' (a source pattern is declared earlier)" + source_hint(from.name.s));
     const int line = line_;
     for (const Ramp& rp : ramps_) ramp(rp);  // every pattern so far is complete
     ramps_.clear();
@@ -598,16 +684,24 @@ class Parser {
     next_row_ = 0;
   }
 
+  std::string source_hint(std::string_view n) const {
+    if (find_named(sections_, n) >= 0) return " (that is a section, and a copy takes a pattern)";
+    if (n.find_first_of("+*(") != std::string_view::npos) return " (operations follow the name, with spaces: 'riff rot 3 rep 2')";
+    return hint(pats_, n);
+  }
+
   // An operation with a value: t[i] is its name, t[i + 1] the value.
   void operation(const std::vector<Tok>& t, size_t i, Pattern& p) {
     using Op = void (Parser::*)(const Tok&, Pattern&);
-    static constexpr std::pair<std::string_view, Op> kOps[] = {
-        {"rot", &Parser::rotate}, {"late", &Parser::delay}, {"to", &Parser::retrack},  {"vel", &Parser::soften},
-        {"len", &Parser::relength}, {"rows", &Parser::excerpt}, {"only", &Parser::only},
-        {"inv", &Parser::invert}, {"stretch", &Parser::stretch}, {"rep", &Parser::replay}, {"pad", &Parser::pad}, {"drop", &Parser::drop}};
-    for (const auto& [name, fn] : kOps) {
+    struct Row { std::string_view name; Op fn; const char* example; };
+    static constexpr Row kOps[] = {
+        {"rot", &Parser::rotate, "rot 3"}, {"late", &Parser::delay, "late .1"}, {"to", &Parser::retrack, "to <track>"},
+        {"vel", &Parser::soften, "vel .5"}, {"len", &Parser::relength, "len 2"}, {"rows", &Parser::excerpt, "rows 4..7"},
+        {"only", &Parser::only, "only <track>"}, {"inv", &Parser::invert, "inv E4"}, {"stretch", &Parser::stretch, "stretch 2"},
+        {"rep", &Parser::replay, "rep 4"}, {"pad", &Parser::pad, "pad 32"}, {"drop", &Parser::drop, "drop vel"}};
+    for (const auto& [name, fn, example] : kOps) {
       if (t[i].s != name) continue;
-      if (i + 1 == t.size()) return err(t[i], "'" + std::string(name) + "' needs a value ('rot 3' rows, 'late .1' of a row, 'to <track>', 'vel .5', 'len 2' rows, 'rows 4..7', 'only <track>', 'inv E4', 'stretch 2', 'rep 4', 'pad 32' rows, 'drop vel')");
+      if (i + 1 == t.size()) return err(t[i], "'" + std::string(name) + "' needs a value ('" + example + "')");
       return (this->*fn)(t[i + 1], p);
     }
     err(t[i], "unknown pattern operation '" + std::string(t[i].s) + "' (operations: rev, rekey, rot, late, to, vel, len, rows, only, inv, stretch, rep, pad, drop, ^N, ^Nd)" +
@@ -898,7 +992,7 @@ class Parser {
     for (const int id : ids) {
       const auto at = std::find(p.tracks.begin(), p.tracks.end(), id);
       if (at == p.tracks.end())
-        return err(t, "track '" + tracks_[static_cast<size_t>(id)].name + "' is not in pattern '" + p.name + "'");
+        return not_in(t, tracks_[static_cast<size_t>(id)].name, p);
       cols.push_back(static_cast<size_t>(at - p.tracks.begin()));
     }
     for (size_t r = 0; r < p.ev.size() && !cols.empty(); r += p.tracks.size())
@@ -1006,8 +1100,8 @@ class Parser {
     int r = next_row_;
     if (t[0].s != "|") {
       if (!to_row(t[0], p, r)) return;
-      if (r < next_row_) return err(t[0], "row labels must increase");
-      if (t.size() < 2 || t[1].s != "|") return err(t[0], "expected '|' after the row number");
+      if (r < next_row_) return err(t[0], "row labels must increase, and row " + std::to_string(r) + " comes after row " + std::to_string(next_row_ - 1) + " in pattern '" + p.name + "'");
+      if (t.size() < 2 || t[1].s != "|") return err(t[0], "expected '|' after the row number" + (t.size() < 2 ? "" : ", not '" + std::string(t[1].s) + "'") + " ('4 | C4')");
       i = 1;
     }
     if (r >= p.rows)
@@ -1027,12 +1121,18 @@ class Parser {
       if (end == i + 1 && end == t.size()) return;  // trailing '|'
       if (col == p.tracks.size())
         return err(t[i], "row has more cells than pattern '" + p.name + "' has tracks (" +
-                         std::to_string(p.tracks.size()) + ")");
+                         std::to_string(p.tracks.size()) + ": " + track_list(p) + ")");
       cell(t, i + 1, end, tracks_[static_cast<size_t>(p.tracks[col])],
            p.ev[static_cast<size_t>(r) * p.tracks.size() + col]);
       ++col;
       i = end;
     }
+  }
+
+  std::string track_list(const Pattern& p) const {
+    std::vector<std::string> names;
+    for (const int id : p.tracks) names.push_back(tracks_[static_cast<size_t>(id)].name);
+    return dsl::join(names);
   }
 
   void cell(const std::vector<Tok>& t, size_t from, size_t end, const Track& tr, Event& e) {
@@ -1071,6 +1171,12 @@ class Parser {
     return true;
   }
 
+  // Track `name`, declared or not, is no track of `p`.
+  void not_in(const Tok& t, std::string_view name, const Pattern& p) {
+    err(t, "track '" + std::string(name) + "' is not in pattern '" + p.name + "' (tracks: " + track_list(p) + ")" +
+               (find_named(tracks_, name) < 0 ? hint(tracks_, name) : ""));
+  }
+
   // lane <track>[.<field>] <steps>: one character per row from row 0, spaces
   // ignored. `lane <track>@.1 <steps>`: a hit lane's track takes a note's
   // suffixes, for every hit.
@@ -1083,25 +1189,25 @@ class Parser {
     const size_t dot = name.size();
     const int id = find_named(tracks_, name);
     const auto col = std::find(p.tracks.begin(), p.tracks.end(), id);
-    if (col == p.tracks.end())
-      return err(t[1], "track '" + std::string(name) + "' is not in pattern '" + p.name + "'" + hint(tracks_, name));
+    if (col == p.tracks.end()) return not_in(t[1], name, p);
     int f = kNote;
     if (dot < cut) {
       const auto* field = std::find(std::begin(kFields) + 1, std::end(kFields), head.substr(dot + 1));
       f = static_cast<int>(field - std::begin(kFields));
       if (f >= kFieldCount || !has(tracks_[static_cast<size_t>(id)], f))
-        return err(t[1], "'" + std::string(t[1].s) + "' is not a value field of track '" + std::string(name) + "' (vel, cva..cvh)");
+        return err(t[1], "'" + std::string(t[1].s) + "' is not a value field of track '" + std::string(name) + "' (it holds " + field_list(tracks_[static_cast<size_t>(id)]) + ")");
       if (cut < t[1].s.size()) return err(t[1].col + static_cast<int>(cut), "a value lane takes no suffix (put it on the hit lane: 'lane " + std::string(name) + "@.1 x...')");
     }
     Event hit;
     hit.len = tracks_[static_cast<size_t>(id)].len;
     if (!suffixes(t[1], cut, hit) || !near(t[1], tracks_[static_cast<size_t>(id)], hit.delay)) return;
     int r = 0;
+    const size_t steps = std::accumulate(t.begin() + 2, t.end(), size_t{0}, [](size_t n, const Tok& x) { return n + x.s.size(); });
     for (size_t i = 2; i < t.size(); ++i)
       for (size_t k = 0; k < t[i].s.size() && out_.errors.empty(); ++k) {
         const Tok c{t[i].s.substr(k, 1), t[i].col + static_cast<int>(k)};
         if (r >= p.rows)
-          return err(c, "lane is longer than pattern '" + p.name + "' (" + std::to_string(p.rows) + " rows)");
+          return err(c, "lane is longer than pattern '" + p.name + "' (" + std::to_string(steps) + " steps for " + std::to_string(p.rows) + " rows)");
         Event& e = p.ev[static_cast<size_t>(r) * p.tracks.size() + static_cast<size_t>(col - p.tracks.begin())];
         if (f == kNote) step(c, r++, tracks_[static_cast<size_t>(id)], hit, e);
         else digit(c, r++, f, e);
@@ -1133,7 +1239,7 @@ class Parser {
   void step(const Tok& c, int r, const Track& tr, const Event& hit, Event& e) {
     const size_t kind = std::string_view(".0x123456789_").find(c.s[0]);
     if (kind == std::string_view::npos)
-      return err(c, "'" + std::string(c.s) + "' is not a lane step (. rest, x hit, 1-9 hit at vel n/9, 0 off, _ empties)");
+      return err(c, "'" + std::string(c.s) + "' is not a lane step (. rest, x hit, 1-9 hit at vel n/9, 0 off, _ empties; spaces are ignored)");
     const bool empties = c.s[0] == '_', vel = kind > 2 && !empties && has(tr, kVel);
     if (kind == 0) return;
     if (!claim(e, kNote) || (vel && !claim(e, kVel)))
@@ -1203,11 +1309,36 @@ class Parser {
     e.pitch = static_cast<Bits>(e.pitch | (1u << kNote));
     if (is_tone(s)) return tone(t, s, tr, kNote, e);
     spelled(s, kNote, e);
-    if (to_value(s, e.v[kNote]) || chord(t, s, tr, e)) return;
+    if (to_value(s, e.v[kNote])) return far(s, e.v[kNote], tr);
+    if (chord(t, s, tr, e)) return;
     e.kind = Kind::None;
-    if (t.s.find('#') != std::string_view::npos)
-      return err(t, "'" + std::string(t.s) + "' is not a note (Cs4 for sharp, Bb3 for flat)");
-    err(t, "'" + std::string(t.s) + "' is not a note (uppercase: C4, Cs4, Bb3; offset: C4+7, E4-14c, C4+5/4; chord: C4maj), number, x, ~note, t1..t4 or n1..n4 (with 'from'), off, _ or .");
+    err(t, "'" + std::string(t.s) + "' is not a note" + note_hint(s, slur));
+  }
+
+  // Warns, once a track, of a number in the note field past any pitch: v/oct
+  // spans about -5..7 octaves, so it is a MIDI note number.
+  void far(std::string_view s, float v, const Track& tr) {
+    if (std::isupper(static_cast<unsigned char>(s[0])) || std::abs(v) <= 10.0f || !far_.insert(tr.name).second) return;
+    warn(line_, "note '" + std::string(s) + "' on track '" + tr.name + "' is " + std::string(s) + " octaves from A3: a number is v/oct, not a MIDI note (write a name: C4)");
+  }
+
+  // What the note token `s`, which is none, was likely meant as; else all
+  // that a note can be.
+  static std::string note_hint(std::string_view s, bool slur) {
+    if (const std::string near = respelled(s); !near.empty())
+      return std::string(" (did you mean '") + (slur ? "~" : "") + near + "'? A note is uppercase, 's' sharp, 'b' flat, then its octave 0..9)";
+    if (slur && (s.empty() || s == "x")) return " (a slur is '~' joined to its pitch: ~C4)";
+    if (const std::string why = hint_at(s, {
+            {"OFF", " (did you mean 'off'?)"}, {"Off", " (did you mean 'off'?)"}, {"noteoff", " (did you mean 'off'?)"}, {"=", " (did you mean 'off'?)"},
+            {"^", " (did you mean 'off'?)"}, {"X", " (did you mean 'x'?)"}, {"r", " (an empty cell is '.')"}, {"_", " (an empty cell is '.')"},
+            {"(", " (a tuplet has no brackets or spaces: C4,D4,E4:2)"}, {"[", " (a tuplet has no brackets or spaces: C4,D4,E4:2)"}}); !why.empty())
+      return why;
+    if (is_empty(s)) return " (an empty cell takes no suffix)";
+    if (s.ends_with('>')) return " (a ramp '>' goes on a value, not on a note; '~D4' slurs to a pitch)";
+    float v = 0.0f;
+    if (to_value(s.substr(0, s.find_first_of("+-")), v)) return " (an offset is semitones C4+7, cents E4-14c or a ratio C4+5/4, up to four octaves)";
+    if (s.find('#') != std::string_view::npos) return " (Cs4 for sharp, Bb3 for flat)";
+    return " (uppercase: C4, Cs4, Bb3; offset: C4+7, E4-14c, C4+5/4; chord: C4maj), number, x, ~note, t1..t4 or n1..n4 (with 'from'), off, _ or .";
   }
 
   // Keeps the accidental that `s` in field `f` is written with.
@@ -1225,11 +1356,15 @@ class Parser {
       const std::string_view arg = t.s.substr(cut + 1, next - cut - 1);
       if (arg.find(',') != std::string_view::npos)
         return err(t.col + static_cast<int>(cut), "a tuplet's suffixes come once, after its last note (C4,D4,E4:2@.1)"), false;
-      if (!suffix(t.s[cut], arg, e)) return err(t.col + static_cast<int>(cut), bad_suffix(t.s[cut])), false;
+      if (!suffix(t.s[cut], arg, e)) return err(t.col + static_cast<int>(cut), "'" + std::string(t.s.substr(cut, next - cut)) + "': " + bad_suffix(t.s[cut])), false;
+      if (const size_t again = t.s.find(t.s[cut], next); again != std::string_view::npos)
+        return err(t.col + static_cast<int>(again), twice(t.s[cut])), false;
       cut = next;
     }
     return true;
   }
+
+  static std::string twice(char mark) { return std::string("'") + mark + "' is given twice (write it once)"; }
 
   static bool suffix(char c, std::string_view arg, Event& e) {
     float v = 0.0f;
@@ -1262,26 +1397,19 @@ class Parser {
     filled_ = static_cast<Bits>(filled_ | (1u << f));
   }
 
-  // The chord name that `n` was likely meant as: `min7` m7, `M7` maj7, `7` dom7.
-  static std::string meant(std::string_view n) {
-    constexpr std::pair<std::string_view, const char*> kAlso[] = {{"min", "m"}, {"M", "maj"}, {"", "dom"}};
-    for (const auto& [also, name] : kAlso)
-      if (const std::string x = name + std::string(n.substr(std::min(also.size(), n.size()))); n.starts_with(also) && find_named(kChords, x) >= 0)
-        return " (did you mean '" + x + "'?)";
-    return hint(kChords, n);
-  }
-
   // `D3m7`: the root goes to the note field, the rest to cva, cvb and cvd.
   // Columns left over take the chord again an octave up, so that none keeps a
   // note of the chord before. False if `s` is not a note and a chord name.
   bool chord(const Tok& t, std::string_view s, const Track& tr, Event& e) {
     const std::string_view name = chord_part(s, e.v[kNote]);
-    if (name.empty()) return false;
+    if (name.empty() || name[0] == '>' || name[0] == '#') return false;
     const int id = find_named(kChords, name);
     std::vector<std::string> known;
     for (const Chord& c : kChords) known.emplace_back(c.name);
+    const std::string also = chord_alias(name);
     if (id < 0)
-      return err(t, "'" + std::string(t.s) + "' is not a note, nor '" + std::string(name) + "' a chord name" + meant(name) +
+      return err(t, "'" + std::string(t.s) + "' is not a note, nor '" + std::string(name) + "' a chord name" +
+                        (also.empty() ? hint(kChords, name) : " (did you mean '" + also + "'?)") +
                         " (chords: " + dsl::join(known) + ")"), true;
     const std::vector<int>& semis = kChords[static_cast<size_t>(id)].semis;
     size_t i = 1;
@@ -1333,20 +1461,31 @@ class Parser {
     }
   }
 
+  // Why `s` is no value for field `f`.
+  static std::string value_hint(std::string_view s, int f) {
+    float v = 0.0f;
+    if (s[0] == '>') return " (a ramp's '>' goes after its value: .2>)";
+    if (const size_t hash = s.find('#'); hash != std::string_view::npos && to_value(s.substr(0, hash), v)) return " (a comment needs a space before its '#')";
+    if (s.find_first_of(":@*?") != std::string_view::npos) return " (length, delay, ratchet and chance go on the note: C4:2 .5)";
+    if (!chord_part(s, v).empty()) return " (a chord name goes in the note field)";
+    const std::string near = f == kVel ? "" : respelled(s);
+    return near.empty() || !to_value(near, v) ? "" : " (did you mean '" + near + "'?)";
+  }
+
   void value(const Tok& t, const Track& tr, int f, Event& e) {
     if (t.s == "_") return;  // empties a field that came with a copy
     if (f != kVel && is_tone(t.s)) return tone(t, t.s, tr, f, e);
     float v = 0.0f;
     const bool ramp = t.s.size() > 1 && t.s.back() == '>';
     const std::string_view s = t.s.substr(0, t.s.size() - ramp);
-    if (!(f != kVel && to_slice(s, v)) && !to_value(s, v))
-      return err(t, "'" + std::string(t.s) + "' is not a number or note name for " + kFields[f] +
-                        (chord_part(t.s, v).empty() ? "" : " (a chord name goes in the note field)"));
+    const bool known = (f != kVel && to_slice(s, v)) || to_value(s, v);
+    // A note name in a vel slot is almost always fields written out of order.
+    if (f == kVel && !to_unit(s, v))
+      return err(t, "vel must be a number in 0..1, not '" + std::string(t.s) + "'" +
+                        (known ? " (a cell's values follow the track's field order: " + field_list(tr) + ")" : value_hint(t.s, f)));
+    if (!known) return err(t, "'" + std::string(t.s) + "' is not a number or note name for " + kFields[f] + value_hint(t.s, f));
     const Pattern& p = pats_.back();
     if (ramp) ramps_.push_back({pats_.size() - 1, static_cast<size_t>(&e - p.ev.data()), f, line_, t.col});
-    // A note name in a vel slot is almost always fields written out of order.
-    if (f == kVel && (std::isupper(static_cast<unsigned char>(t.s[0])) || !(v >= 0.0f && v <= 1.0f)))
-      return err(t, "vel must be a number in 0..1 (a cell's values follow the track's field order)");
     e.v[f] = v;
     spelled(t.s, f, e);
     e.set = static_cast<Bits>(e.set | (1u << f));
@@ -1357,8 +1496,10 @@ class Parser {
   // name[^N][>N][@R[!]][~[N]][%N[:alt]], a group `(entry...)[^N][*N]`, or the loop mark
   // '|:'.
   void order(const std::vector<Tok>& t) {
+    if (t.size() < 2) return err(t[0], "order needs entries ('order verse*2 chorus')");
     for (size_t i = 1; i < t.size() && out_.errors.empty(); ++i) {
       if (t[i].s == "|:") {
+        if (!open_.empty()) return err(t[i], "the loop point '|:' cannot be inside a group");
         if (loop_entry_ >= 0) return err(t[i], "only one loop point '|:'");
         loop_entry_ = static_cast<int>(entries_.size());
         loop_tok_ = {line_, t[i].col};
@@ -1394,7 +1535,6 @@ class Parser {
     int count = 1;
     if (n == 0) return err(times, "an empty group '()'");
     if (!group_marks(times, first, count)) return;
-    if (loop_entry_ > static_cast<int>(first)) return err(times, "the loop point '|:' cannot be inside a group");
     if (n * static_cast<size_t>(count) > static_cast<size_t>(kTrkMaxRows)) return err(times, "song is longer than 65536 rows");
     for (size_t i = 0; i < n * static_cast<size_t>(count - 1); ++i) {
       entries_.push_back(Entry(entries_[first + i]));
@@ -1412,6 +1552,7 @@ class Parser {
       if (t.s[at] == '^') transpose(arg, by);
       else if (t.s[at] != '*' || !to_int(arg.s, 1, 4096, count))
         return err(t, "a group repeats as ')*N' with N in 1..4096 and transposes as ')^N' or ')^Nd' ('(a b)^3*2')"), false;
+      if (t.s.find('*', next) < t.s.size() && count > 1) return err(t, twice('*')), false;
       at = next;
     }
     for (size_t i = first; i < entries_.size(); ++i)
@@ -1430,7 +1571,7 @@ class Parser {
       if (s.find('+', star) != std::string_view::npos)
         return err(t.col + static_cast<int>(star), "a repeat covers the whole layer group, so '*N' goes last ('a+b*2' plays a+b twice)");
       if (!to_int(s.substr(star + 1), 1, 4096, e.repeat))
-        return err(t.col + static_cast<int>(star), "repeat must be '*N' with N in 1..4096");
+        return err(t.col + static_cast<int>(star), "repeat must be '*N' after the name, with N in 1..4096 ('beat*4')");
       s = s.substr(0, star);
     }
     group({s, t.col}, e.specs);
@@ -1441,7 +1582,7 @@ class Parser {
   // section <name> <layers>
   void section(const std::vector<Tok>& t) {
     if (t.size() != 3) return err(t[0], "section needs a name and one layer group ('section verse a+b^2+c')");
-    if (!is_name(t[1].s)) return err(t[1], "section name must be lowercase (a-z, 0-9, _)");
+    if (!named(t[1], "section")) return;
     if (taken(t[1])) return;
     if (const size_t at = t[2].s.find_first_of("(*"); at != std::string_view::npos)
       return err(t[2].col + static_cast<int>(at), "a section is one layer group; repeats and '(...)' go in the order list ('order verse*2')");
@@ -1461,7 +1602,9 @@ class Parser {
     size_t at = 0;
     while (at <= t.s.size() && out_.errors.empty()) {
       const size_t plus = std::min(t.s.find('+', at), t.s.size());
-      out.push_back(spec({t.s.substr(at, plus - at), t.col + static_cast<int>(at)}));
+      const Tok layer{t.s.substr(at, plus - at), t.col + static_cast<int>(at)};
+      out.push_back(spec(layer));
+      if (out.back().name.s.empty()) err(layer, "a pattern name is missing here; an entry has no spaces inside ('a+b*2', '(a b)*2')");
       at = plus + 1;
     }
   }
@@ -1482,6 +1625,8 @@ class Parser {
       else if (t.s[cut] == '%') every(arg, sp);
       else if (t.s[cut] == '>') shifted(arg, sp);
       else transpose(arg, sp);
+      if (const size_t again = t.s.find(t.s[cut], next); again != std::string_view::npos && t.s[cut] != '^')
+        err(t.col + static_cast<int>(again), twice(t.s[cut]));
       cut = next;
     }
     if (sp.later && sp.at.col) err(sp.at.col - 1, "an '@' overlay starts where '@R' says; '>N' turns a looping layer (use another start row, or a 'rot N' copy)");
@@ -1502,8 +1647,10 @@ class Parser {
   // `^N` semitones or `^Nd` scale steps; a layer may have both.
   void transpose(const Tok& t, Spec& sp) {
     const bool steps = t.s.ends_with('d');
-    if (!to_int(t.s.substr(0, t.s.size() - steps), -48, 48, steps ? sp.steps : sp.shift))
-      return err(t.col - 1, "transpose must be '^N' with N in -48..48 semitones, or '^Nd' scale steps");
+    int& by = steps ? sp.steps : sp.shift;
+    if (by != 0) return err(t.col - 1, twice('^'));
+    if (!to_int(t.s.substr(0, t.s.size() - steps), -48, 48, by))
+      return err(t.col - 1, "transpose must be '^N' with N in -48..48 semitones, or '^Nd' scale steps, not '^" + std::string(t.s) + "' (up: a^5, down: a^-12)");
     if (steps && keys_.empty()) err(t.col - 1, "'^Nd' moves by scale steps, so it needs a key ('key E minor' before the patterns)");
   }
 
@@ -1513,7 +1660,9 @@ class Parser {
     const size_t colon = std::min(t.s.find(':'), t.s.size());
     if (!to_int(t.s.substr(0, colon), 2, 4096, sp.every))
       return err(t.col - 1, "'%N' plays a layer on every Nth pass, N in 2..4096 (fill@12%4, riff%4:back)");
-    if (colon < t.s.size()) sp.alt = {t.s.substr(colon + 1), t.col + static_cast<int>(colon) + 1};
+    if (colon == t.s.size()) return;
+    sp.alt = {t.s.substr(colon + 1), t.col + static_cast<int>(colon) + 1};
+    if (sp.alt.s.empty()) err(sp.alt, "'%N:' needs the pattern to play instead, or '-' for silence (riff%4:back, riff%4:-)");
   }
 
   // Resolve the order list, then flatten it into song rows.
@@ -1681,10 +1830,17 @@ class Parser {
   // Why a layer name is not a pattern: a nested section, or a typo.
   std::string unknown(std::string_view n) const {
     if (find_named(sections_, n) >= 0) return " (a section holds patterns, not sections)";
+    int by = 0;
+    if (const std::string why = hint_at(n, {{"[", " (a group is '(a b)*2')"}, {"|", " (entries are separated by spaces)"},
+                                            {":", " (the song goes back to '|:' at its end by itself; ':|' is not written)"}}); !why.empty())
+      return why;
+    if (n[0] == 'x' && to_int(n.substr(1), 1, 4096, by)) return " (a repeat is 'name*" + std::string(n.substr(1)) + "')";
+    const size_t minus = std::min(n.find('-'), n.size());
+    if (find_named(pats_, n.substr(0, minus)) >= 0 && minus < n.size()) return " (to transpose, write '" + std::string(n.substr(0, minus)) + "^" + std::string(n.substr(minus)) + "')";
     std::vector<std::string> names;
     for (const auto& p : pats_) names.push_back(p.name);
     for (const auto& x : sections_) names.push_back(x.name);
-    return dsl::did_you_mean(n, names);
+    return or_commas(n, dsl::did_you_mean(n, names));
   }
 
   // Claims pattern `id`'s tracks for a looping layer.
@@ -1773,7 +1929,7 @@ class Parser {
   bool to_row(const Tok& t, const Pattern& p, int& out, const std::string& more = "") {
     const size_t colon = t.s.find(':');
     if (colon == std::string_view::npos)
-      return to_int(t.s, 0, 1 << 30, out) || (err(t, "row number must be a decimal integer or bar:row"), false);
+      return to_int(t.s, 0, 1 << 30, out) || (err(t, "row number must be a decimal integer or bar:row, not '" + std::string(t.s) + "'"), false);
     if (p.bars.empty())
       return err(t, "'" + std::string(t.s) + "' is bar:row, but pattern '" + p.name +
                         "' has no bars (declare 'pattern " + p.name + " BARSxROWS', e.g. 4x16)"),
@@ -1800,7 +1956,7 @@ class Parser {
       const bool ok = (x == std::string_view::npos || to_int(term.substr(0, x), 1, kTrkMaxPatternRows, bars)) &&
                       to_int(term.substr(x + 1), 1, kTrkMaxPatternRows, rows);  // npos + 1: the whole term
       if (!ok || (p.rows += bars * rows) > kTrkMaxPatternRows)
-        return err(t, "row count must be an integer in 1..1024, or bars BARSxROWS (4x16, 3x14+18) of at most 1024 rows"), false;
+        return err(t, "'" + std::string(t.s) + "': row count must be an integer in 1..1024, or bars BARSxROWS (4x16, 3x14+18) of at most 1024 rows"), false;
       if (barred) p.bars.insert(p.bars.end(), static_cast<size_t>(bars), rows);
       at += term.size() + 1;
     }
@@ -2503,6 +2659,7 @@ class Parser {
   std::vector<int> entry_lines_;
   std::vector<Section> sections_;
   std::vector<Ramp> ramps_;
+  std::set<std::string> far_;  // tracks whose out-of-range number has been reported
   std::set<int> rang_;  // lines whose ringing note has been reported
   Bits filled_ = 0;      // the columns this cell's note token wrote as a chord
   unsigned mixed_ = 0;   // tracks reported by mixed()

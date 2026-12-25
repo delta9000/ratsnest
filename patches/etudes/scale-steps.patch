@@ -1,6 +1,8 @@
 # scale-steps -- melody by rule: one tune, its answer a scale step up, a
 # harmony in thirds, then a key change, all from the `^Nd` and `^N` moves in
 # scale-steps.trk. 100 BPM, 20 bars (48 s).
+#
+# Render: mise run render -- patches/etudes/scale-steps.patch -d song -o scale-steps.wav
 
 t    = transport { bpm: 100, division: 4 }
 song = tracker { file: "scale-steps.trk" }

@@ -20,7 +20,8 @@ track states it in its own key, and the last track plays it in major.
 | 7 | Corridor | 2:58 | motorik, D dorian, 128 | a hall with a 90 ms predelay (a far wall); a stereo `echo` at 11/17.6 ms as a Haas widener on the plucks; a second one repeating quarter / dotted quarter | bass through an `eq` `low_q` 2 bump and biased `saturate` | a long lead in B (D A G F) |
 | 8 | Front Door | 2:37 | closer, D major, 66 | no reverb at all for eight bars, then a small room, then a big hall (`size` 3) that freezes on the last chord as the wind comes in | DC block, EQ, 1.5:1 compression, true-peak limit | track 1's electric piano and pluck, in major (D A G F♯) |
 
-Total 23:58. Files are 320 kbps MP3.
+Total 23:58. The lengths are those of the finished MP3s (320 kbps, not in the
+repository), trimmed and faded; a render runs a little longer.
 
 **Bookends.** Track 8 brings back track 1's FM electric piano and its
 pluck: the room you started in, heard again on the way out.
@@ -43,8 +44,8 @@ Measured on the MP3s:
 | 8 | Front Door | −17.5 | 6.5 | −1.5 |
 
 The spread is deliberate: Plant Room is the loud one, Cistern and the two
-acoustic pieces keep their crest. The beat tracks limit at −1.8 dBTP so the
-MP3 encode stays under 0 dBTP.
+acoustic pieces keep their crest. The beat tracks limit at −1.8 dBTP (Plant
+Room at −1.0) so the MP3 encode stays under 0 dBTP.
 
 ## How it was checked
 
@@ -71,14 +72,13 @@ piano soundboard; and `modal` drips are bright enough to need a low-pass.
 
 ## Files
 
-- `NN Title.mp3`: the eight tracks.
-- `patches/`: the `.patch` and `.trk` files, the same as `patches/floor-plan/`
-  in the repository.
+Each track is a `.patch` (the sound), a `.trk` (the score) and a `-form.trk`
+(the mix, one row per bar).
 
 ## Re-rendering
 
 ```sh
-ratsnest render patches/floor-plan/cloakroom.patch -d 180s -o cloakroom.wav --bits 24 --stats 30s
+mise run render -- patches/floor-plan/cloakroom.patch -d 180s -o cloakroom.wav --bits 24 --stats 30s
 ```
 
 Render lengths in seconds: 180, 184, 214, 185, 181, 188, 183, 163. All parts

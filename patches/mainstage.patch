@@ -40,6 +40,8 @@
 #   25-26 peel     drums pull away, arp thins, pad returns
 #   27-28 fade     master fade
 #   29-31 guard    silence, so a 222 s render ends before the grid wraps
+#
+# Render: mise run render -- patches/mainstage.patch -d 222s -o mainstage.wav
 
 # ---- clock tree: sixteenths at 128 BPM (512 gates/min) ----
 master   = clock { bpm: 512 }

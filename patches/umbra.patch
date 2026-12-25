@@ -1,4 +1,4 @@
-# umbra -- ethereal half-time closer in D major at 100 BPM, ~3:48.
+# umbra -- ethereal half-time closer in D major at 100 BPM, ~3:50.
 # Track 4 of f5ble: the comedown.
 #
 # The album's engine at half speed: the same arrangement grid, chord lanes,
@@ -6,7 +6,8 @@
 # the instrument:
 #
 #   * an infinite STRING DRONE (Rings string at damping ~.96) restruck once
-#     per chord on the glided root -- the floor the track floats on.
+#     per chord and glided. Its base is D2 while the lanes count from A, so
+#     it sounds a fourth above each root (G D E C) -- the floor the track floats on.
 #   * BELL motif: modal resonator playing a fixed two-bar D-major-pentatonic
 #     phrase in slow quarters -- the album's motif idea at prayer speed.
 #   * GRAIN HALO: the bells feed a `grains` cloud pitched +1 octave with
@@ -19,14 +20,16 @@
 # cadence, played warm. Lanes in v/oct around A.
 #
 # Arrangement (24 four-bar blocks, 9.6 s each):
-#   0-1   intro    drone + grain halo alone
+#   0-1   intro    drone alone (the halo is fed by the bells, still silent)
 #   2-4   bells    the motif appears, halo thickens
 #   5     swell    noise rises once
 #   6-11  MOVE 1   half-time kick + sub, the slow groove
-#   12-14 break    drums gone, grains frozen wide, drone blooms
+#   12-14 break    drums gone, grains frozen for 12-13, drone blooms
 #   15-19 MOVE 2   groove returns deeper, bells doubled by their halo
 #   20-21 peel     drums out, halo carries the tail
 #   22-23 tail     silence guard
+#
+# Render: mise run render -- patches/umbra.patch -d 230s -o umbra.wav
 
 # ---- clock tree: sixteenths at 100 BPM ----
 master   = clock { bpm: 400 }

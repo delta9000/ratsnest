@@ -3,7 +3,7 @@
 #
 # The closer. ratsnest's physical piano plays a chorale whose first four
 # notes are the album's motif, D F E A, in D minor. Surge XT's Sine
-# oscillator, on a DX-style shape with feedback, a second sine an octave up
+# oscillator, on a classic FM shape with feedback, a second sine an octave up
 # and Surge's Rotary effect, joins as electric keys. The third section turns
 # the motif major (D F# E A). Then the piano stops and Surge's Sine sings the
 # tune alone, both versions, F natural and F sharp. The coda is the piano's

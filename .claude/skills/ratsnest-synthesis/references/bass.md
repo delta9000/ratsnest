@@ -3,9 +3,13 @@
 ## When to reach for it
 
 Whenever the low end is the hook rather than the foundation: acid lines,
-808 glides, reese, neuro growls, dub weight. If you just need a root note
-under a pad, that's a sine and an `adsr` — skip to "Sub" below and stop. For a
-plucked double bass, use `patches/lib/upright-bass.sub`.
+boom glides, reese, neuro growls, dub weight. If you just need a root note
+under a pad, that's a sine and an `adsr` — skip to "Sub" below and stop.
+
+Shipped voices first (interfaces: `lib-voices.md`). A warm, round bass is
+`lib/synth-voice.sub` with its bass params; a plucked double bass is
+`lib/upright-bass.sub`; a reese over a sine sub that never moves is
+`lib/reese.sub`.
 
 Bass is one octave of pitch and three decisions: how much harmonic content
 sits above the fundamental, what moves it, and how it gets out of the kick's
@@ -14,7 +18,7 @@ way.
 ## Core patch
 
 An acid line: resonant `ladder`, envelope squelch, and an **accent lane that
-hits both the level and the envelope depth** — that dual routing is the 303's
+hits both the level and the envelope depth** — that dual routing is the acid sound's
 "gimmick circuit" and the reason acid sounds alive instead of sequenced.
 
 ```text
@@ -26,8 +30,9 @@ notes = stepseq { steps: [A1v, A1v, C2v, A1v, G1v, A1v, E2v, D2v],
                   gates: [1, 0, 1, 1, 1, 0, 1, 1] }
 eighth -> notes.clock
 
-# Slide: func with nothing on trig slews toward its `in`. Short = 303 glide.
-glide = func { rise: 0.035, fall: 0.035 }
+# Slide: func with nothing on trig slews toward its `in`; `slew: time` takes
+# 60 ms over any interval, as an acid line does.
+glide = func { rise: 0.06, fall: 0.06, slew: time }
 notes.cv -> glide.in
 
 osc = vco { wave: saw, freq: 220hz }
@@ -82,7 +87,7 @@ drops two octaves silently.
 
 ## Variations
 
-**808 glide bass** — one long sine, `func` slewing the pitch, no filter at
+**Boom glide bass** — one long sine, `func` slewing the pitch, no filter at
 all. Everything comes from the glide time and the saturation.
 
 ```text
@@ -101,14 +106,13 @@ g_sat = drive { amount: 0.14, mode: soft }
 g_amp -> g_sat.in
 ```
 
-Rise and fall should be equal or the glide is asymmetric up vs down.
-`0.08` is a slur; `0.25` is the trap portamento; below `0.01` it's a step.
+Rise and fall should be equal or the glide is asymmetric up vs down. Times
+are per octave: `0.08` is a slur; `0.25` is the trap portamento; below `0.01`
+it's a step.
 
 **Reese** — two saws detuned by a few cents (the detune amount *is* the
 beating rate) into a **swept notch**. There is no notch module: subtract
-`svf.bp` from the dry signal. `math { op: sub }` has `b: 1` by default and
-cables sum onto it, so **you must write `b: 0`** or you get a −0.24 DC offset
-and a mystery thump.
+`svf.bp` from the dry signal.
 
 ```text
 r_a = vco { wave: saw, freq: 220hz }
@@ -123,7 +127,7 @@ r_band = svf { cutoff: 500hz, res: 0.62 }
 r_sum.out_l -> r_band.in
 r_sweep = lfo { freq: 0.13hz, wave: tri }
 r_sweep -> r_band.cutoff : 320
-r_notch = math { op: sub, b: 0 }
+r_notch = math { op: sub }
 r_sum.out_l -> r_notch.a
 r_band.bp -> r_notch.b : 0.9        # depth of the notch
 r_lp = ladder { cutoff: 1.1khz, res: 0.15, drive: 0.4 }
@@ -205,11 +209,11 @@ lean on the sine sub layer, not more gain.
   beating rate itself drifts.
 - `ladder.drive` is an input: push it on drops for extra grind without
   touching cutoff.
-- Sidechain: `kick_env -> mix.lvlN : -0.24`. `mix` level CVs are additive to
-  `levels:`, so a lane fade and a kick duck on the same channel just sum.
+- Sidechain: `lib/duck.sub` into the strip's `duck`, so the dip is the same in
+  dB at any level. A negative cable onto `mix.lvlN` subtracts a fixed amount.
 - For the wobble, a *delayed* LFO reads better than a constant one — sum a
   slow `func` (rise 0.3 s, triggered by the note) into the LFO depth path
-  via a `math { op: mult, b: 0 }`.
+  via a `math { op: mult }`.
 
 ## Gotchas
 
@@ -225,7 +229,7 @@ lean on the sine sub layer, not more gain.
   makes it thin. The kick and the sub share 30–100 Hz and must be ducked
   against each other, not filtered apart.
 - `drive { amount: 0.1 }` is already ~2x into the curve. On a bass that's
-  glue; at 0.3 it's a fuzz pedal.
+  glue; at 0.3 it's a fuzz.
 - Free-ringing pitched sources (`string`, `modal`) will ghost through a muted
   section. `func`/`adsr`-driven VCAs won't. Bass wants the VCA.
 
@@ -236,7 +240,7 @@ together), `dub-techno.patch` (the restrained filtered kick/bass economy),
 `patches/lib/bass.sub` (FM bass → `ladder` → `overdrive`, the reusable
 version), `ion.patch`/`halcyon.patch` for chord-lane-tracked roots. Genre
 map: acid → Chicago/Detroit techno, reese → DnB and jungle, neuro →
-dubstep/neurofunk, 808 glide → trap and modern electro, dub bass → dub
+dubstep/neurofunk, boom glide → trap and modern electro, dub bass → dub
 techno and its ambient descendants.
 
 ## Push it further
@@ -249,6 +253,6 @@ techno and its ambient descendants.
    overlapping notes each keep their own FM envelope through the tail.
 4. Run the sub through `grains { pitch: -1, size: 0.3 }` in parallel at low
    level for a sub-octave that tracks without a divider.
-5. Put the whole bass through `overdrive { model: rat, mix: 0.4 }` and
+5. Put the whole bass through `overdrive { model: hardclip, mix: 0.4 }` and
    high-pass the wet path at 200 Hz — distortion for the harmonics, clean
    fundamental underneath.

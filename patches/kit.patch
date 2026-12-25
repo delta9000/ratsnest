@@ -1,7 +1,7 @@
 # kit -- physical-modeling drumkit demo groove.
 # Every pattern period divides the 16-step bar; the accent lfo locks to
-# 4 bars (bar at 126 bpm = 60/126*4 s -> 1/4-bar freq 0.13125 hz), so the
-# whole groove loops exactly.
+# 4 bars (bar at 126 bpm = 60/126*4 s -> 1/4-bar freq 0.13125 hz). Only the
+# coins that thin the hats and rim differ from one pass to the next.
 #
 # Run:  mise run play -- patches/kit.patch
 
@@ -43,7 +43,7 @@ acc_lfo -> chat.accent : 0.25
 0.7 -> kick.accent
 acc_lfo -> kick.accent : 0.1
 
-# Toms answer at the bar tail; rim sparse off-grid clicks.
+# Toms on the last sixteenth of beats 1 and 3; rim sparse off-grid clicks.
 tom_pat = euclid { steps: 16, hits: 2, rot: 13 }
 master -> tom_pat.clock
 tom = sub { file: "lib/kit/tom.sub", tune: 110hz }

@@ -7,7 +7,7 @@
 namespace ms::dsp {
 namespace {
 constexpr InputInfo kIns[] = {
-    {"in", 0.f},           {"root", 0.f},           {"transpose", 0.f},
+    in_voct("in", 0.f),           {"root", 0.f},           {"transpose", 0.f},
     {"clock", 0.f, false}, {"mask", 4095.f, false}, {"degree", 0.f, false}};
 constexpr const char *kModes[] = {"continuous", "clock", nullptr};
 constexpr ConfigInfo kCfg[] = {{"scale", nullptr, ConfigKind::Numbers},

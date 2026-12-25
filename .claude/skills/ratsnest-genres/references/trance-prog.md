@@ -38,7 +38,7 @@ bar -> four_bar.in
 | supersaw | 7× `vco { wave: saw }` on one pitch | detune 0, ±5, ±12.5, ±25 cents |
 | pad body | 2× `vco` saw on 3rd and 5th | −6 dB under the supersaw |
 | air layer | `vco` saw → `svf.hp` 4 kHz + slow LFO | widest thing in the mix |
-| gate | `stepseq { gates: [...] }` → `func { fall: 0.06 }` → `vca` | sixteenths |
+| gate | `stepseq { gates: [...] }` → `func { fall: 0.18, curve: exp }` → `vca` | sixteenths |
 | bass | `vco` saw + `ladder` on offbeat eighths | cutoff 200, res 0.2 |
 | kick | `vco` sine + `func { curve: log }` + `drive` | 50 Hz, fall 0.17 |
 | riser | `noise` → `svf.lp` + `func { rise: 8, fall: 0.4 }` | cutoff sweep 6 kHz |
@@ -121,7 +121,7 @@ body_b -> pad_filt.in : 0.11
 
 air_osc = vco { freq: 440hz, wave: saw }
 pad_gl -> air_osc.v_oct
-1 -> air_osc.v_oct                   # an octave above the stack
+1 -> air_osc.v_oct                   # two octaves above the stack
 air_hp = svf { cutoff: 4200, res: 0.3 }
 air_osc -> air_hp.in
 air_drift = lfo { wave: sine, freq: 0.037hz }
@@ -133,19 +133,18 @@ air_hp.hp -> air_amp.in
 ### 3. The trance gate is a sixteenth `stepseq` gate lane
 
 An LFO into a VCA gives you tremolo. A **gate lane** gives you a rhythm: author
-the sixteenths by hand, drive a short `func` from `.gate` (which respects the
-array) rather than `.trig` (which fires every step), and put that on a VCA
+the sixteenths by hand, drive a short `func` from `.gate` (open
+while its clock is high) rather than `.trig` (one short pulse per open step), and put that on a VCA
 after the pad's filter. Uneven arrays are what make it groove — `[1,0,1,1,
 0,1,0,1, 1,0,1,0, 1,1,0,1]` is a pattern; all-ones is a buzz.
 
-The `func`'s `fall` is the whole character: 0.03 s is a stutter, 0.09 s is a
-breath, 0.2 s smears the gate away entirely. Automate it from the arrangement
+The `func`'s `fall` is the whole character: with `curve: exp`, 0.09 s is a
+stutter, 0.27 s is a breath, 0.6 s smears the gate away entirely. Automate it from the arrangement
 and the pad opens up into the drop on its own.
 
 ```text
 # ---- trance gate ----
-gate_seq = stepseq { steps: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
-                     gates: [1,0,1,1, 0,1,0,1, 1,0,1,0, 1,1,0,1] }
+gate_seq = stepseq { gates: [1,0,1,1, 0,1,0,1, 1,0,1,0, 1,1,0,1] }
 master -> gate_seq.clock
 gate_env = func { rise: 0.002, fall: 0.18, curve: exp }
 gate_seq.gate -> gate_env.trig
@@ -184,7 +183,7 @@ arr_pad.cv -> pad_lvl.in
 arr_gate.cv -> gate_lvl.in
 arr_rise.cv -> rise_cv.in
 gate_lvl -> pad_filt.cutoff : 2600
-gate_lvl -> gate_env.fall : -0.03      # the gate tightens as it rises
+gate_lvl -> gate_env.fall : -0.09      # the gate tightens as it rises
 
 # ---- lift: riser + accelerating roll ----
 riser_n = noise { color: white, seed: 7 }

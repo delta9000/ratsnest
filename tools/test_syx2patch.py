@@ -238,6 +238,16 @@ class EndToEnd(unittest.TestCase):
                         velocity_db(vel, kvs) - velocity_db(120, kvs), delta=0.1,
                         msg=f"KVS {kvs}, velocity {vel}")
 
+    def test_bad_arguments_fail_without_a_traceback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = pathlib.Path(tmp) / "bank.syx"
+            src.write_bytes(bytes(4096))
+            out = pathlib.Path(tmp) / "out"
+            for voice in ("0", "33"):
+                self.assertEqual(sp.main([str(src), "-o", str(out), "--voice", voice]), 1)
+            self.assertFalse(out.exists())
+            self.assertEqual(sp.main([str(src), "-o", str(src)]), 1)
+
     def test_a_damaged_bank_still_converts_and_checks(self):
         rng = random.Random(5)
         with tempfile.TemporaryDirectory() as tmp:

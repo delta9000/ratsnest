@@ -2,8 +2,28 @@
 
 Short, working answers to "how do I build X from the modules that exist?".
 Each one is a fragment to paste into a patch; module details are in
-[the module reference](../reference/modules.md).
+[the module reference](../reference/modules.md). Names a fragment uses but does
+not declare (`src`, `kick`, `bus_l`) are your own modules, and `lib/` paths are
+relative to your patch: these work from `patches/`.
 
+- **Rhythm and notes:** [Euclidean variation](#euclidean-variation),
+  [generative melody](#repeatable-generative-melody),
+  [slides that survive `rev`](#slides-that-survive-rev),
+  [gradual phasing](#gradual-phasing), [hits at film times](#hit-film-times)
+- **Drums and samples:** [a drum voice as a subpatch](#a-drum-voice-as-a-subpatch),
+  [choke a hat](#choke-an-open-hat-with-a-closed-one-libkithatsub),
+  [slice a swung break](#slice-a-break-that-already-swings)
+- **Voices:** [sympathetic strings](#sympathetic-strings-rings-recipe),
+  [a bass with a steady sub](#a-bass-whose-sub-never-moves-libreesesub)
+- **Effects:** [flanger](#flanger-delay--lfo),
+  [guitar pedals](#guitar-pedals-from-existing-modules),
+  [guitar amp](#build-a-guitar-amp),
+  [tempo-following dub echo](#a-dub-echo-room-that-follows-the-tempo-libtape-echosub)
+- **Dynamics and mixing:** [sidechain ducking](#sidechain-ducking),
+  [multiband compression](#multiband-compression-crossover--compressor),
+  [dynamic EQ](#dynamic-eq-follow---eq-gain),
+  [crescendo in decibels](#a-crescendo-in-decibels-math--op-db-),
+  [strips and mastering](#strips-ducks-and-a-keyed-master)
 
 ## Flanger (`delay` + `lfo`)
 
@@ -79,6 +99,9 @@ kick -> m.in1
 pad -> m.in2
 kick_env -> m.lvl2 : -.3
 ```
+
+This subtracts a fixed amount, so a pad at a lower level ducks deeper. For a dip
+set in dB, use [`lib/duck.sub`](../reference/subpatch-library.md#libducksub).
 
 ## Multiband compression (`crossover` + `compressor`)
 
@@ -168,11 +191,12 @@ For a whole amp, see [below](#build-a-guitar-amp).
 - **Tremolo:** `lfo -> vca.cv` (1–25 Hz `lfo`; depth = cable gain).
 - **Ring mod:** `math { op: mult }` with an audio-rate carrier on the second
   input (`carrier -> rm.b`).
-- **Auto-wah:** `follow -> svf.cutoff`, read `svf.bp` (an `lfo` instead of
-  `follow` gives a fixed-rate wah). Q via `svf.res`.
+- **Auto-wah:** `follow -> svf.cutoff : 2500` (the depth is in Hz; without one
+  the filter hardly moves), read `svf.bp` (an `lfo` instead of `follow` gives a
+  fixed-rate wah). Q via `svf.res`.
 - **Octave-up (Octavia):** `math { op: abs } -> dcblock` (a full-wave
   rectifier; note it aliases on bright input).
-- **Big Muff fuzz:** `overdrive { model: muff }`, or cascade two `overdrive`
+- **Fuzz:** `overdrive { model: fuzz }`, or cascade two `overdrive`
   stages with a filter between them.
 
 ## Build a guitar amp
@@ -181,7 +205,7 @@ An amp is a chain: gain stages, tone controls, power amp, speaker. For metal,
 use the finished head and cabinet:
 
 ```text
-pedal = overdrive { model: tubescreamer, drive: 0.15, tone: 0.3, level: 0.6 }
+pedal = overdrive { model: midhump, drive: 0.15, tone: 0.3, level: 0.6 }
 amp = sub { file: "lib/metal-amp.sub", depth: 0.8, presence: 0.2 }
 cab = sub { file: "lib/cab-4x12.sub" }
 gtr -> pedal.in        # every string summed into one guitar first
@@ -190,7 +214,10 @@ amp -> cab.in
 cab -> out.in : 0.5
 ```
 
-`patches/metal-riff.patch` is that with a riff and a noise gate. To design your
+For other styles there are `lib/clean-amp.sub`, `lib/chime-amp.sub` (edge of
+breakup) and `lib/crunch-amp.sub` (classic rock); `patches/amps.patch` plays one phrase through all three, soft then hard. They need no pedal.
+
+`patches/metal-riff.patch` is the metal rig with a riff and a noise gate. To design your
 own amp, wire the same [modules](../reference/modules.md#tube) differently.
 This is an older, crunchier one: fewer stages, no cold one, more mids, and a
 power amp that does part of the clipping.
@@ -198,7 +225,7 @@ power amp that does part of the clipping.
 ```text
 v1 = tube { stage: warm }
 v2 = tube { stage: bright, drive: 26, tight: 80hz }
-tone = tonestack { model: marshall, bass: 0.5, mid: 0.7, treble: 0.6 }
+tone = tonestack { model: crunch, bass: 0.5, mid: 0.7, treble: 0.6 }
 power = poweramp { drive: 12, sag: 0.5 }
 gtr -> v1.in
 v1 -> v2.in
@@ -226,7 +253,7 @@ bern.a -> chat.accent        # per-hit dynamics from any 0..1 source
 
 Cabling `accent` replaces the sub's 0.7 default; add a constant cable to
 keep a base. `hat_model.sub` is a brighter, ring-modulated alternative with
-the same ports. The eight kit voices are listed in
+the same ports. The other kit voices are in the
 [Subpatch library](../reference/subpatch-library.md); a full groove is
 `patches/kit.patch`.
 
@@ -259,23 +286,16 @@ gaps then come with the swing.
 ## Slides that survive `rev`
 
 A slide lane beside the notes has to be reversed by hand whenever the pattern
-is. A slur (`~A3`) needs no lane: `rev` keeps slurs as slurs. Glide only on those
-notes by asking, as each row starts, whether the gate was already up. A new
-note drops the gate for one sample, a slur does not:
+is. A slur (`~A3`) needs no lane: `rev` keeps slurs as slurs, and the tracker's
+`slide` output is 1 while the sounding note was slurred into. Let it open the
+glide:
 
 ```text
 song = tracker { file: "acid.trk" }
-held = func { rise: 0.001, fall: 0 }   # 0 again at every new note
-song.gate1 -> held.in
-slur = sh {}                           # 1 on a slur, about 0 on a new note
-held -> slur.in
-song.row_trig -> slur.trig
-
 v = sub { file: "lib/synth-voice.sub" }
-song.voct1 -> v.voct
-song.gate1 -> v.gate
-slur -> v.pitch.rise : 0.12            # seconds per octave
-slur -> v.pitch.fall : 0.12
+song.acid.[voct, gate, vel] -> v.[voct, gate, vel]
+song.acid.slide -> v.pitch.rise : 0.12   # seconds per octave
+song.acid.slide -> v.pitch.fall : 0.12
 ```
 
 ```text
@@ -295,10 +315,7 @@ order riff back
 ```
 
 `v.pitch` is the glide slew inside `synth-voice.sub`; leave its `glide` param
-at 0. The `held` slew matters: with the bare gate, a note that follows a rest
-slides too, because its gate rises on the same sample as the row. A new note
-written late with `@.3` while the last one is still sounding also slides,
-since the gate is still up when its row starts.
+at 0, because the two add up.
 
 ## Hit film times
 
@@ -365,7 +382,8 @@ push = bpm / (bars x beats x 4)      # 144 / (8 x 3 x 4) = 1.5
 ```
 
 For a looping 12-row riff, twelve such drifts bring the two back into unison.
-After the eight bars above the two clocks pulse on the same sample again.
+After the eight bars above the two clocks pulse together again, to within one
+sample.
 Step the value without a slew, so the bars count exactly. Any other amount of
 tempo leaves the players between sixteenths.
 
@@ -388,7 +406,7 @@ should echo.
 ```text
 bass = sub { file: "lib/reese.sub", saw_cut: 300 }
 song.bass.voct -> bass.voct
-wob -> bass.cut_mod
+wob -> bass.cut_mod : 150         # Hz on the saws' cutoff
 bass.sub_out -> sub_strip.in      # duck the sine and the saws separately
 bass.saw_out -> saw_strip.in
 ```

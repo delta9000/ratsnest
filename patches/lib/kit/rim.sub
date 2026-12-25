@@ -1,6 +1,10 @@
 # kit/rim.sub -- woody rimshot clonk: a sparse three-mode bank, bright hard
 # strike through a fast VCA crack. Sparse-cluster placement per the metal
 # ratio approach (docs/attribution.md); kit voice contract.
+#
+# Trap: a brighter strike puts less energy into the low mode, more than `dyn`
+# 0.5 makes up, so accent 0 peaks 5 dB over accent 1. `dyn: 1` puts soft
+# accents under loud ones.
 tune   = param { default: 480hz }
 decay  = param { default: 0.3 }     # 0..1 ring amount onto modal.damping
 dyn    = param { default: 0.5 }    # how far a soft accent drops: 0.5 = 6 dB, 1 = to silence

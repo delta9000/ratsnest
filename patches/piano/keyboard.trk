@@ -1,5 +1,5 @@
 # keyboard.trk -- every C from C1 to C8 at pp, mf and ff (1.5 s each, then
-# the damper drops), then the pedal: a low A0 + C8 left ringing. 1 row = 1/4 s.
+# the damper drops), then the pedal: A0, E1 and C8 left ringing. 1 row = 1/4 s.
 track keys note vel
 track ped cva
 

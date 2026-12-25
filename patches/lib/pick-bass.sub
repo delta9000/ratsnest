@@ -43,7 +43,7 @@ str -> coil.in
 # Low end stays clean; the pedal only hears what is above 250 Hz.
 split = crossover { low: 250hz, high: 250hz }
 coil.lp -> split.in_l
-dirt = overdrive { model: rat, drive: drive, tone: 0.45, level: 0.3 }
+dirt = overdrive { model: hardclip, drive: drive, tone: 0.45, level: 0.3 }
 split.high_l -> dirt.in
 box = eq { hp_freq: 38hz, mid1_freq: 90hz, mid1_gain: 2, mid1_q: 0.8, mid2_freq: 900hz, mid2_gain: 1, mid2_q: 0.8, lp_freq: 4500hz }
 split.low_l -> box.in_l

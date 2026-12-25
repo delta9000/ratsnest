@@ -4,7 +4,7 @@
 # Stiffness control: slack, they are a harp; stiff, their partials stretch
 # into bells. Three Surge string voices play from three ratsnest clocks
 # whose periods never line up (1.62 s, 2.28 s, 3.14 s), each with its own
-# turing register (prob 0.04: a loop that mutates now and then) quantized
+# turing register (prob 0.03 or 0.04: a loop that mutates now and then) quantized
 # to E aeolian. A ratsnest mallet answers in a 5-of-13 euclid, and a
 # sympathetic-string drone sits on E. One form lane makes the strings stiff
 # through the middle and slack again; near the end everything stops and a

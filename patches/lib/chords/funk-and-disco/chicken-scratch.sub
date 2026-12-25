@@ -44,7 +44,7 @@ ch.vel -> v.s.vel
 v.hush -> v.s.mute
 coil = svf { cutoff: 4500hz, res: 0.4 }
 v.s -> coil.in
-drv = overdrive { model: klon, drive: 0.25, tone: 0.7, level: 0.5, mix: 0.6 }
+drv = overdrive { model: transparent, drive: 0.25, tone: 0.7, level: 0.5, mix: 0.6 }
 coil.lp -> drv.in : 0.5
 cab = sub { file: "../../cabinet.sub", scoop: -8, low: 0 }
 drv -> cab.in

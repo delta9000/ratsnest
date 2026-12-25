@@ -1,7 +1,7 @@
 # compressor demo -- Sidechain ducking a pad with a kick drum
 #
 # A kick drum (VCO pitch sweep + LPG strike) is fed into the sidechain input
-# of a compressor in external mode, ducking a stereo triangle pad.
+# of a compressor in external mode, ducking a triangle pad.
 
 # 1. Kick Drum Generator
 kick_trig = clock { bpm: 120 }
@@ -9,7 +9,8 @@ kick_env  = func { rise: 0.005s, fall: 0.12s }
 kick_trig -> kick_env.trig
 
 kick_osc = vco { wave: sine }
-# Sweep frequency from 150Hz downwards
+# Both cables sum: freq is the default 220 plus 150 = 370 Hz, and the envelope
+# pulls it down two octaves at the strike and lets it climb back.
 150.0    -> kick_osc.freq
 kick_env -> kick_osc.v_oct : -2.0
 

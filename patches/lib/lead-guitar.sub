@@ -47,9 +47,9 @@ gate -> hand.gate
 # The pedal trims the lows and pushes the amp; the amp does the compressing.
 tight = svf { cutoff: 180hz }
 coil.lp -> tight.in
-pedal = overdrive { model: tubescreamer, drive: 0.35, tone: 0.55, level: 0.55 }
+pedal = overdrive { model: midhump, drive: 0.35, tone: 0.55, level: 0.55 }
 tight.hp -> pedal.in : 0.6
-amp = overdrive { model: rat, drive: drive, tone: 0.55, level: 0.4 }
+amp = overdrive { model: hardclip, drive: drive, tone: 0.55, level: 0.4 }
 pedal -> amp.in
 touch = vca { gain: 0 }
 amp -> touch.in

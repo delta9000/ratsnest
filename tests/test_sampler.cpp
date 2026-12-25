@@ -289,6 +289,9 @@ TEST_CASE("sampler: start picks a slice, on its exact frame, and stops at its en
   // A slice number a rounding error short is still that slice.
   CHECK(hit(*m, 9.99999f, 300)[1 + 250] == doctest::Approx(0.3250f));
   CHECK(std::abs(hit(*m, 40.0f, 600)[599]) < 1e-3f);  // past the end: nothing
+  auto loop = make_sampler(ramp_file().string(), "on", 48000.0, 32);
+  CHECK(std::abs(hit(*loop, 40.0f, 600)[599]) < 1e-3f);  // looping or not
+  CHECK(hit(*loop, 31.0f, 600)[599] > 0.9f);
 }
 
 TEST_CASE("sampler: slices played in order are the file") {

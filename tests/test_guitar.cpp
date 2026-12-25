@@ -9,12 +9,12 @@
 using namespace ms::dsp;
 
 namespace {
-enum In { kGate, kVoct, kVel, kString, kDecay, kBody, kNoise, kRelease, kMute };
+enum In { kGate, kVoct, kVel, kString, kDecay, kBody, kNoise, kRelease, kMute, kBend, kVibrato, kGlide };
 
 struct GuitarRig {
   std::unique_ptr<Module> m;
   double fs;
-  float ins[9] = {0.f, 0.f, 0.7f, 0.f, 1.f, 1.f, 1.f, 0.12f, 0.f};
+  float ins[12] = {0.f, 0.f, 0.7f, 0.f, 1.f, 1.f, 1.f, 0.12f, 0.f, 0.f, 0.f, 0.45f};
   float out[1] = {};
   explicit GuitarRig(const char* strings = "nylon", double seed = 1.0, double rate = 48000.0) : fs(rate) {
     const ModuleInfo* info = find_module("guitar");
@@ -245,6 +245,35 @@ TEST_CASE("guitar: a bend carries the ringing string; a slur plucks again") {
   const double before = rms_db(bent.run(0.1));
   bent.ins[kVoct] += 3.0f / 12.0f;
   CHECK(rms_db(bent.run(0.1)) > before + 6.0);
+}
+
+TEST_CASE("guitar: a bend eases to its pitch, and is there at once when set with the note") {
+  GuitarRig r("electric");
+  r.pluck(64);
+  r.run(0.3);
+  r.ins[kBend] = 2.f;
+  r.run(0.1);
+  const auto early = r.run(0.05);
+  CHECK(level_at(early, hz(64), 48000.0) > level_at(early, hz(66), 48000.0));  // on its way
+  r.run(0.75);
+  CHECK(std::abs(cents_off(r.run(0.4), hz(66), 48000.0)) < 5.0);
+  r.pluck(62);  // bent before it is plucked
+  r.run(0.05);
+  CHECK(std::abs(cents_off(r.run(0.4), hz(64), 48000.0)) < 5.0);
+}
+
+TEST_CASE("guitar: vibrato pulls a string up from its fret, and lets a bent one down") {
+  for (float bend : {0.f, 2.f}) {
+    GuitarRig r("electric");
+    r.ins[kBend] = bend;
+    r.ins[kVibrato] = 60.f;
+    r.pluck(64);
+    r.run(0.2);
+    double centre = 0.0;
+    for (int i = 0; i < 4; ++i) centre += cents_off(r.run(1.0 / 4.1), hz(64 + static_cast<int>(bend)), 48000.0) / 4.0;
+    CAPTURE(bend);
+    CHECK((bend > 0.f ? -centre : centre) > 5.0);
+  }
 }
 
 TEST_CASE("guitar: plucking over a ringing note does not click") {

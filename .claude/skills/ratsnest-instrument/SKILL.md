@@ -53,12 +53,16 @@ Things that bite:
 
 - **`n` is inherited from the module bound by `notes:`.** An explicit `n:` on
   the `voice` block must match or it is a compile error.
-- **There is no mono `gate`/`voct` output on `alloc` or `midi`.** Those bare
+- **There is no mono `gate`/`voct` output on `alloc`, `chord` or `midi`.** Those bare
   spellings are reserved for bank resolution. A mono synth is `voices: 1` and
   `mid.gate1`.
 - **A mono gate stream gives you strum polyphony, not chords.** Each trigger
   claims a fresh voice and older voices ring out through their own releases.
-  For actual simultaneous notes you need `midi` or separate gate sources.
+  For simultaneous notes use `chord { n: 3 }` (one gate, a pitch per `p1..p8`,
+  bound with `notes:` like `alloc`), `patches/lib/poly-pad.sub`, or `midi`.
+- **Voices are identical until a cable tells them apart.** `harp.spread`, read
+  inside the group, is a constant from −1 to 1 per voice: detune, pan or LFO
+  phase. Seeded members already draw differently in each voice.
 - **Instances are named `harp.osc#2`** — `#` starts a comment in source, so
   they can never collide with your names. `watch` shows them that way.
 
@@ -97,7 +101,7 @@ mid.cc1 -> keys.f.cutoff : 3000       # mod destination from CC 74
 
 ```bash
 mise run play -- patches/x.patch
-mise run play -- patches/x.patch --watch lead.f.cutoff
+mise run play -- patches/x.patch --watch lead.env    # an output, never an input
 ```
 
 Save the file and the graph swaps under the running audio. **Runtime state
@@ -115,9 +119,10 @@ Consequences worth exploiting:
   last good graph keeps playing. Save freely.
 - **A topology edit starts a new recording segment.** The recorder saves both
   takes under separate filenames. Their audio overlaps during the crossfade.
-- `scope { label: name }` is a passive tap: it captures last/peak for `watch`
-  without altering the signal. Put them on anything you're debugging; they cost
-  nothing and change nothing.
+- **Jump between sections on the next bar** with `scene` and `switch`:
+  `docs/how-to/perform-with-scenes.md`.
+- `--watch` takes any module output, one at a time; voice members are
+  `harp.osc#2`. `scope` has no output and cannot be watched.
 
 ## Capturing and recording
 
@@ -133,7 +138,8 @@ mix.out_r -> r.in_r
 - `extin` is **live-only**: under `render` it outputs silence, exactly like
   an unplugged cable, so build and test the rest of the patch first. `midi`
   renders offline only with `render --midi file.mid`.
-- `rec` writes on graph teardown (session end or hot reload), buffer
+- `rec` writes on graph teardown (session end, Ctrl-C or `kill`, or a topology
+  reload), buffer
   preallocated at `secs` (1..600). With `gate` unpatched it records
   continuously to the cap.
 - For an offline stem, prefer `render --tap NAME[=node[.port]]`: it writes
@@ -161,4 +167,4 @@ mix.out_r -> r.in_r
 | Polyphonic patch is 3× too loud | inside → outside is a straight sum; no `1/n` |
 | `voice` block won't compile | explicit `n:` disagrees with the bound module's |
 | State resets on every save | you renamed a module; name+type must be stable |
-| Chords don't work from a sequencer | mono gate stream = strum polyphony only |
+| Chords don't work from a sequencer | `alloc` on a mono gate only strums; bind a `chord` |

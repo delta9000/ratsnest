@@ -3,8 +3,8 @@
 # mutates together and stays coherent.
 #
 # The move most generative patches miss is in the third block: the mutation
-# probability is itself under a 233-second LFO. The riff locks for minutes,
-# dissolves, and re-forms as something related. Render 8 minutes.
+# probability is itself under a 233-second LFO. The riff locks for about
+# 39 s of every cycle, loosens, and re-forms as something related. Render 8 minutes.
 #
 # Companion to .claude/skills/ratsnest-generative.
 
@@ -21,8 +21,9 @@ quarter -> bar.in
 t = turing { len: 8, prob: 0.04, seed: 12 }
 eighth -> t.clock
 
-# Modulate the randomness, not just the parameters it drives. The register
-# spends long stretches locked (prob clamps at 0) and brief stretches fluid.
+# Modulate the randomness, not just the parameters it drives. While the
+# LFO is in its lowest sixth, prob clamps at 0 and the register is locked; at
+# the crest one step in ten can flip.
 mutate = lfo { wave: tri, freq: 0.0043hz }        # 233 s
 mutate -> t.prob : 0.06
 
@@ -109,6 +110,6 @@ dc.out_r -> out.right
 
 # Try next:
 #   * seed 12 -> 29 and hear a different piece with identical architecture
-#   * mutate depth 0.06 -> 0.18: the loop never settles
+#   * mutate depth 0.06 -> 0.18: locked for longer, wilder in between
 #   * mutate depth -> 0: prob stays 0.04, a slow steady drift
 #   * swap t.bit1 for t.bit7 on the lead gate -- same genome, different phrasing

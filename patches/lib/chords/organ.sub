@@ -29,7 +29,7 @@ ch.voct -> v.o.v_oct
 v.e = adsr { attack: 0.006, decay: 0.3, sustain: 0.9, release: 0.05 }
 ch.gate -> v.e.gate
 v.e -> v.o.gain
-push = overdrive { model: tubescreamer, drive: 0.3, tone: 0.5, level: 0.45, mix: 0.6 }
+push = overdrive { model: midhump, drive: 0.3, tone: 0.5, level: 0.45, mix: 0.6 }
 v.o -> push.in : 0.2
 rot = chorus { voices: 2, rate: 6.2, depth: 0.25, mix: 0.6, delay: 4, swing: 1.2, shape: sine }
 push -> rot.in_l

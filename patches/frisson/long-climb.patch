@@ -63,7 +63,7 @@ gr_l = sub { file: "../lib/synth-voice.sub", wave1: saw, wave2: saw, blend: 0.5,
 song.voct8 -> gr_l.voct
 song.gate8 -> gr_l.gate
 song.vel8 -> gr_l.vel
-dirt_l = overdrive { model: muff, drive: 0.45, tone: 0.55, level: 0.4, mix: 0.85 }
+dirt_l = overdrive { model: fuzz, drive: 0.45, tone: 0.55, level: 0.4, mix: 0.85 }
 gr_l -> dirt_l.in
 thin_l = svf { cutoff: 95 }
 dirt_l -> thin_l.in
@@ -71,7 +71,7 @@ gr_r = sub { file: "../lib/synth-voice.sub", wave1: saw, wave2: saw, blend: 0.5,
 song.voct8 -> gr_r.voct
 song.gate8 -> gr_r.gate
 song.vel8 -> gr_r.vel
-dirt_r = overdrive { model: muff, drive: 0.45, tone: 0.55, level: 0.4, mix: 0.85 }
+dirt_r = overdrive { model: fuzz, drive: 0.45, tone: 0.55, level: 0.4, mix: 0.85 }
 gr_r -> dirt_r.in
 thin_r = svf { cutoff: 95 }
 dirt_r -> thin_r.in
@@ -109,7 +109,7 @@ high = sub { file: "../lib/synth-voice.sub", wave1: saw, wave2: pulse, blend: 0.
 song.voct4 -> high.voct
 song.gate4 -> high.gate
 song.vel4 -> high.vel
-high_d = overdrive { model: tubescreamer, drive: 0.6, tone: 0.55, level: 0.4 }
+high_d = overdrive { model: midhump, drive: 0.6, tone: 0.55, level: 0.4 }
 high -> high_d.in
 high_cab = sub { file: "../lib/cabinet.sub" }
 high_d -> high_cab.in
@@ -120,7 +120,7 @@ twin = sub { file: "../lib/synth-voice.sub", wave1: saw, wave2: pulse, blend: 0.
 song.voct12 -> twin.voct
 song.gate12 -> twin.gate
 song.vel12 -> twin.vel
-twin_d = overdrive { model: tubescreamer, drive: 0.6, tone: 0.55, level: 0.4 }
+twin_d = overdrive { model: midhump, drive: 0.6, tone: 0.55, level: 0.4 }
 twin -> twin_d.in
 twin_cab = sub { file: "../lib/cabinet.sub" }
 twin_d -> twin_cab.in

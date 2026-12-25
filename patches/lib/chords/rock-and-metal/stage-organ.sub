@@ -29,7 +29,7 @@ ch.voct -> v.o.v_oct
 v.e = adsr { attack: 0.006, decay: 0.3, sustain: 0.9, release: 0.05 }
 ch.gate -> v.e.gate
 v.e -> v.o.gain
-push = overdrive { model: tubescreamer, drive: 0.65, tone: 0.5, level: 0.45, mix: 0.9 }
+push = overdrive { model: midhump, drive: 0.65, tone: 0.5, level: 0.45, mix: 0.9 }
 v.o -> push.in : 0.2
 push -> bl.a : 1
 push -> br.a : 1

@@ -17,10 +17,11 @@ Write it in the header comment before patching. It is the score.
 #   30-31 tail     silent guard
 ```
 
-Block seconds at 4-bar blocks = `240 / bpm`. The table gives you every lane
+A 4/4 bar is `240 / bpm` seconds, a 4-bar block `960 / bpm`. The table gives you every lane
 length and the render duration in one shot.
 
-**Guard steps are mandatory.** The grid wraps at
+**Guard steps are mandatory** for `stepseq` lanes (a `.trk` without `|:` ends by
+itself: `render -d song --tail 4s`). The grid wraps at
 `lane_steps × block_seconds`. Choose
 
     render_duration = fade_end + ~3 s cushion   and   < wrap_time
@@ -123,13 +124,13 @@ For drones and DJ tools, delete the grid. Variation comes from four or five
 **incommensurate glacial LFOs** whose periods share no small common multiple:
 
 ```text
-d1 = lfo { wave: sine, freq: 0.0189hz }    #  53 s
-d2 = lfo { wave: tri,  freq: 0.0114hz }    #  88 s
-d3 = lfo { wave: sine, freq: 0.0071hz }    # 141 s
-d4 = lfo { wave: tri,  freq: 0.0033hz }    # 303 s
+d1 = lfo { wave: sine, freq: 53s }     # a time is the period
+d2 = lfo { wave: tri,  freq: 88s }
+d3 = lfo { wave: sine, freq: 141s }
+d4 = lfo { wave: tri,  freq: 303s }
 ```
 
-53/88/141/303 realign only after ~6 days. Route them to filter cutoffs, FM
+53/88/141/303 realign only after about two years. Route them to filter cutoffs, FM
 operator levels (`lvl1..lvl6` are inputs — timbre is modulatable), echo
 feedback and tone, reverb decay, grain position and density. Add a
 low-probability `turing` for harmonic drift.

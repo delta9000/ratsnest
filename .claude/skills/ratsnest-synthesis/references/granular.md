@@ -4,7 +4,7 @@
 
 When you need texture you cannot compose note by note: a pad with no attack, a
 held chord that outlives its source, a field-recording smear, a stutter. The
-mental model is Clouds — a rolling buffer plus a scheduler that throws
+mental model is a rolling buffer plus a scheduler that throws
 overlapping windows at it — with the blend section left to cables, so dry/wet,
 feedback, reverb and width are yours to patch.
 
@@ -27,15 +27,10 @@ clk -> src.strike
 bar -> chord.clock
 chord.cv -> src.v_oct
 
-g = grains { secs: 2, seed: 11 }
+# constants go in the braces: a cable would add to the default base
+g = grains { secs: 2, seed: 11, position: 0.12, scatter: 0.06, size: 0.3,
+             density: 18, jitter: 0.25, shape: 0.6, spread: 0.85 }
 src.out -> g.in : 0.9
-0.12 -> g.position
-0.06 -> g.scatter
-0.3  -> g.size
-18   -> g.density
-0.25 -> g.jitter
-0.6  -> g.shape
-0.85 -> g.spread
 
 drift = lfo { freq: 0.043hz, wave: sine }
 drift -> g.position : 0.09
@@ -95,14 +90,11 @@ on B.
 oldest. A `func` with no trigger is the ramp — 55 s rise from a constant 1:
 
 ```text
-g = grains { file: "loop.wav", seed: 8 }
+g = grains { file: "loop.wav", seed: 8, position: 0, size: 0.5,
+             density: 6, jitter: 0.1, shape: 0.75 }
 scan = func { rise: 55, fall: 55 }
 1 -> scan.in
-scan -> g.position
-0.5 -> g.size
-6 -> g.density
-0.1 -> g.jitter
-0.75 -> g.shape
+scan -> g.position       # base zeroed above, so it scans the whole file
 ```
 
 Pitch is untouched — this is time and pitch decoupled, the one thing granular
@@ -112,12 +104,8 @@ does that nothing else here can.
 20 ms the window itself becomes the pitch and `size` reads as a formant:
 
 ```text
-0.012 -> g.size
-60 -> g.density
-1 -> g.jitter
-0.9 -> g.scatter
-0 -> g.shape
-1 -> g.spread
+g = grains { secs: 2, seed: 14, position: 0, scatter: 0.9, size: 0.012,
+             density: 60, jitter: 1, shape: 0, spread: 1 }
 ```
 
 `shape: 0` (boxcar) keeps the clicks; raise it toward 1 (Hann) when you want
@@ -128,13 +116,8 @@ inside a reverb's feedback path *is* a shimmer reverb, and it is the reason
 `grains` earns its place in an ambient patch:
 
 ```text
-sh_g = grains { secs: 1.5, seed: 5 }
-1 -> sh_g.pitch
-0.2 -> sh_g.position
-0.25 -> sh_g.size
-30 -> sh_g.density
-0.4 -> sh_g.jitter
-0.9 -> sh_g.spread
+sh_g = grains { secs: 1.5, seed: 5, pitch: 1, position: 0.2, size: 0.25,
+                density: 30, jitter: 0.4, spread: 0.9 }
 
 verb = reverb { decay: 0.88, damp: 0.5, mix: 1 }
 src.out -> verb.in_l : 0.5
@@ -163,7 +146,7 @@ hold = sh { mode: sample }
 pq -> hold.in
 clk -> hold.trig
 
-0 -> g.density
+g = grains { secs: 2, seed: 6, density: 0 }
 clk -> g.trig
 hold -> g.pitch
 ```
@@ -177,19 +160,13 @@ player: one reads slow and low, the other fast and an octave up, both locked
 to the same frozen moment.
 
 ```text
-a = grains { secs: 2, seed: 3 }
-b = grains { secs: 2, seed: 3 }
+a = grains { secs: 2, seed: 3, position: 0.1, size: 0.25, density: 20 }
+b = grains { secs: 2, seed: 3, position: 0.6, size: 0.5, density: 5,
+             pitch: 1 }          # same buffer, older audio, an octave up
 src.out -> a.in : 0.9
 src.out -> b.in : 0.9
 hold -> a.freeze
 hold -> b.freeze
-0.1 -> a.position
-0.25 -> a.size
-20 -> a.density
-0.6 -> b.position       # same buffer, older audio
-0.9 -> b.size
-5 -> b.density
-1 -> b.pitch            # ...an octave up
 ```
 
 **File mode.** `file:` preloads a WAV, disables the record head, and makes
@@ -205,7 +182,7 @@ difference between a cloud and a rhythm:
 | size | density | result |
 |---|---|---|
 | 10 ms | 60 | stutter, grit, individual events audible |
-| 100 ms | 20 | classic Clouds texture — grainy but continuous |
+| 100 ms | 20 | classic granular texture — grainy but continuous |
 | 300 ms | 18 | pad; the source's pitch survives |
 | 500 ms | 6 | timestretch; you hear the source, slowed |
 
@@ -233,8 +210,10 @@ machine (0, periodic) or weather (1, Poisson).
   `0.25` from 1 s, `0.5` (the default) from 2 s, `1.0` not within 5 s.
   Keep buffers 1–4 s, drop `position` if you need an early start, or render
   long enough to see past it. `file:` mode has no warm-up.
-  Remember `position`'s base is 0.5 — a `0.5 ->` cable makes it 1.0 and the
-  cloud never speaks.
+- **Set constants in the braces.** `position`, `size`, `density`, `jitter`,
+  `shape` and `spread` have nonzero defaults that cables sum onto:
+  `0.5 -> g.position` reads 1.0 and `0 -> g.density` still sprays 10 grains a
+  second. Cable only what moves.
 - Freezing an empty buffer freezes silence, and it stays silent until you
   unfreeze.
 - **Output is loudness-normalised `1/√N`.** Turning `density` up will not make

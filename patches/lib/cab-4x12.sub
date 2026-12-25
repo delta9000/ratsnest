@@ -59,7 +59,7 @@ demo.riff.cv -> demo.fifth.v_oct
 0.58333 -> demo.fifth.v_oct
 demo.riff.gate -> demo.low.strike
 demo.riff.gate -> demo.fifth.strike
-demo.dirt = overdrive { model: rat, drive: 0.6 }
+demo.dirt = overdrive { model: hardclip, drive: 0.6 }
 demo.low -> demo.dirt.in : 0.5
 demo.fifth -> demo.dirt.in : 0.5
 demo.dirt -> in : 0.5

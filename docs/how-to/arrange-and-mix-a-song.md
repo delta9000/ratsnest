@@ -57,8 +57,9 @@ gives one form row per step instead.
 A form file counts bars on its own, so inserting four bars of verse in the
 notes means inserting four rows in the form. To make the two impossible to
 misalign, keep the levels in the notes file as one-row patterns and layer one
-into each section. A track without `note` carries four levels, and a one-row
-layer holds for as long as its section lasts:
+into each section. A track without `note` can carry up to eight levels (`vel`,
+`cva`, `cvb`, `cvd` to `cvh`), and a one-row layer holds for as long as its
+section lasts:
 
 ```text
 # in song.trk
@@ -83,11 +84,10 @@ section big   chords^5+line+beat+mix_big
 order intro verse*2 build big
 ```
 
-Here `mixa` is the file's fifth track, so the faders are `song.vel5`,
-`song.cva5`, `song.cvb5` and `song.cvd5`, and each goes through step 2's slew
-like a form column. `vel` takes 0..1, which is all a level needs. The ramp in
-`mix_build` runs to the next value written on that track, the first row of
-`big`. A second track, `mixb`, gives four more parts.
+The faders are `song.mixa.vel`, `song.mixa.cva`, `song.mixa.cvb` and
+`song.mixa.cvd`, and each goes through step 2's slew like a form column. `vel`
+takes 0..1, which is all a level needs. The ramp in `mix_build` runs to the
+next value written on that track, the first row of `big`.
 
 | Use | When |
 |---|---|

@@ -43,7 +43,9 @@
 # glacial LFOs rotate the patterns (`rot`) while the arrangement sets how full
 # they are (`hits`) — density is the story, rotation is the exploration.
 #
-# Pitch is D minor pentatonic throughout, drifted by a low-probability turing.
+# One low-probability turing, quantized to minor pentatonic steps, moves every
+# pitched voice in parallel: each adds the step to its own root (bells A3, D4,
+# F#4, A4; sine A3) over a D drone.
 #
 #   ratsnest render patches/estuary.patch -d 3600s -o estuary.wav --stats 150s
 #   ffmpeg -i estuary.wav -af "afade=t=in:st=0:d=12,afade=t=out:st=3576:d=24" estuary-final.wav
@@ -97,7 +99,7 @@ arr_brgt.cv -> brgt.in
 arr_air.cv  -> airl.in
 arr_spce.cv -> spce.in
 
-# === GENERATIVE PITCH REGISTER (D minor pentatonic) ===
+# === GENERATIVE PITCH REGISTER (minor pentatonic steps, added to each root) ===
 # Depth 1.0 everywhere off q1: quant's out is v/oct, and scaling a v/oct
 # signal detunes the temperament.
 t1 = turing { len: 8, prob: 0.08, seed: 37 }

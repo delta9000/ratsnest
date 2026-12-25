@@ -19,10 +19,14 @@ working patch that matches a file in `patches/tutorial/`.
 4. [A patch that plays itself](tutorials/04-a-patch-that-plays-itself.md):
    mutating melodies, chance, seeds, slow drift.
 
+Only want to see how a score drives a patch?
+[Your first tracker song](first-tracker-song.md) is two notes in one bar,
+rendered and measured, without the other tutorials.
+
 ## How-to guides
 
-- [Render and measure a patch](how-to/render-and-measure.md): takes, stats,
-  taps, MIDI files, other sample rates.
+- [Render and measure a patch](how-to/render-and-measure.md): takes, whole
+  songs, seamless loops, stats, taps, MIDI files, other sample rates.
 - [Play a patch live and edit it while it runs](how-to/play-live.md):
   hot-reload, watching values, outside audio, recording a take.
 - [Play from a MIDI keyboard](how-to/play-a-midi-keyboard.md): mono and
@@ -45,6 +49,8 @@ working patch that matches a file in `patches/tutorial/`.
   banks.
 - [Recipes](how-to/recipes.md): flanger, sidechain ducking, multiband
   compression, sympathetic strings, guitar pedals, song buses and more.
+- [Build or serve the browser compiler](../web/README.md): the WebAssembly
+  version at [delta9000.github.io/ratsnest](https://delta9000.github.io/ratsnest/).
 - [Add a module or change the engine](how-to/add-a-module.md): the
   contributor checklist.
 
@@ -54,7 +60,8 @@ working patch that matches a file in `patches/tutorial/`.
   units, note names, voice groups, subpatches.
 - [Modules](reference/modules.md): every module's ports, configs and
   behavior.
-- [Tracker file format](reference/tracker-format.md): the `.trk` song format.
+- [Tracker file format](reference/tracker-format.md): the `.trk` song format,
+  with a [cheat sheet](reference/tracker-format.md#cheat-sheet).
 - [Subpatch library](reference/subpatch-library.md): the voices and buses in
   `patches/lib/`.
 - [Command line](reference/cli.md): `check`, `render`, `play`, `describe`,

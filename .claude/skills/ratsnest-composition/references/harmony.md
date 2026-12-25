@@ -34,17 +34,19 @@ Cents: `cents / 1200`. ±12 cents ≈ `±0.01`. A 1 Hz beat at 110 Hz ≈ `0.013
 | 7/6 | septimal 3rd | 0.22239 |
 | 11/8 | undecimal 4th | 0.45943 |
 
-Just intervals stop beating; tempered ones shimmer. On drones that matters —
-a just fifth is glassy and still, a tempered fifth pulses at ~0.6 Hz in the
-bass. Pick on purpose. `patches/lib/sym-drone.sub` uses 0.58333 by default;
-`fifth` is an input, not a param, so the pure one is a cable, not a key in the
-`sub` block: `0.58496 -> dr.fifth`.
+Just intervals stop beating; tempered ones shimmer. On drones that matters — a
+just fifth is glassy and still, a tempered fifth on A2 pulses at ~0.4 Hz (the
+rate doubles per octave up). Pick on purpose. `patches/lib/sym-drone.sub` uses
+0.58333 by default; `fifth` is an input, not a param, so the pure one is a
+cable, not a key in the `sub` block: `0.58496 -> dr.fifth`.
 
 ## Chord lanes
 
-Three bar-clocked `stepseq`s carrying absolute pitches. Every melodic element
-in the patch reads from them, so the whole track re-harmonizes from three
-arrays.
+In a tracker song, write chord names instead (`D3m7` on a `note cva cvb cvd`
+track) and let the other tracks read them with `from harm` and `t1`..`t4`:
+`docs/reference/tracker-format.md`. Without a tracker: three bar-clocked
+`stepseq`s carrying absolute pitches. Every melodic element in the patch reads
+from them, so the whole track re-harmonizes from three arrays.
 
 ```text
 root  = stepseq { steps: [A2v, E2v, F2v, G2v] }
@@ -116,7 +118,10 @@ chord-tracking switch instead, or change the chords.
 | octatonic | `[0,2,3,5,6,8,9,11]` | symmetrical, unstable, IDM |
 | hirajoshi | `[0,2,3,7,8]` | Japanese pentatonic, wide gaps |
 | insen | `[0,1,5,7,10]` | sparse, modal, beautiful over drones |
-| just intervals | `[0,2,4,5,7,9,11]` (major) | see tuning note below |
+
+`quant` takes whole semitones only. For just or uneven scales, put `retune
+{ cents: [0, 204, 386, 498, 702, 884, 1088] }` (just major) after a chromatic
+`quant {}`: each semitone in, counted from A3, is one step of its scale out.
 
 **Fewer notes = more musical randomness.** A `random` into a chromatic
 quantizer sounds like a fault; the same source into `[0,3,5,7,10]` sounds
@@ -132,10 +137,10 @@ key without retuning the pattern.
 | Progression | Feel | Used by |
 |---|---|---|
 | i (one chord, forever) | drone, dub techno, Berlin school | `dub-techno`, drones |
-| i – VI – III – VII | anthemic, resolves | `ion` variants |
+| i – VI – III – VII | anthemic, resolves | `mainstage` |
 | i – v – VI – VII | rising, never resolves — peak-time | `ion` |
 | i – VI – iv – VII | melancholy loop | `permafrost` |
-| i – VII – VI – VII | modal rock/kosmische | `motorik` |
+| i – VII – VI – i | modal rock/kosmische | `motorik` |
 | I – V – vi – IV | pop, avoid unless deliberate | — |
 | i – bII (phrygian) | menace, one move | dark ambient |
 

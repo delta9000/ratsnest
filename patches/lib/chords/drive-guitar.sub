@@ -47,9 +47,9 @@ muffle -> quiet.a
 coill = svf { cutoff: 3600hz, res: 0.4 }
 s1 -> coill.in
 s3 -> coill.in
-pushl = overdrive { model: tubescreamer, drive: 0.35, tone: 0.6, level: 0.55 }
+pushl = overdrive { model: midhump, drive: 0.35, tone: 0.6, level: 0.55 }
 coill.lp -> pushl.in : 0.5
-ampl = overdrive { model: rat, drive: 0.42, tone: 0.6, level: 0.4 }
+ampl = overdrive { model: hardclip, drive: 0.42, tone: 0.6, level: 0.4 }
 pushl -> ampl.in
 cabl = sub { file: "../cabinet.sub", low: 8, scoop: -5 }
 shapel = eq { low_freq: 200hz, low_gain: 5, low_q: 0.7, mid1_freq: 1100hz, mid1_gain: -6, mid1_q: 0.6 }
@@ -61,9 +61,9 @@ shapel.out_l -> cabl.in : 0.3
 coilr = svf { cutoff: 3600hz, res: 0.4 }
 s2 -> coilr.in
 s4 -> coilr.in
-pushr = overdrive { model: tubescreamer, drive: 0.35, tone: 0.6, level: 0.55 }
+pushr = overdrive { model: midhump, drive: 0.35, tone: 0.6, level: 0.55 }
 coilr.lp -> pushr.in : 0.5
-ampr = overdrive { model: rat, drive: 0.42, tone: 0.6, level: 0.4 }
+ampr = overdrive { model: hardclip, drive: 0.42, tone: 0.6, level: 0.4 }
 pushr -> ampr.in
 cabr = sub { file: "../cabinet.sub", low: 8, scoop: -5 }
 shaper = eq { low_freq: 200hz, low_gain: 5, low_q: 0.7, mid1_freq: 1100hz, mid1_gain: -6, mid1_q: 0.6 }

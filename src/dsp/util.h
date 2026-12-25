@@ -19,6 +19,14 @@ inline double clamp_nan(double x, double lo, double hi) {
   return x > hi ? hi : x;
 }
 
+// Why the count config `name` is refused, or "": init() would clamp or
+// truncate it, and the patch play something other than it says.
+inline std::string count_error(const Config& cfg, const std::string& name, int lo, int hi) {
+  const double v = cfg_num(cfg, name, lo);
+  return v == std::clamp<double>(std::floor(v), lo, hi)
+             ? "" : name + " must be a whole number in " + std::to_string(lo) + ".." + std::to_string(hi);
+}
+
 // A control voltage rounded to an integer in [lo, hi]; non-finite -> fallback.
 inline int round_clamp(float value, int lo, int hi, int fallback) {
   if (!std::isfinite(value)) return fallback;

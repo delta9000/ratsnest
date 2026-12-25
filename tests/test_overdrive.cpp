@@ -1,4 +1,5 @@
 #include <doctest/doctest.h>
+#include "graph/subs.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -24,7 +25,7 @@ struct OdRig {
   float ins[5] = {0.f, 0.5f, 0.5f, 0.5f, 1.0f};
   float outs[1] = {};
 
-  explicit OdRig(const std::string& model = "tubescreamer") {
+  explicit OdRig(const std::string& model = "midhump") {
     const ModuleInfo* info = find_module("overdrive");
     REQUIRE(info != nullptr);
     REQUIRE(info->input_index("mix") == 4);
@@ -80,7 +81,7 @@ TEST_CASE("overdrive drive raises harmonic content") {
 }
 
 TEST_CASE("overdrive mix 0 is a linear path (no added harmonics)") {
-  OdRig od("rat");
+  OdRig od("hardclip");
   od.ins[1] = 0.9f;   // high drive
   od.ins[4] = 0.0f;   // fully clean path
   const auto x = od.run_sine(220.0, 0.5f, 16384);
@@ -91,7 +92,7 @@ TEST_CASE("overdrive mix 0 is a linear path (no added harmonics)") {
 }
 
 TEST_CASE("overdrive mix 1 adds strong harmonics") {
-  OdRig od("rat");
+  OdRig od("hardclip");
   od.ins[1] = 0.9f;
   od.ins[4] = 1.0f;
   const auto x = od.run_sine(220.0, 0.5f, 16384);
@@ -101,21 +102,21 @@ TEST_CASE("overdrive mix 1 adds strong harmonics") {
 }
 
 TEST_CASE("overdrive models differ (soft vs hard clip structure)") {
-  OdRig ts("tubescreamer"), rat("rat");
-  ts.ins[1] = rat.ins[1] = 0.7f;
-  const auto xt = ts.run_sine(220.0, 0.5f, 16384);
-  const auto xr = rat.run_sine(220.0, 0.5f, 16384);
+  OdRig hump("midhump"), hard("hardclip");
+  hump.ins[1] = hard.ins[1] = 0.7f;
+  const auto xt = hump.run_sine(220.0, 0.5f, 16384);
+  const auto xr = hard.run_sine(220.0, 0.5f, 16384);
   // Hard clip generates a richer high-harmonic tail than the soft diode.
-  const double ts_h5 = goertzel(xt, 1100.0, 2048) / goertzel(xt, 220.0, 2048);
-  const double rat_h5 = goertzel(xr, 1100.0, 2048) / goertzel(xr, 220.0, 2048);
-  CHECK(rat_h5 > ts_h5);
+  const double soft_h5 = goertzel(xt, 1100.0, 2048) / goertzel(xt, 220.0, 2048);
+  const double hard_h5 = goertzel(xr, 1100.0, 2048) / goertzel(xr, 220.0, 2048);
+  CHECK(hard_h5 > soft_h5);
 }
 
 TEST_CASE("overdrive tone opens up the high end") {
-  // tubescreamer tone corner sweeps ~2 kHz (tone 0) -> ~6 kHz (tone 1); probe
+  // midhump tone corner sweeps ~2 kHz (tone 0) -> ~6 kHz (tone 1); probe
   // the 8th harmonic at 4 kHz, which the low setting attenuates.
   auto high_ratio = [](float tone) {
-    OdRig od("tubescreamer");
+    OdRig od("midhump");
     od.ins[1] = 0.8f;
     od.ins[2] = tone;
     const auto x = od.run_sine(500.0, 0.5f, 16384);
@@ -130,7 +131,7 @@ TEST_CASE("overdrive suppresses aliasing on a high tone") {
   // oversampling keeps that alias far below the fundamental. tone=1 puts the
   // tone corner (~6 kHz) above the 5 kHz fundamental so the filter does not
   // skew the comparison (3 kHz is not a harmonic of 5 kHz).
-  OdRig od("rat");
+  OdRig od("hardclip");
   od.ins[1] = 0.9f;   // high drive
   od.ins[2] = 1.0f;   // tone wide open (~6 kHz corner)
   const auto x = od.run_sine(5000.0, 1.0f, 16384);
@@ -177,7 +178,7 @@ TEST_CASE("overdrive state migrates across instances") {
 // change across the block, so no block phase carries a larger jump. (Input
 // and LFO rates are chosen incommensurate with the 32-sample block.)
 TEST_CASE("overdrive drive modulation does not zipper at block boundaries") {
-  OdRig rig("tubescreamer");
+  OdRig rig("midhump");
   double phase_d1[32] = {};
   double y1 = 0.0;
   for (int i = 0; i < 48000; ++i) {
@@ -194,4 +195,17 @@ TEST_CASE("overdrive drive modulation does not zipper at block boundaries") {
     mean += d / 32.0;
   }
   CHECK(peak < 1.2 * mean);  // the stepped gain measured 3.2x
+}
+
+TEST_CASE("overdrive: a patch written with a former model name loads and sounds the same") {
+  const ConfigInfo* model = find_module("overdrive")->config("model");
+  for (int i = 0; model->enum_vals[i]; ++i) {
+    CAPTURE(model->enum_vals[i]);
+    CHECK(model->enum_name(model->old_vals[i]) == model->enum_vals[i]);
+    OdRig now(model->enum_vals[i]), then(model->old_vals[i]);
+    CHECK(now.run_sine(220.0, 0.5f, 2048) == then.run_sine(220.0, 0.5f, 2048));
+    CHECK(ms::graph::build_patch("o = overdrive { model: " + std::string(model->old_vals[i]) + " }\n", "p.patch", 48000.0)
+              .compiled.errors.empty());
+  }
+  CHECK(model->enum_name("nope") == nullptr);
 }

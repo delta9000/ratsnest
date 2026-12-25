@@ -29,7 +29,6 @@ n -> bp.in : 0.6
 gust  -> bp.cutoff : 320
 sway  -> bp.cutoff : 180
 flick -> bp.cutoff : 90
-0.09 -> bp.res
 sway -> bp.res : 0.06
 
 body = svf { cutoff: 900, res: 0.4 }
@@ -37,8 +36,8 @@ n -> body.in : 0.5
 gust -> body.cutoff : 500
 
 amp = vca { gain: 0.3 }
-bp.bp -> amp.in : 0.5
-body.lp -> amp.in : 0.12
+bp.bp -> amp.in : 1
+body.lp -> amp.in : 0.24
 gust -> amp.cv : 0.25
 flick -> amp.cv : 0.12
 
@@ -125,15 +124,9 @@ captured — the grain windows impose an irregular, non-synthetic envelope:
 ```text
 bp = svf { cutoff: 700, res: 0.7 }
 n -> bp.in : 0.6
-g = grains { secs: 2, seed: 9 }
+g = grains { secs: 2, seed: 9, size: 0.45, density: 9, jitter: 0.8,
+             scatter: 0.5, shape: 1, spread: 1, pitch: -0.3 }
 bp.bp -> g.in : 0.9
-0.45 -> g.size
-9 -> g.density
-0.8 -> g.jitter
-0.5 -> g.scatter
-1 -> g.shape
-1 -> g.spread
--0.3 -> g.pitch
 ```
 
 Downward `pitch` is the trick: resampling below unity darkens *and* stretches,
@@ -151,15 +144,12 @@ sweep = lfo { freq: 0.023hz, wave: sine }
 sweep -> howl.time : 0.0022
 drift = random { rate: 0.07hz, smooth: 1, seed: 3 }
 drift -> howl.time : 0.0009
-dc = dcblock {}
-howl -> dc.in_l
-howl -> dc.in_r
 ```
 
 4.3 ms ≈ 230 Hz. Halve the time to go up an octave. `slew` must stay tiny or
 the time smoother turns the sweep to mud; `tone` sets how many harmonics
-survive each pass, and it is the difference between a flute and a scream.
-`dcblock` afterwards is not optional at this feedback.
+survive each pass, and it is the difference between a flute and a scream. The
+delay's loop blocks DC itself, so it needs no `dcblock` after it.
 
 **Reactive texture.** `follow` turns any part into a control source, which is
 how a bed stops feeling like it was pasted on. Here the noise brightens and
@@ -210,7 +200,8 @@ and the listener hears a synth.
 - **Two `noise` modules with the same `seed` are the same signal.** Panning
   them apart gives you a centred mono bed with extra steps.
 - High `svf.res` plus a hot input clips fast, and the config value is a base
-  that cables sum onto — `res: 0.86` plus a `0.09` cable is 0.95, not 0.09.
+  that cables sum onto: add up the peaks. `res: 0.95` under a ±0.06 LFO
+  crosses 0.97 and whistles.
 - Beds are quieter than you think. Aim for a bed 25–40 dB under the mix; if
   you can clearly hear it as a separate element, it is 10 dB too loud.
 - `delay` feedback above 1 self-oscillates, then settles: a tanh in the loop

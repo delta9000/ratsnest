@@ -8,7 +8,7 @@
 # soundboard goes through a `transient` shaper (attack -2 dB, sustain
 # +5 dB): the hammer softened and the bloom lifted, so the room hears more
 # of each note's body. The master is light: an `eq` with a wide low shelf
-# (`low_q` .707) and a Pultec-style air bump (+3 dB at 9 kHz, `high_q` 2), a 1.6:1 bus
+# (`low_q` .707) and a passive-EQ-style air bump (+3 dB at 9 kHz, `high_q` 2), a 1.6:1 bus
 # compressor and a true-peak limiter.
 #
 # Parts: a physical piano (left hand broken chords from the strings'

@@ -2,10 +2,9 @@
 # and dotted quarter), a phase sweep on the long return, and a Dattorro plate
 # fed from both. Mono in, stereo out.
 #
-# Extracted by copy from `antigravity-dub.patch`, which still carries its own
-# inline copy. The dub doctrine (docs/explanation/patch-craft.md): the dry signal stays
-# quiet and THIS is the instrument -- send generously, and duck the return
-# with the kick on the movement's mixer, not in here.
+# The outputs are wet only. The dub doctrine (docs/explanation/patch-craft.md): the
+# dry signal stays quiet and THIS is the instrument -- send generously, and duck
+# the return with the kick on the movement's mixer, not in here.
 #
 # `bpm` is an input, not a config, so the echoes follow a clock that ramps:
 # feed the same lane that drives `clock.bpm` and the delay times track the

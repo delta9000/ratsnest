@@ -4,7 +4,7 @@
     pip install numpy scipy soundfile "jax[cpu]" optax
     tools/train_guitar.py nylon DIR --fetch   # University of Iowa, 790 MB
     tools/train_guitar.py steel DIR --fetch   # Meta Steel Guitar, 309 MB clone
-    tools/train_guitar.py electric DIR --fetch  # Karoryfer's Gretsch and Guitar-TECHS, 890 MB
+    tools/train_guitar.py electric DIR --fetch  # Black And Green Guitars and Guitar-TECHS, 890 MB
 
 DIR holds the recordings; --fetch gets them first. A few minutes on four cores
 after that. Every sixth (string, fret) is held out of training and scored; the
@@ -36,7 +36,7 @@ from scipy.signal import butter, resample_poly, sosfiltfilt
 
 SITE = "https://theremin.music.uiowa.edu/"
 META = "https://github.com/facebookincubator/meta-open-sound"
-GRETSCH = "https://github.com/sfzinstruments/karoryfer.black-and-green-guitars"
+GREEN = "https://github.com/sfzinstruments/karoryfer.black-and-green-guitars"
 TECHS = "https://zenodo.org/records/14963133/files/"
 RATE = 48000
 STRINGS = ["sulE", "sulA", "sulD", "sulG", "sulB", "sul_E"]
@@ -64,11 +64,11 @@ def fetch_steel(raw):
 
 
 def fetch_electric(raw):
-    git = ["git", "-C", str(raw / "gretsch")]
-    subprocess.run(["git", "clone", "--depth", "1", "--no-checkout", GRETSCH, str(raw / "gretsch")], check=True)
+    git = ["git", "-C", str(raw / "green")]
+    subprocess.run(["git", "clone", "--depth", "1", "--no-checkout", GREEN, str(raw / "green")], check=True)
     # Its .gitattributes calls every file text, which would corrupt the WAVs.
-    (raw / "gretsch/.git/info").mkdir(exist_ok=True)
-    (raw / "gretsch/.git/info/attributes").write_text("* -text\n")
+    (raw / "green/.git/info").mkdir(exist_ok=True)
+    (raw / "green/.git/info/attributes").write_text("* -text\n")
     subprocess.run([*git, "checkout", "HEAD", "--", "."], check=True)
     for name in ("P1_singlenotes", "P1_techniques"):
         subprocess.run(["curl", "-sfL", "--retry", "3", "-o", str(raw / f"{name}.zip"), f"{TECHS}{name}.zip?download=1"], check=True)
@@ -152,9 +152,9 @@ def load_nylon(path):
 
 
 def load_electric(path):
-    """Two guitars. The Gretsch has three dynamics and gives the sound its
+    """Two guitars. The first, green, has three dynamics and gives the sound its
     pickup; its notes don't name their string, so each goes to its lowest place
-    on the neck. The Ibanez has every fret of every string, ringing and palm
+    on the neck. The second has every fret of every string, ringing and palm
     muted, one every four seconds. Its muted notes keep their level against the
     ringing ones, which also lend them their pitch."""
     if path.name.startswith("twang"):

@@ -90,7 +90,8 @@ apt-get install -y ./surge-xt.deb      # the CLAP lands in /usr/lib/clap
 ## Playing it from the tracker
 
 - **One note at a time** from `gate`/`voct`/`vel`, 64 samples (1.3 ms) late
-  like everything through `plugin`.
+  like everything through `plugin`. Pitch between semitones is sent as a CLAP
+  tuning expression (not yet measured on Surge).
 - **Slides:** `"A Play Mode=Mono (Fingered Portamento)"`, `"A Portamento=45 ms"`,
   and `~` slurs in the `.trk`; the host sends the new note before releasing
   the old one.

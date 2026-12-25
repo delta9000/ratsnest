@@ -2,7 +2,7 @@
 # in, mono out. Put it after distortion (overdrive, saturate, fold): it takes
 # off the fizz above 5 kHz that a bare distortion module leaves in.
 #
-#   dirt = overdrive { model: rat, drive: 0.6 }
+#   dirt = overdrive { model: hardclip, drive: 0.6 }
 #   cab  = sub { file: "lib/cabinet.sub" }
 #   dirt -> cab.in
 #   cab  -> gtr_s.in
@@ -11,7 +11,7 @@
 # response. The order matters. Distort first, then the cabinet.
 #
 # What it was matched to:
-#   - usable range 70 Hz to 5 kHz: Celestion's Vintage 30 data sheet
+#   - usable range 70 Hz to 5 kHz: a guitar speaker's data sheet (docs/attribution.md)
 #     (resonance 75 Hz, range 70-5000 Hz); Sound On Sound's "Understanding &
 #     Recording Guitar Speakers" gives 70 Hz to 6 kHz for guitar speakers.
 #   - presence peak at 2.5-4 kHz and a steep drop above 5 kHz: WGS, "What
@@ -29,10 +29,10 @@
 # it is within 0.4 dB up to 6 kHz, then falls more slowly: 1.5 dB higher at
 # 8 kHz and 4 dB higher at 10 kHz.
 #
-# Level: a saw power-chord riff (E2-Bb2) through the overdrive models rat,
-# tubescreamer, muff, ds1 and mxr, `saturate`, `fold` and `drive` moved by
+# Level: a saw power-chord riff (E2-Bb2) through the overdrive models hardclip,
+# midhump, fuzz, scooped and bright, `saturate`, `fold` and `drive` moved by
 # -0.8 to +0.5 LUFS when the cabinet went in, and by the same amount at
-# 96 kHz (rat, tubescreamer, saturate). Peaks rise, because filtering rounds
+# 96 kHz (hardclip, midhump, saturate). Peaks rise, because filtering rounds
 # off a clipped wave's flat tops: +1.5 to +5 dB after overdrive and saturate,
 # +7 after fold, +9 after `drive`. Leave that headroom, or feed it at 0.5.
 # The demo peaks at -1.7 dBFS, RMS -10.3.
@@ -88,7 +88,7 @@ demo.env -> demo.pick.cv
 demo.mute = svf { cutoff: 0hz }      # darker when palm-muted (vel .6)
 demo.pick -> demo.mute.in
 demo.riff.vel -> demo.mute.cutoff : 5000
-demo.dirt = overdrive { model: rat, drive: 0.6 }
+demo.dirt = overdrive { model: hardclip, drive: 0.6 }
 demo.mute.lp -> demo.dirt.in
 demo.dirt -> in : 0.35
 main -> demo.out.in
