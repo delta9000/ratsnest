@@ -167,7 +167,7 @@ TEST_CASE("cello: vibrato moves the harmonics' levels, each its own way") {
     }
     return std::sqrt(squares / kFrames - sum * sum / kFrames / kFrames);
   };
-  CHECK(swing(1.0f) > 1.5 * swing(0.0f));
+  CHECK(swing(30.0f) > 1.5 * swing(0.0f));
 }
 
 TEST_CASE("cello: pressure brightens without changing the level much") {

@@ -244,8 +244,8 @@ class Cello final : public Module {
     s_.pitch += (s_.asked - s_.pitch) * (1.0f - std::exp(-dt_ / 0.008f));
     s_.sweep += (5.4f + 0.3f * s_.lilt) * dt_;
     s_.sweep -= std::floor(s_.sweep);
-    const float in = s_.age / 0.35f, depth = 30.0f * s_.shake * (1.0f - std::exp(-in * in));
-    s_.shake += (clamp_nan(ins[4], 0.0f, 4.0f) - s_.shake) * (1.0f - std::exp(-dt_ / 0.08f));
+    const float in = s_.age / 0.35f, depth = s_.shake * (1.0f - std::exp(-in * in));
+    s_.shake += (clamp_nan(ins[4], 0.0f, 400.0f) - s_.shake) * (1.0f - std::exp(-dt_ / 0.08f));
     const float cents = depth * (1.0f + 0.15f * s_.quiver) * std::sin(2.0f * kPi * s_.sweep) + s_.scoop * std::exp(-s_.age / 0.045f) +
                         (1.0f + 2.6f * vel * vel) * s_.cents[0] + (0.25f + 0.8f * vel * vel * vel) * (s_.cents[1] + s_.wobble) +
                         0.55f * s_.cents[2];

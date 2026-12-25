@@ -1530,8 +1530,9 @@ it sounds. Inputs `gate` (rising edge = the bow bites; falling = it lifts),
 `voct` (A3 = 0; open strings C2 G2 D3 A3 are -1.75, -1.167, -0.583 and 0),
 `vel` 0 (`0..1`, how hard the bow plays **right now**; **base 0, so cable
 velocity in**, or write `vel: 0.6`), `string` 0 (`1` = A to `4` = C, `0` =
-whichever plays the note nearest the nut), `vibrato` 0 (`0..4`; 1 is 30 cents
-either way at about 5.4 Hz, easing in after the bow bites), `pressure` 0
+whichever plays the note nearest the nut), `vibrato` 0 (cents
+either way, `0..400`, at about 5.4 Hz, easing in after the bow bites; 15 is
+gentle, 30 is wide), `pressure` 0
 (`-2..1`: a light, veiled bow to a hard, bright one), `noise` 1 (bow noise,
 `0..8`), `attack` 0.12 s (about how long a medium stroke takes to speak; harder
 strokes are quicker) and `release` 1 (a multiplier on the ring after the bow
@@ -1543,7 +1544,7 @@ levels glide. Nothing neural runs per sample.
 
 - **Swells:** ramp `vel` under a held gate (`.4>` in a tracker). The tone
   brightens as it grows, as recorded. 0.25, 0.6 and 1 are the recordings' pp,
-  mf and ff, about 16 dB apart; below 0.12 the note fades to silence.
+  mf and ff, 16 dB from softest to loudest; below 0.12 the note fades to silence.
 - **Slurs:** a jump of more than half a semitone under a held gate (`~E4`)
   moves the finger while the bow keeps going. A new gate is a new bow stroke.
 - **Vibrato and slides** work through `voct` too. Each harmonic changes level
@@ -1562,7 +1563,7 @@ written by hand: the recordings are single, slow, steady notes.
 rebuilds the weights.
 
 ```text
-vc = cello { vibrato: 0.6 }
+vc = cello { vibrato: 18 }
 trk.line.gate -> vc.gate
 trk.line.voct -> vc.voct
 trk.line.vel -> vc.vel
