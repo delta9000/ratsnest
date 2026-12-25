@@ -476,8 +476,8 @@ Dummy-Head Microphone", MIT Media Lab Perceptual Computing Technical Report
 
 ## University of Iowa Musical Instrument Samples — free use
 
-Applies to `src/dsp/guitar_nylon.inc`, network weights fitted to these
-recordings. No audio from the set is included. The collection's page
+Applies to `src/dsp/guitar_nylon.inc` and `src/dsp/cello.inc`, network weights
+fitted to these recordings. No audio from the set is included. The collection's page
 (<https://theremin.music.uiowa.edu/MIS.html>) states:
 
 > The University of Iowa Musical Instrument Samples (MIS) are created by
@@ -485,6 +485,14 @@ recordings. No audio from the set is included. The collection's page
 > Composition at the University of Iowa. Since 1997, these recordings have been
 > freely available on this website and may be downloaded and used for any
 > projects, without restrictions.
+
+## Bridge force of a bowed cello string — CC BY 4.0
+
+Applies to the `pressure` law in `src/dsp/modules/cello.cpp`, two numbers fitted
+to this dataset; no data from it is included. By Alessio Lampis, University of
+Music and Performing Arts Vienna (<https://zenodo.org/records/10619541>), under
+Creative Commons Attribution 4.0 International
+(<https://creativecommons.org/licenses/by/4.0/>).
 
 ## Meta Open Sound, Meta Steel Guitar — CC0 1.0
 

@@ -19,11 +19,12 @@ defaults to 1; what it does on reload and in a voice group is in
 
 | Area | Modules |
 |---|---|
-| Sources | `vco`, `additive`, `talbot`, `lfo`, `noise`, `dust`, `random`, `sampler`, `modal`, `string`, `pluck`, `bow`, `piano`, `guitar`, `bass`, `drum`, `fm` |
+| Sources | `vco`, `additive`, `talbot`, `lfo`, `noise`, `dust`, `random`, `sampler`, `modal`, `string`, `piano`, `guitar`, `bass`, `cello`, `drum`, `fm` |
 | Tone/dynamics | `vca`, `adsr`, `func`, `lpg`, `svf`, `ladder`, `fold`, `drive`, `overdrive`, `tube`, `tonestack`, `poweramp`, `crush` |
 | Routing | `math`, `xfade`, `mix`, `logic`, `switch`, `sh`, `quant`, `retune`, `follow` |
 | Sequencing | `transport`, `scene`, `phrase`, `clock`, `div`, `euclid`, `bern`, `turing`, `stepseq`, `tracker`, `tempo`, `alloc`, `chord`, `midi` |
-| Effects/I/O | `channel`, `clipper`, `saturate`, `compressor`, `gate`, `transient`, `crossover`, `dcblock`, `delay`, `echo`, `eq`, `grains`, `limiter`, `reverb`, `chorus`, `phaser`, `soundboard`, `body`, `scope`, `stereo`, `place`, `stage`, `rec`, `extin`, `plugin`, `out` |
+| Effects/I/O | `channel`, `clipper`, `saturate`, `compressor`, `gate`, `transient`, `crossover`, `dcblock`, `delay`, `echo`, `eq`, `grains`, `limiter`, `reverb`, `chorus`, `phaser`, `soundboard`, `scope`, `stereo`, `place`, `stage`, `rec`, `extin`, `plugin`, `out` |
+| Modelled strings | `pluck`, `bow`, `body` |
 
 ## Clocks and resets
 
@@ -1639,6 +1640,54 @@ trk.bass.gate -> b.gate
 trk.bass.voct -> b.voct
 trk.bass.vel -> b.vel
 b -> out.in
+```
+
+## `cello`
+
+`cello { seed: 1 }` — a bowed cello, one voice, learned from recordings. It
+holds for as long as the gate does, and `vel` and `voct` keep shaping it while
+it sounds. Inputs `gate` (rising edge = the bow bites; falling = it lifts),
+`voct` (A3 = 0; open strings C2 G2 D3 A3 are -1.75, -1.167, -0.583 and 0),
+`vel` 0 (`0..1`, how hard the bow plays **right now**; **base 0, so cable
+velocity in**, or write `vel: 0.6`), `string` 0 (`1` = A to `4` = C, `0` =
+whichever plays the note nearest the nut), `vibrato` 0 (cents
+either way, `0..400`, at about 5.4 Hz, easing in after the bow bites; 15 is
+gentle, 30 is wide), `pressure` 0
+(`-2..1`: a light, veiled bow to a hard, bright one), `noise` 1 (bow noise,
+`0..8`), `attack` 0.12 s (about how long a medium stroke takes to speak; harder
+strokes are quicker) and `release` 1 (a multiplier on the ring after the bow
+lifts, `0.02..50`). Output `out`.
+
+Every 192 samples (4 ms at 48 kHz) a small neural network turns string, pitch and `vel` into the
+level of up to 160 harmonics and 20 bands of noise. Between those moments the
+levels glide. Nothing neural runs per sample.
+
+- **Swells:** ramp `vel` under a held gate (`.4>` in a tracker). The tone
+  brightens as it grows, as recorded. 0.25, 0.6 and 1 are the recordings' pp,
+  mf and ff, 16 dB from softest to loudest; below 0.12 the note fades to silence.
+- **Slurs:** a jump of more than half a semitone under a held gate (`~E4`)
+  moves the finger while the bow keeps going. A new gate is a new bow stroke.
+- **Vibrato and slides** work through `voct` too. Each harmonic changes level
+  as it crosses the body's narrow peaks, which is most of what makes a vibrato
+  sound like wood and not like a pitch wheel.
+- `pressure` follows a law measured on a string bowed by a robot arm; the
+  recordings themselves only vary in loudness.
+- It is dry, with no room at all. Put a `reverb` after it
+  (`patches/cello/tideline.patch`).
+- `seed` picks the variation from stroke to stroke; a render repeats exactly.
+
+A hard note peaks near -3 dBFS. A sounding voice costs 0.3% (high) to 1% (low
+C) of a core, a silent one nothing. Vibrato, slurs and short attacks are
+written by hand: the recordings are single, slow, steady notes.
+[Attribution](../attribution.md) lists the sources; `tools/train_cello.py`
+rebuilds the weights.
+
+```text
+vc = cello { vibrato: 18 }
+trk.line.gate -> vc.gate
+trk.line.voct -> vc.voct
+trk.line.vel -> vc.vel
+vc -> out.in
 ```
 
 ## `drum`

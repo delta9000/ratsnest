@@ -26,6 +26,11 @@ For an electric bass, use `bass`: the same engine with its own recordings, and
 the same inputs plus `pick` (fingers to a pick) and `tone` (the knob on the
 bass). One is enough for a line.
 
+For a cello, or any held string line, use `cello`, one module per voice
+(`patches/cello/tideline.patch`). `vel` is the bow, live: ramp it through the
+note, or a long note sounds parked. Slur inside a phrase and give each new
+gate a reason, since a gate is a bow change. It is bone dry: add a reverb.
+
 Excitation → resonance → shaping, with the shaping *inside* the resonance:
 `damping` is the envelope. That is the whole reason these voices sound alive.
 
