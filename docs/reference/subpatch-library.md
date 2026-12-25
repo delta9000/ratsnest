@@ -368,6 +368,21 @@ swaps the cabinet's mic for a large-diaphragm condenser: 4 dB leaner around 100 
 **Outputs:** `main`
 
 
+## `lib/mic-position.sub`
+
+moves the mic on a cabinet, in inches. Goes after any `cab-*.sub`. Sliding it toward the edge of the speaker is the main tone control on a miked amp: at 4 inches the lows are up 4 dB, 4 kHz is down 7 and 6.3 kHz down 15. Pulling it back does much less. Fitted to a closed 4x12 measured on a grid: within 0.7 dB up to 2.5 inches and 1.4 dB at 4.
+
+**Inputs:** `in`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `slide` | `0` | inches toward the speaker's edge, from the cabinet's own mic spot; measured over 4 inches, negative goes inward |
+| `back` | `0` | inches away from the grille, measured up to 6 |
+
+
 ## `lib/mic-ribbon.sub`
 
 swaps the cabinet's mic for a ribbon: fuller below 100 Hz, 4 dB down at 5 kHz and 14 at 10. Takes the fizz off high gain. Goes after any `cab-*.sub`; for two mics, mix the cabinet and this at half level each. It is the average difference over 21 cabinets, so a given cabinet strays 1 to 2 dB from it.

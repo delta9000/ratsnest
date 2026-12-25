@@ -176,6 +176,10 @@ cab    -> out.in : 0.25
 ribbon -> out.in : 0.25
 ```
 
+`lib/mic-position.sub` moves the mic. `slide: 2` puts it two inches nearer the
+edge of the speaker, which is darker and thicker; `slide: -1` goes the other
+way.
+
 `patches/metal-riff.patch` is the metal rig with a riff and a noise gate. To design your
 own amp, wire the same [modules](../reference/modules.md#tube) differently.
 This is an older, crunchier one: fewer stages, no cold one, more mids, and a
