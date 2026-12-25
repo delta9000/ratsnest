@@ -1524,7 +1524,7 @@ it, the building block of a guitar preamp. Chain several for high gain
 - `stage` picks the circuit: `warm` (220k plate, about 37 dB of gain),
   `bright` (100k plate, 36 dB) or `cold` (39k cathode, 7 dB), which sits near
   cutoff and flattens one side of the wave early. A `cold` third stage is the
-  grind of an SLO, 5150 or 6505 style amp.
+  grind of a modern high-gain amp.
 - `tight` is a 6 dB/octave low cut before the tube. Raise it on one early
   stage to keep low chugs from turning to mush.
 - `top` is a 6 dB/octave high cut after it.
@@ -1538,13 +1538,14 @@ has a 5 Hz DC blocker.
 
 ## `tonestack`
 
-`tonestack { model: slo }` — the passive treble/middle/bass network of a
+`tonestack { model: modern }` — the passive treble/middle/bass network of a
 guitar amp. Inputs `in` 0, `bass`, `mid`, `treble` 0.5 (all `0..1`); output
 `out`. A third-order filter solved from the network's resistors and
 capacitors, so the knobs interact as they do on an amp. It only ever cuts:
 expect 3 to 10 dB less out with everything at noon, and a scoop near 500 Hz.
-`model` is `slo` (47k slope resistor), `marshall` (33k, more mids) or
-`bassman` (56k). Put it after the preamp's distortion for a modern amp, or
+`model` is `modern` (47k slope resistor), `crunch` (33k, more mids),
+`vintage` (56k), `clean` (100k, a deep scoop) or `chime` (100k, small treble
+capacitor, bright). Put it after the preamp's distortion for a modern amp, or
 between two `tube`s for an older one. `bass` is a log pot.
 
 ## `poweramp`
