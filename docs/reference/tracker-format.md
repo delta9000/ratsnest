@@ -314,7 +314,8 @@ All resolved when the file loads; the ports never change.
   between turns leaves its track holding whatever it last played, like any
   track no layer writes; end its notes with a length. Worked:
   `patches/tracker/undertow-rules.patch`.
-- **Sub-row timing:** suffixes on a note token, in any order with `:L`.
+- **Sub-row timing:** suffixes on a note token, in any order with `:L`, each
+  at most once (as are the marks on an order entry; `^2d^5` is two marks).
   `C4@.25` lands the row's change (pitch, gate, values) a quarter of a
   row late, `C4@-.25` a quarter early, in the row before it (flams,
   laid-back or pushed hits, per-note swing; between -1 and 1), and `off@.5`
@@ -422,6 +423,11 @@ polyphony per track: patch modules to the CVs (`func { slew: time }` for portame
   and as plain numbers, since only the notes move.
 
   Those two are reported once per track.
+- a number past 10 in a note field (`60`): numbers are v/oct, so that is 60
+  octaves up, not a MIDI note. Once per track.
+- a declared value column that the patch never reads: neither by name, nor by
+  number, nor as a bank. Only a patch's check can tell; a track that others
+  read chord tones `from` may leave `cva`, `cvb` and `cvd` uncabled.
 - an `x` that sounds before any pitch on its track, which plays A3, if the
   track reads chord tones (`from`) or writes pitches elsewhere in the song.
   Write the first note as a pitch (`C3`, `t1`). Drum tracks are not reported.

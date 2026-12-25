@@ -214,13 +214,13 @@ TEST_CASE("trk: diagnostics carry line and column") {
   fails(h + "pattern p 4 b\n", 2, 13, "unknown track 'b'");
   fails(h + "pattern p 4 a a\n", 2, 15, "listed twice");
   fails(h + "pattern p 4\npattern p 4\n", 3, 9, "duplicate name 'p'");
-  fails(h + "pattern p 4\n| C#4\n", 3, 3, "Cs4 for sharp");
+  fails(h + "pattern p 4\n| C#4\n", 3, 3, "did you mean 'Cs4'");
   fails(h + "pattern p 4\n| H4\n", 3, 3, "is not a note");
   fails(h + "pattern p 4\n| ~\n", 3, 3, "is not a note");
   fails(h + "pattern p 4\n| C4 1.5\n", 3, 6, "vel must be a number in 0..1");
   fails(h + "pattern p 4\n| .6 C4\n", 3, 6, "follow the track's field order");
   fails(h + "pattern p 4\n| e4\n", 3, 3, "uppercase");
-  fails(h + "pattern p 4\n| C4 loud\n", 3, 6, "not a number or note name for vel");
+  fails(h + "pattern p 4\n| C4 loud\n", 3, 6, "vel must be a number in 0..1, not 'loud'");
   fails(h + "pattern p 4\n| C4 1 1\n", 3, 8, "cell has 3 values; track 'a' holds 2 (note, vel)");
   fails(h + "pattern p 4\n| C4 | D4\n", 3, 6, "more cells than pattern 'p' has tracks");
   fails(h + "pattern p 4\n04 | C4\n", 3, 1, "row 4 is outside pattern 'p'");
@@ -231,7 +231,7 @@ TEST_CASE("trk: diagnostics carry line and column") {
   fails(h + "pattern p 4\n", 1, 1, "no order list");
   fails(h + "pattern p 4\norder q\n", 3, 7, "unknown pattern 'q'");
   fails(h + "pattern verse 4\norder vers\n", 3, 7, "did you mean 'verse'");
-  fails(h + "pattern p 4\norder p*0\n", 3, 8, "'*N' with N in 1..4096");
+  fails(h + "pattern p 4\norder p*0\n", 3, 8, "with N in 1..4096");
   fails(h + "pattern p 4\norder p*x\n", 3, 8, "'*N'");
   fails(h + "pattern p 4\norder p |:\n", 3, 9, "needs an order entry after it");
   fails(h + "pattern p 4\norder |: p |: p\n", 3, 12, "only one loop point");
@@ -389,7 +389,7 @@ TEST_CASE("trk: chord tone diagnostics") {
   fails(h + "track arp note from pad\npattern p 1 arp\n| t1+49\n", 4, 3, "is not a chord tone");
   fails(h + "track arp note from pad\npattern p 1 arp\n| t4\n", 4, 3, "reads cvd, which track 'pad'");
   fails(h + "track arp note from pad\npattern p 1 arp\n| t5\n", 4, 3, "reads a second source");
-  fails(h + "track arp note vel from pad\npattern p 1 arp\n| t1 t2\n", 4, 6, "for vel");
+  fails(h + "track arp note vel from pad\npattern p 1 arp\n| t1 t2\n", 4, 6, "vel must be a number in 0..1, not 't2'");
 }
 
 TEST_CASE("trk: an @R overlay plays once over the groove") {
@@ -520,7 +520,7 @@ TEST_CASE("trk: lane diagnostics") {
   fails(h + "lane k\n", 4, 1, "lane needs a track and its steps");
   fails(h + "lane b x\n", 4, 6, "track 'b' is not in pattern 'p'");
   fails(h + "lane kk x\n", 4, 6, "did you mean 'k'");
-  fails(h + "lane k x... x\n", 4, 13, "lane is longer than pattern 'p' (4 rows)");
+  fails(h + "lane k x... x\n", 4, 13, "lane is longer than pattern 'p' (5 steps for 4 rows)");
   fails(h + "lane k x.o.\n", 4, 10, "'o' is not a lane step");
   fails(h + "| C4\nlane k x\n", 5, 8, "row 0 of track 'k' is already written");
   fails(h + "| . .5\nlane k 5\n", 5, 8, "already written");
@@ -1051,7 +1051,8 @@ TEST_CASE("trk: a group in the order list repeats as one, and nests") {
   fails(h + "order (a b\n", 5, 7, "never closed");
   fails(h + "order a b)\n", 5, 10, "without a '('");
   fails(h + "order ()*2 a\n", 5, 8, "empty group");
-  fails(h + "order (a |: b)*2\n", 5, 14, "loop point");
+  fails(h + "order (a |: b)*2\n", 5, 10, "loop point");
+  fails(h + "order (|: a b)*2\n", 5, 8, "cannot be inside a group");
   fails(h + "order (a)x2\n", 5, 9, "')*N'");
   fails(h + "order (((a*4096)*4096)*4096)*4096\n", 5, 22, "65536");
 }
@@ -1648,7 +1649,7 @@ TEST_CASE("trk: _ in a lane empties, letters in a row are slices") {
   CHECK(at(s, 0, 0).cva == 10.0f);
   CHECK(at(s, 1, 0).cva == 11.0f);
   CHECK(at(s, 3, 0).cva == 35.0f);
-  fails("track a note vel\npattern p 4\n| C4 a\n", 3, 6, "not a number or note name for vel");
+  fails("track a note vel\npattern p 4\n| C4 a\n", 3, 6, "vel must be a number in 0..1, not 'a'");
   fails("track a note cva\npattern p 4\n| a\n", 3, 3, "not a note");
 }
 
@@ -1743,4 +1744,77 @@ TEST_CASE("trk: an x rings on only where its length may be heard") {
   CHECK(w("note", "| x:2\n4 | x\n").size() == 1);
   CHECK(w("note", "| C4\n4 | x\n").size() == 1);
   CHECK(w("note len 1", "| C4\n4 | x\n").empty());
+}
+
+TEST_CASE("trk: a misspelled note is answered with the right one") {
+  const std::string h = "track a note cva cvb cvd\npattern p 1\n| ";
+  const std::pair<const char*, const char*> kCases[] = {
+      {"c4", "'C4'"}, {"C#4", "'Cs4'"}, {"E♭3", "'Eb3'"}, {"F♯3", "'Fs3'"}, {"C-4", "'C4'"}, {"C#-4", "'Cs4'"}, {"bb3", "'Bb3'"},
+      {"~d4", "'~D4'"}, {"c4:2", "'C4'"}, {"C", "'C3'"}, {"Bb", "'Bb3'"}, {"Dm7", "'D3m7'"}, {"F#m7", "'Fs3m7'"}, {"Bbmin7", "'Bb3m7'"},
+      {"Csus4", "'C3sus4'"}, {"c3m7", "'C3m7'"}, {"C36", "'maj6'"}, {"C35", "'pow'"}, {"OFF", "'off'"}, {"^^^", "'off'"}, {"X", "'x'"}};
+  for (const auto& [wrote, meant] : kCases) fails(h + wrote + "\n", 3, 3, std::string("(did you mean ") + meant);
+  fails(h + "~x\n", 3, 3, "joined to its pitch");
+  fails(h + ".:2\n", 3, 3, "empty cell takes no suffix");
+  fails(h + "(C4,D4):2\n", 3, 3, "no brackets");
+  fails(h + "C4>\n", 3, 3, "a ramp '>' goes on a value");
+  fails(h + "C4 e4\n", 3, 6, "did you mean 'E4'?");
+  fails(h + "C4 E4:2\n", 3, 6, "go on the note");
+  fails(h + "C4 .5#x\n", 3, 6, "needs a space before its '#'");
+  fails(h + "C4 >.5\n", 3, 6, "goes after its value");
+  fails(h + "\xC2\xA0" "C4\n", 3, 3, "no-break space");
+}
+
+TEST_CASE("trk: a mark given twice is an error, not the last one's") {
+  const std::string h = "track a note\ntrack b note\npattern p 4 a\npattern q 4 b\n";
+  fails(h + "| C4:2:3\n", 5, 7, "':' is given twice");
+  fails(h + "lane b@.1@.2 x\n", 5, 10, "'@' is given twice");
+  fails(h + "order p^2^3\n", 5, 10, "'^' is given twice");
+  fails(h + "order p+q@1@2\n", 5, 12, "'@' is given twice");
+  fails(h + "order p>1>2\n", 5, 10, "'>' is given twice");
+  fails(h + "order (p p)*2*3\n", 5, 11, "'*' is given twice");
+  fails("track a note len 1 len 2\n", 1, 20, "'len' is given twice");
+  fails("track a note\ntrack b note\ntrack c note from a from b\n", 3, 21, "'from a,b'");
+  ok("track a note\nkey C major\npattern p 1\n| C4\norder p^2d^5\n");
+}
+
+TEST_CASE("trk: diagnostics name what was written and what to write") {
+  const std::string h = "track kick note\ntrack bass note vel\npattern p 4 bass\n";
+  fails("track Kick note\n", 1, 7, "not 'Kick' (did you mean 'kick'?)");
+  fails("track a note, vel\n", 1, 9, "not commas");
+  fails("track a note vell\n", 1, 14, "did you mean 'vel'?");
+  fails("track a note\ntrack b note\ntrack c note from a b\n", 3, 21, "'from a,b'");
+  fails("track a note\nkey F# minor\n", 2, 5, "did you mean 'Fs'?");
+  fails("track a note\nkey E min\n", 2, 7, "did you mean 'minor'?");
+  fails(h + "pattern q p rev\n", 4, 11, "'pattern q = p ...'");
+  fails(h + "pattern q = p+3\n", 4, 13, "operations follow the name");
+  fails(h + "pattern q = p rot\n", 4, 15, "('rot 3')");
+  fails(h + "section s p\npattern q = s\n", 5, 13, "that is a section");
+  fails(h + "2 | C4\n1 | C4\n", 5, 1, "row 1 comes after row 2");
+  fails(h + "0 C4\n", 4, 1, "not 'C4'");
+  fails(h + "0A | C4\n", 4, 1, "not '0A'");
+  fails(h + "| x | x\n", 4, 5, "(1: bass)");
+  fails(h + "lane kick x\n", 4, 6, "(tracks: bass)");
+  CHECK(parse_trk(h + "lane kick x\n").errors[0].msg.find("did you mean") == std::string::npos);
+  fails(h + "lane bass.cva 1\n", 4, 6, "it holds note, vel");
+  fails(h + "kick x...\n", 4, 1, "'lane kick x...x...'");
+  fails(h + "// hi\n", 4, 1, "comments start with '#'");
+  fails("\xEF\xBB\xBFtrack a note\n", 1, 1, "byte order mark");
+  fails("tempo 120\n", 1, 1, "the patch's clock sets it");
+  fails(h + "order\n", 4, 1, "order needs entries");
+  fails(h + "order p *4\n", 4, 9, "pattern name is missing");
+  fails(h + "order p+\n", 4, 9, "pattern name is missing");
+  fails(h + "order p x4\n", 4, 9, "a repeat is 'name*4'");
+  fails(h + "order p, p\n", 4, 7, "not commas");
+  fails(h + "order p-5\n", 4, 7, "write 'p^-5'");
+  fails(h + "order |: p :|\n", 4, 12, "goes back to '|:'");
+  fails(h + "order p%2:*4\n", 4, 11, "needs the pattern to play instead");
+}
+
+TEST_CASE("trk: a MIDI number in a note field is warned about, once a track") {
+  const auto r = parse_trk("track a note cva\npattern p 4\n0 | 60 60\n1 | 48\norder p\n");
+  REQUIRE(r.ok());
+  REQUIRE(r.warnings.size() == 1);
+  CHECK(r.warnings[0].line == 3);
+  CHECK(r.warnings[0].msg.find("not a MIDI note") != std::string::npos);
+  CHECK(parse_trk("track a note cva\npattern p 4\n0 | -5 60\norder p\n").warnings.empty());
 }

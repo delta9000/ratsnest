@@ -276,3 +276,20 @@ TEST_CASE("a song read by two trackers warns, and errs, once") {
   CHECK(twice("track a note\npattern p 4\npattern q 4\norder p\n") == 1);
   CHECK(twice("track a note\npattern p 4\norder z\n") == 10);
 }
+
+TEST_CASE("a song's value column that no cable reads is warned about") {
+  const auto unread = [](const std::string& cables) {
+    auto p = dsl::parse("a = tracker { file: \"s.trk\" }\nb = tracker { file: \"s.trk\" }\nm = vca {}\n" + cables);
+    std::vector<std::string> files;
+    Diags errors, warnings;
+    graph::embed_tracker_files(p.ast, ".", [&](const std::string&, std::string& out) {
+      return out = "track k note\ntrack s note vel cva\ntrack t note from s\npattern p 1\norder p\n", true; }, files, errors, warnings);
+    CHECK(errors.empty());
+    return warnings;
+  };
+  const Diags w = unread("a.s.gate -> m.in\n");  // `t` reads s.cva
+  REQUIRE(w.size() == 1);
+  CHECK(w[0].line == 2);
+  CHECK(w[0].msg.find("track 's' has a vel field that the patch never reads") != std::string::npos);
+  for (const char* read : {"a.s.vel -> m.in\n", "b.vel2 -> m.in\n", "a.vel -> m.in\n"}) CHECK(unread(read).empty());
+}
