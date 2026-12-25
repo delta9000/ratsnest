@@ -93,14 +93,21 @@ example.onchange = () => {
   report('Ready to compile');
 };
 
+function clock(t) {
+  return Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+}
+
 function draw() {
   const ctx = wave.getContext('2d');
   const w = wave.width = Math.round(wave.clientWidth * devicePixelRatio);
   const h = wave.height = Math.round(wave.clientHeight * devicePixelRatio);
   const t = audio.currentTime || 0;
-  el('counter').textContent = Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+  el('counter').textContent = clock(t);
   wave.setAttribute('aria-valuenow', Math.floor(t));
   wave.setAttribute('aria-valuemax', renderedSeconds);
+  wave.setAttribute('aria-valuetext', samples ? clock(t) + ' of ' + clock(renderedSeconds) : 'Nothing compiled yet');
+  wave.setAttribute('aria-disabled', String(!samples));
+  wave.tabIndex = samples ? 0 : -1;
   if (!samples) {
     ctx.fillStyle = '#cbcbbf';
     ctx.fillRect(0, h/2, w, 1);
@@ -119,9 +126,12 @@ function draw() {
 window.onresize = audio.ontimeupdate = audio.onloadedmetadata = draw;
 wave.onclick = e => { if (samples) audio.currentTime = e.offsetX / wave.clientWidth * renderedSeconds; };
 wave.onkeydown = e => {
-  if (!samples || !['ArrowLeft','ArrowRight'].includes(e.key)) return;
+  const t = audio.currentTime;
+  const to = {ArrowLeft:t-1, ArrowDown:t-1, ArrowRight:t+1, ArrowUp:t+1,
+              PageDown:t-10, PageUp:t+10, Home:0, End:renderedSeconds}[e.key];
+  if (!samples || to === undefined) return;
   e.preventDefault();
-  audio.currentTime += e.key === 'ArrowLeft' ? -1 : 1;
+  audio.currentTime = Math.max(0, Math.min(renderedSeconds, to));
 };
 play.onclick = () => audio.paused ? audio.play().catch(e => report(e.message, true)) : audio.pause();
 // load() can discard a queued pause event when replacing a render.
@@ -201,7 +211,7 @@ function run(lint) {
     stop();
     report(message, true);
   }
-  job.onerror = event => failure(event.message || 'Compiler unavailable. Try compiling again.');
+  job.onerror = () => failure('Could not load the compiler. Check your connection and compile again.');
   job.onmessageerror = () => failure('Could not read the compiler response.');
   job.onmessage = ({data}) => {
     if (job !== worker) return;
@@ -209,10 +219,12 @@ function run(lint) {
     stop();
     showIssues(data.issues || []);
     if (issues.length) {
-      report(issues.length + (issues.length === 1 ? ' error' : ' errors') + ' · select a location to edit', true);
+      report(issues.length + (issues.length === 1 ? ' error' : ' errors') +
+        (issues.some(d => d.text !== undefined) ? ' · select a location to edit' : ''), true);
       return;
     }
-    if (lint) return report('Checked · ready to compile');
+    if (lint) return seconds.validity.valid ? report('Checked · ready to compile')
+      : report('Choose a duration from 1 to 90 whole seconds.', true);
     clearAudio();
     renderedSeconds = duration;
     samples = new Float32Array(data.wav.buffer, 44);
@@ -227,7 +239,10 @@ function run(lint) {
   job.postMessage({files:current.files, seconds:duration});
 }
 compile.onclick = () => {
-  if (worker && compile.textContent === 'Cancel') return stop();
+  if (worker && compile.textContent === 'Cancel') {
+    stop();
+    return report('Cancelled');
+  }
   if (seconds.reportValidity()) run(false);
 };
 code.onkeydown = e => {
@@ -236,9 +251,12 @@ code.onkeydown = e => {
     compile.click();
   }
 };
+draw();
 fetch('examples.json').then(r => r.json()).then(data => {
   programs = data;
   for (const {title} of programs) example.add(new Option(title));
   example.onchange();
-  code.disabled = seconds.disabled = compile.disabled = false;
-}).catch(() => report('Could not load the examples. Serve the site over HTTP.', true));
+  code.disabled = example.disabled = seconds.disabled = compile.disabled = false;
+}).catch(() => report(location.protocol === 'file:'
+  ? 'Could not load the examples. Serve the site over HTTP.'
+  : 'Could not load the examples. Check your connection and reload.', true));
