@@ -3,7 +3,7 @@
 # wide, glassy top.
 #
 #   amp = sub { file: "lib/clean-amp.sub" }
-#   cab = sub { file: "lib/cab-4x12.sub" }
+#   cab = sub { file: "lib/cab-4x10.sub" }
 #   gtr -> amp.in
 #   amp -> cab.in
 #
@@ -51,6 +51,6 @@ demo.pick = vca { gain: 0 }
 demo.str -> demo.pick.in : 0.35
 demo.riff.vel -> demo.pick.cv
 demo.pick -> in
-demo.cab = sub { file: "cab-4x12.sub" }
+demo.cab = sub { file: "cab-4x10.sub" }
 main -> demo.cab.in
 demo.cab -> demo.out.in : 0.35
