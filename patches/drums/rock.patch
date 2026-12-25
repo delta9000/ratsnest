@@ -1,0 +1,55 @@
+# rock -- a rock kit played by the learned drums: ghost notes, a snare roll
+# from soft to loud, double kicks and a fill, all from one `drum` per drum.
+clk = clock { bpm: 560 }   # sixteenths at 140 BPM
+trk = tracker { file: "rock.trk" }
+clk -> trk.clock
+
+kick = drum { kind: kick }
+trk.kick.gate -> kick.gate
+trk.kick.vel -> kick.vel
+
+snare = drum { kind: snare }
+trk.snare.gate -> snare.gate
+trk.snare.vel -> snare.vel
+
+# one hat for every opening: a closed stroke stops an open one, as pedals do
+hat = drum { kind: hat }
+trk.hat.gate -> hat.gate
+trk.hat.vel -> hat.vel
+trk.hat.cva -> hat.open : 0.0286   # the lane's 0..z is 0..35
+
+ride = drum { kind: ride }
+trk.ride.gate -> ride.gate
+trk.ride.vel -> ride.vel
+trk.ride.cva -> ride.stroke
+
+tom1 = drum { kind: tom }
+trk.tom1.gate -> tom1.gate
+trk.tom1.vel -> tom1.vel
+tom2 = drum { kind: floor }
+trk.tom2.gate -> tom2.gate
+trk.tom2.vel -> tom2.vel
+
+crash = drum { kind: crash }
+trk.crash.gate -> crash.gate
+trk.crash.vel -> crash.vel
+
+# seen from the drum stool; the drums are all recorded close, so the metal
+# comes down to where it sits in a room
+kit = mix { levels: [0.5, 0.6, 0.2, 0.5, 0.5, 0.35, 0.8], pans: [0, 0.05, -0.4, -0.25, 0.4, 0.4, -0.35] }
+kick -> kit.in1
+snare -> kit.in2
+hat -> kit.in3
+tom1 -> kit.in4
+tom2 -> kit.in5
+ride -> kit.in6
+crash -> kit.in7
+
+room = reverb { model: hall, size: 0.4, decay: 0.4, mix: 0.18, predelay: 0.01s }
+kit.out_l -> room.in_l
+kit.out_r -> room.in_r
+bus = limiter { threshold: -1 }
+room.out_l -> bus.in_l : 2.4
+room.out_r -> bus.in_r : 2.4
+bus.out_l -> out.left
+bus.out_r -> out.right

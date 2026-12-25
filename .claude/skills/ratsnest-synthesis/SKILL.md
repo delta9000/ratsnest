@@ -1,6 +1,6 @@
 ---
 name: ratsnest-synthesis
-description: Use when designing a specific sound in ratsnest — a bass, lead, pad, drone, bell, pluck, drum, hi-hat, texture, noise bed, effect chain, or a real instrument (guitar, piano, upright bass) — or when a voice sounds thin, dull, harsh, static, or nothing like the reference.
+description: Use when designing a specific sound in ratsnest — a bass, lead, pad, drone, bell, pluck, drum, hi-hat, texture, noise bed, effect chain, or a real instrument (guitar, piano, upright bass, drum kit) — or when a voice sounds thin, dull, harsh, static, or nothing like the reference.
 ---
 
 # Synthesis techniques
