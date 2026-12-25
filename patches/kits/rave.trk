@@ -8,7 +8,7 @@ track perc note vel len 1                   # 6
 track bass note vel from root               # 7
 track lead note vel                         # 8
 track c1 note vel cva cvb cvd from harm      # 9 warehouse-piano
-track c2 note vel cva cvb cvd from harm      # 10 hoover
+track c2 note vel cva cvb cvd from harm      # 10 swoop
 track c3 note vel cva cvb cvd from harm      # 11 orchestra-hit
 track c4 note vel cva cvb cvd from harm      # 12 alarm-organ
 
@@ -83,7 +83,7 @@ pattern c1 16 c1
 06 | t:2 .95
 10 | t:2 .9
 12 | t:3 .85
-# hoover
+# swoop
 pattern c2 16 c2
 00 | t:5 1
 06 | t:2 .85

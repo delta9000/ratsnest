@@ -885,7 +885,7 @@ Grains of a piano chord, blurred into a slow glitter an octave deep.
 
 In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
 
-## `lib/chords/hoover.sub`
+## `lib/chords/swoop.sub`
 
 Stacked pulse-width saws an octave apart that swoop into the chord.
 
@@ -1047,7 +1047,7 @@ A choir that barely sings: more air than tone, very slow to arrive.
 
 In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.1).
 
-## `lib/chords/ambient/ebow.sub`
+## `lib/chords/ambient/endless-guitar.sub`
 
 Strings kept ringing by a soft continuous drive, through chorus and a huge hall.
 
@@ -1059,7 +1059,7 @@ A hard bright piano squashed flat, for hands-in-the-air stabs.
 
 In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
 
-## `lib/chords/rave/hoover.sub`
+## `lib/chords/rave/swoop.sub`
 
 Stacked pulse-width saws an octave apart that swoop into the chord.
 

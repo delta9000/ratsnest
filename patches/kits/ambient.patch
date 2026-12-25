@@ -111,7 +111,7 @@ pump -> c3_s.duck
 c3_s.l -> lim.in_l
 c3_s.r -> lim.in_r
 
-c4 = sub { file: "../lib/chords/ambient/ebow.sub" }
+c4 = sub { file: "../lib/chords/ambient/endless-guitar.sub" }
 song.voct12 -> c4.p1
 song.cva12 -> c4.p2
 song.cvb12 -> c4.p3

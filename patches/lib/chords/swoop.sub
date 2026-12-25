@@ -1,4 +1,4 @@
-# hoover.sub -- chord carrier: stacked pulse-width saws an octave apart that
+# swoop.sub -- chord carrier: stacked pulse-width saws an octave apart that
 # swoop into the chord.
 #
 # Cable `p1`..`p4` (v/oct), `gate` and `vel`; take `l` and `r`. Every sub in

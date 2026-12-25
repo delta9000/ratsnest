@@ -10,7 +10,7 @@ track lead note vel                         # 8
 track c1 note vel cva cvb cvd from harm      # 9 frozen-piano
 track c2 note vel cva cvb cvd from harm      # 10 halo
 track c3 note vel cva cvb cvd from harm      # 11 breath
-track c4 note vel cva cvb cvd from harm      # 12 ebow
+track c4 note vel cva cvb cvd from harm      # 12 endless-guitar
 
 pattern chords 4x16 harm root
 1:00 | Fs3 A3 Cs4 E4 | D2
@@ -46,7 +46,7 @@ pattern c2 16 c2
 # breath
 pattern c3 16 c3
 00 | t:15 .8
-# ebow
+# endless-guitar
 pattern c4 16 c4
 00 | t:15 .85
 

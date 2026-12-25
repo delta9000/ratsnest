@@ -1,5 +1,5 @@
-# hoover.sub -- rave chord sound: stacked pulse-width saws an octave apart
-# that swoop into the chord.
+# swoop.sub -- rave chord sound: stacked pulse-width saws an octave apart that
+# swoop into the chord.
 #
 # Same ports as every sub in lib/chords/: `p1`..`p4` (v/oct), `gate` and `vel`
 # in, `l` and `r` out. In use: patches/kits/rave.patch.

@@ -89,7 +89,7 @@ pump -> c1_s.duck
 c1_s.l -> lim.in_l
 c1_s.r -> lim.in_r
 
-c2 = sub { file: "../lib/chords/rave/hoover.sub" }
+c2 = sub { file: "../lib/chords/rave/swoop.sub" }
 song.voct10 -> c2.p1
 song.cva10 -> c2.p2
 song.cvb10 -> c2.p3

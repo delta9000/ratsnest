@@ -1,5 +1,5 @@
-# ebow.sub -- ambient chord sound: strings kept ringing by a soft continuous
-# drive, through chorus and a huge hall.
+# endless-guitar.sub -- ambient chord sound: strings kept ringing by a soft
+# continuous drive, through chorus and a huge hall.
 #
 # Same ports as every sub in lib/chords/: `p1`..`p4` (v/oct), `gate` and `vel`
 # in, `l` and `r` out. In use: patches/kits/ambient.patch.
