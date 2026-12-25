@@ -1,0 +1,54 @@
+# cab-4x12-vintage.sub -- a classic-rock closed 4x12 cabinet, close-miked. Mono
+# in, mono out, last in the chain after the amp.
+#
+#   cab = sub { file: "lib/cab-4x12-vintage.sub" }
+#   amp -> cab.in
+#   cab -> gtr_s.in
+#
+# Next to `cab-4x12.sub`, which is a modern metal cabinet: less thump, no big
+# bite at 4 kHz, more midrange. The natural partner of `crunch-amp.sub`.
+#
+# Fitted to the average of three closed 4x12s of one family, with a small
+# dynamic mic close to the grille (docs/attribution.md). The fit is 1.0 dB rms
+# from 60 Hz to 6 kHz. It is linear: no speaker breakup, no room. For another
+# mic, add `mic-ribbon.sub`, `mic-condenser.sub` or `mic-warm.sub` after it.
+#
+# Params, in dB around the real cabinet, as in `cab-4x12.sub`:
+#   thump   the 85 Hz resonance
+#   edge    the 4.1 kHz bite
+
+thump = param { default: 0 }
+edge  = param { default: 0 }
+
+in   = input {}
+main = output {}
+
+cone = eq { hp_freq: 86hz, lp_freq: 3.59khz,
+            mid1_freq: 85hz, mid1_gain: -10.5, mid1_q: 1.25,
+            mid2_freq: 4082hz, mid2_gain: 3.0, mid2_q: 2.50 }
+box = eq { hp_freq: 86hz, lp_freq: 11.1khz,
+           mid1_freq: 110hz, mid1_gain: 11.9, mid1_q: 1.30,
+           mid2_freq: 547hz, mid2_gain: -4.7, mid2_q: 6.00 }
+breakup = eq { lp_freq: 11.1khz,
+               mid1_freq: 1176hz, mid1_gain: -3.8, mid1_q: 1.11,
+               mid2_freq: 7900hz, mid2_gain: -12.6, mid2_q: 6.00 }
+thump -> cone.mid1_gain
+edge  -> cone.mid2_gain
+
+in -> cone.in_l
+cone.out_l -> box.in_l
+box.out_l -> breakup.in_l
+breakup.out_l -> main.in : 1.06
+
+# Audition: a riff through its partner amp.
+# `mise run play -- patches/lib/cab-4x12-vintage.sub`
+demo.clk = clock { bpm: 300 }
+demo.riff = stepseq { steps: [A2v, A2v, C3v, A2v, D3v, C3v, A2v, G2v] }
+demo.clk -> demo.riff.clock
+demo.gtr = guitar { strings: electric, vel: 0.7 }
+demo.riff.cv -> demo.gtr.voct
+demo.riff.gate -> demo.gtr.gate
+demo.amp = sub { file: "crunch-amp.sub" }
+demo.gtr -> demo.amp.in
+demo.amp -> in
+main -> demo.out.in : 0.4

@@ -1,0 +1,41 @@
+# mic-ribbon.sub -- swaps the mic on a cabinet for a ribbon mic. Mono in, mono
+# out, after any `cab-*.sub`.
+#
+#   mic = sub { file: "lib/mic-ribbon.sub" }
+#   cab -> mic.in
+#   mic -> gtr_s.in
+#
+# The cabinets are fitted with a small dynamic mic, the usual one on a guitar
+# amp. Next to it a ribbon mic is fuller below 100 Hz and falls away above 3 kHz: 4 dB
+# down at 5 kHz, 14 at 10. It takes the fizz off a high-gain guitar.
+# For two mics on one cabinet, mix the cabinet with this at half level each.
+#
+# It is the average difference between the two mics on the same 21 cabinets,
+# within 0.6 dB from 60 Hz to 6 kHz (docs/attribution.md). On any one cabinet the
+# real difference strays 1 to 2 dB from that.
+
+in   = input {}
+main = output {}
+
+body = eq { mid1_freq: 443hz, mid1_gain: -7.1, mid1_q: 0.78,
+            mid2_freq: 1213hz, mid2_gain: -8.0, mid2_q: 1.01 }
+air = eq { mid1_freq: 167hz, mid1_gain: -7.9, mid1_q: 1.20,
+           mid2_freq: 9500hz, mid2_gain: -19.2, mid2_q: 0.40 }
+in -> body.in_l
+body.out_l -> air.in_l
+air.out_l -> main.in : 2.86
+
+# Audition: a high-gain riff through the 4x12.
+# `mise run play -- patches/lib/mic-ribbon.sub`
+demo.clk = clock { bpm: 300 }
+demo.riff = stepseq { steps: [E2v, E2v, G2v, E2v, E2v, A2v, Bb2v, G2v] }
+demo.clk -> demo.riff.clock
+demo.gtr = guitar { strings: electric, vel: 0.7 }
+demo.riff.cv -> demo.gtr.voct
+demo.riff.gate -> demo.gtr.gate
+demo.amp = sub { file: "metal-amp.sub" }
+demo.gtr -> demo.amp.in
+demo.cab = sub { file: "cab-4x12.sub" }
+demo.amp -> demo.cab.in
+demo.cab -> in
+main -> demo.out.in : 0.4

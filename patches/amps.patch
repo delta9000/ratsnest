@@ -1,6 +1,7 @@
 # One guitar, three amps in turn: clean, chime, crunch. Each gets the same
 # phrase picked softly, then hard, which is what tells them apart. All three are
-# the amp kit wired differently; open the .sub files to see how.
+# the amp kit wired differently, each into the cabinet that suits it; open the
+# .sub files to see how.
 clk = clock { bpm: 440 }
 notes = stepseq { steps: [E2v, B2v, E3v, G3v, A2v, E3v, A3v, D4v],
                   vels: [.3, .3, .3, .3, .3, .3, .3, .3, 1, 1, 1, 1, 1, 1, 1, 1] }
@@ -35,8 +36,12 @@ turn1.cv -> hear1.cv
 turn2.cv -> hear2.cv
 turn3.cv -> hear3.cv
 
-cab = sub { file: "lib/cab-4x12.sub" }
-hear1 -> cab.in
-hear2 -> cab.in
-hear3 -> cab.in
-cab -> out.in : 0.5
+cab1 = sub { file: "lib/cab-4x10.sub" }
+cab2 = sub { file: "lib/cab-2x12.sub" }
+cab3 = sub { file: "lib/cab-4x12-vintage.sub" }
+hear1 -> cab1.in
+hear2 -> cab2.in
+hear3 -> cab3.in
+cab1 -> out.in : 0.4
+cab2 -> out.in : 0.4
+cab3 -> out.in : 0.4

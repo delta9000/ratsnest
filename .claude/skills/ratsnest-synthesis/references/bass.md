@@ -7,7 +7,8 @@ boom glides, reese, neuro growls, dub weight. If you just need a root note
 under a pad, that's a sine and an `adsr` — skip to "Sub" below and stop.
 
 Shipped voices first (interfaces: `lib-voices.md`). A warm, round bass is
-`lib/synth-voice.sub` with its bass params; a plucked double bass is
+`lib/synth-voice.sub` with its bass params; an electric bass, fingered or picked,
+is the `bass` module (`physical.md`); a plucked double bass is
 `lib/upright-bass.sub`; a reese over a sine sub that never moves is
 `lib/reese.sub`.
 

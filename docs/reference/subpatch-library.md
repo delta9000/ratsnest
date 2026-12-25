@@ -29,10 +29,9 @@ a soft accent drops: the output gain is 1 − dyn × (1 − accent), so the defa
 
 On most of them the accent also sets how bright the strike is, which moves the
 level too. From accent 0 to 1 at the default `dyn`, the peak rises 6 dB on
-`clap`, `hat_model` and `brush`, 10 to 14 dB on `kick`, `hat`, `crash` and
-`ride`, and 4 to 5 dB on `snare` and `tom`. On `rim` it *falls* 5 dB: a soft
-accent is the louder one. Set `dyn: 1` on `rim`, `snare` and `tom` when a
-pattern relies on ghost notes.
+`clap`, `hat_model`, `brush` and `rim`, 10 to 14 dB on `kick`, `hat`, `crash`
+and `ride`, and 4 to 5 dB on `snare` and `tom`. Set `dyn: 1` on `rim`, `snare`
+and `tom` when a pattern relies on ghost notes.
 
 ## `lib/bass.sub`
 
@@ -49,6 +48,51 @@ FM bass voice with low-pass filter and mid-hump overdrive. 2-op FM (dual) into a
 | `decay` | `0.22s` | envelope decay |
 
 
+## `lib/cab-1x12.sub`
+
+a small open-back combo with one 12-inch speaker: no thump, a bark around 2.5 kHz, little above 5 kHz. For clean and edge-of-breakup parts. Fitted to a real one with a close dynamic mic, at the same loudness as `cab-4x12.sub`. Linear.
+
+**Inputs:** `in`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `thump` | `0` | dB around the real cabinet's low resonance (121 Hz) |
+| `edge` | `0` | dB around its bite (2.6 kHz) |
+
+
+## `lib/cab-2x12.sub`
+
+an open-back combo with two 12-inch speakers: thin below 200 Hz, a broad lift from 2 to 5 kHz. The partner of `chime-amp.sub`. Fitted to a real one with a close dynamic mic, at the same loudness as `cab-4x12.sub`. Linear.
+
+**Inputs:** `in`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `thump` | `0` | dB around the real cabinet's low resonance (92 Hz) |
+| `edge` | `0` | dB around its bite (3.8 kHz) |
+
+
+## `lib/cab-4x10.sub`
+
+an open-back combo with four 10-inch speakers: light lows, a dip around 1.6 kHz, sparkle up to 5 kHz. The partner of `clean-amp.sub`. Fitted to a real one with a close dynamic mic, at the same loudness as `cab-4x12.sub`. Linear.
+
+**Inputs:** `in`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `thump` | `0` | dB around the real cabinet's low resonance (106 Hz) |
+| `edge` | `0` | dB around its bite (2.9 kHz) |
+
+
 ## `lib/cab-4x12.sub`
 
 a miked guitar cabinet fitted to a real one, for metal and anything that needs weight and bite. 10 dB of thump at 100 to 200 Hz, a 9 dB peak at 3 to 5 kHz and a cliff above 6 kHz: heavier and brighter than `cabinet.sub`, which is drawn from data sheets. Goes last, after the amp. Linear: no speaker breakup, no room.
@@ -62,6 +106,36 @@ a miked guitar cabinet fitted to a real one, for metal and anything that needs w
 |---|---|---|
 | `thump` | `0` | dB around the real cabinet's 100 Hz resonance; -4 for tight, down-tuned riffs |
 | `edge` | `0` | dB around its 3.3 kHz bite; -4 is duller, like a mic moved off center |
+
+
+## `lib/cab-4x12-vintage.sub`
+
+a classic-rock closed 4x12, the average of three: less thump and bite than `cab-4x12.sub`, more midrange. The partner of `crunch-amp.sub`. Fitted to a real one with a close dynamic mic, at the same loudness as `cab-4x12.sub`. Linear.
+
+**Inputs:** `in`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `thump` | `0` | dB around the real cabinet's low resonance (110 Hz) |
+| `edge` | `0` | dB around its bite (4.1 kHz) |
+
+
+## `lib/cab-8x10.sub`
+
+a bass cabinet with eight 10-inch speakers: 10 dB up around 100 Hz, falling from 200 Hz on. Fitted to a real one with a close dynamic mic, at the same loudness as `cab-4x12.sub`. Linear.
+
+**Inputs:** `in`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `thump` | `0` | dB around the real cabinet's low resonance (98 Hz) |
+| `edge` | `0` | dB around its bite (4.2 kHz) |
 
 
 ## `lib/cabinet.sub`
@@ -84,7 +158,7 @@ a closed 4x12 guitar cabinet and close mic as a filter, for after distortion (`o
 
 ## `lib/chime-amp.sub`
 
-a chiming British combo at the edge of breakup, tuned against a real one: soft picking is nearly clean, hard picking barks and compresses. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS.
+a chiming British combo at the edge of breakup, tuned against a real one: soft picking is nearly clean, hard picking barks and compresses. No cabinet, so follow it with `cab-2x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS.
 
 **Inputs:** `in`
 
@@ -105,7 +179,7 @@ a chiming British combo at the edge of breakup, tuned against a real one: soft p
 
 ## `lib/clean-amp.sub`
 
-a clean American combo with a wide, glassy top, tuned against a real one. It stays clean however hard you play. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS.
+a clean American combo with a wide, glassy top, tuned against a real one. It stays clean however hard you play. No cabinet, so follow it with `cab-4x10.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS.
 
 **Inputs:** `in`
 
@@ -143,7 +217,7 @@ master-chain.sub preset for club loudness (about -8 to -7 LUFS on a full techno 
 
 ## `lib/crunch-amp.sub`
 
-a classic-rock crunch head, tuned against a real one: hard picking grinds, soft picking cleans it up. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS.
+a classic-rock crunch head, tuned against a real one: hard picking grinds, soft picking cleans it up. No cabinet, so follow it with `cab-4x12-vintage.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS.
 
 **Inputs:** `in`
 
@@ -296,6 +370,48 @@ a high-gain tube head, tuned against a real one on its lead channel: four `tube`
 | `depth` | `0.43` | power amp lows, 0..1 |
 | `master` | `0` | dB into the power amp: more is squashier |
 | `sag` | `0.23` | supply sag, 0..1 |
+
+
+## `lib/mic-condenser.sub`
+
+swaps the cabinet's mic for a large-diaphragm condenser: 4 dB leaner around 100 Hz, 2 dB fuller from 400 Hz to 2.5 kHz. Goes after any `cab-*.sub`; for two mics, mix the cabinet and this at half level each. It is the average difference over 21 cabinets, so a given cabinet strays 1 to 2 dB from it.
+
+**Inputs:** `in`
+
+**Outputs:** `main`
+
+
+## `lib/mic-position.sub`
+
+moves the mic on a cabinet, in inches. Goes after any `cab-*.sub`. Sliding it toward the edge of the speaker is the main tone control on a miked amp: at 4 inches the lows are up 4 dB, 4 kHz is down 7 and 6.3 kHz down 15. Pulling it back does much less. Fitted to a closed 4x12 measured on a grid: within 0.7 dB up to 2.5 inches and 1.4 dB at 4.
+
+**Inputs:** `in`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `slide` | `0` | inches toward the speaker's edge, from the cabinet's own mic spot; measured over 4 inches, negative goes inward |
+| `back` | `0` | inches away from the grille, measured up to 6 |
+
+
+## `lib/mic-ribbon.sub`
+
+swaps the cabinet's mic for a ribbon: fuller below 100 Hz, 4 dB down at 5 kHz and 14 at 10. Takes the fizz off high gain. Goes after any `cab-*.sub`; for two mics, mix the cabinet and this at half level each. It is the average difference over 21 cabinets, so a given cabinet strays 1 to 2 dB from it.
+
+**Inputs:** `in`
+
+**Outputs:** `main`
+
+
+## `lib/mic-warm.sub`
+
+swaps the cabinet's mic for a big dynamic: 4 dB fuller below 80 Hz, 4 dB up at 2.5 kHz, softer above 4 kHz. Goes after any `cab-*.sub`; for two mics, mix the cabinet and this at half level each. It is the average difference over 21 cabinets, so a given cabinet strays 1 to 2 dB from it.
+
+**Inputs:** `in`
+
+**Outputs:** `main`
 
 
 ## `lib/poly-pad.sub`
