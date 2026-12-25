@@ -8,8 +8,9 @@ missing here or from the palette below.
 Read [Patch syntax](patch-syntax.md) first for the signal conventions and the
 grammar; `voice`, `sub`, `subdef`, `param`, `input` and `output` are
 described there, since they exist only at compile time. For the exact
-machine-readable interface of any module, run `ratsnest describe <type>`
-([CLI](cli.md)).
+machine-readable interface of any module, run `ratsnest describe <type>`; for
+its section of this page alone, `ratsnest describe <type> --doc`
+([CLI](cli.md#describe)).
 
 An input named here without a default reads 0 when unpatched. Config `seed`
 defaults to 1; what it does on reload and in a voice group is in
@@ -19,7 +20,7 @@ defaults to 1; what it does on reload and in a voice group is in
 
 | Area | Modules |
 |---|---|
-| Sources | `vco`, `additive`, `talbot`, `lfo`, `noise`, `dust`, `random`, `sampler`, `modal`, `string`, `piano`, `guitar`, `fm` |
+| Sources | `vco`, `additive`, `talbot`, `lfo`, `noise`, `dust`, `random`, `sampler`, `modal`, `string`, `piano`, `guitar`, `bass`, `cello`, `drum`, `fm` |
 | Tone/dynamics | `vca`, `adsr`, `func`, `lpg`, `svf`, `ladder`, `fold`, `drive`, `overdrive`, `tube`, `tonestack`, `poweramp`, `crush` |
 | Routing | `math`, `xfade`, `mix`, `logic`, `switch`, `sh`, `quant`, `retune`, `follow` |
 | Sequencing | `transport`, `scene`, `phrase`, `clock`, `div`, `euclid`, `bern`, `turing`, `stepseq`, `tracker`, `tempo`, `alloc`, `chord`, `midi` |
@@ -41,7 +42,8 @@ advanced to shows for that sample or two.
 
 `vca { gain: 1, response: lin }` — inputs `in` 0, `cv` 0, `gain` 1;
 output `out`. Gain is `clamp(gain + cv, 0, 8)`, squared for `response: exp`.
-Typical use: `env -> amp.cv` with base gain zero.
+Typical use: `env -> amp.cv` with `gain: 0`; without it the vca never closes, and
+`check` warns.
 
 ## `out`
 
@@ -1176,8 +1178,7 @@ clicks. Config `play`: `trig` plays on whatever `trig` does after its rise;
 `gate` sounds only while `trig` is high and fades out over the same 5 ms when it
 falls (no `eos`), waits for its first gate instead of playing at load, and with
 `loop: on` gives a held loop that stops. Quote the WAV path. Relative paths start in the directory of the
-declaring patch or subpatch. If the file is absent there, existing paths from
-the working directory still work. Absolute paths work directly. A missing,
+declaring patch or subpatch, wherever the command runs. Absolute paths work directly. A missing,
 empty or unreadable WAV reports its path and produces silence. Reads PCM 16/24/32-bit and 32-bit float WAVs.
 
 **Chopping.** `start` is read on each `trig` and says where to begin. With
@@ -1520,6 +1521,162 @@ trk.s1.gate -> g1.gate
 trk.s1.voct -> g1.voct
 trk.s1.vel -> g1.vel
 g1 -> out.in
+```
+
+## `bass`
+
+`bass { seed: 1 }` — one string of an electric bass, learned from recordings
+that mix its direct signal with a miked amp, so it needs no amp after it. It
+runs on the engine of [`guitar`](#guitar). Inputs `gate` (rising edge = pluck;
+falling = the finger damps the string), `voct` (A3 = 0; open strings run from
+E1 at -2.417 to G2 at -1.167), `vel` 0 (`0..1`; **base 0, so cable velocity
+in**, or write `vel: 0.6`), `string` 0 (`1` = G to `4` = low E, `0` = whichever
+plays the note lowest on the neck), `decay` 1 (ring time multiplier,
+`0.05..8`), `body` 1 (the low thump of the pluck, `0..4`), `noise` 1 (the short
+knock above it, `0..4`), `release` 0.12 s (how long a damped note takes to fall 60 dB), `mute`
+0 (`0..1`: a palm resting on the strings at the bridge), the fretting hand
+`bend` 0 (semitones, `-12..24`), `vibrato` 0 (cents, `0..400`) and `glide`
+0.45 s (how long a bend takes), and two of its own: `pick` 0 (`0` = fingers,
+`1` = a pick) and `tone` 1 (the knob on the bass: `1` = open, `0` = rolled
+off). Output `out`.
+
+- `vel`, `string`, `decay`, `body`, `noise`, `mute`, `pick` and `tone` are read
+  at the pluck, so each note can have its own.
+- `pick` and `tone` were recorded at their two ends. The settings between are
+  the network's own guess. `tone` takes away what is above 1 kHz.
+- The bass itself was recorded at one level per note. How `vel` changes a note
+  is measured on two other basses: a harder pluck gains 2 dB a doubling at the
+  bottom and far more above 500 Hz. So a soft note is dark rather than quiet;
+  cable a `vca` after the bass for a fade.
+- `mute` makes each partial die faster, in proportion to its frequency. 0.4 is
+  lightly damped strings, 1 a full palm mute.
+- The recordings cover the open strings to the 12th fret. Pitches outside that
+  sound, with the timbre of the nearest fret.
+- Slurs, bends and vibrato work as they do on `guitar`. Their pace and shape
+  were measured on a guitar.
+- For chords, or to choose the fingering, give each string its own `bass` and
+  its own track (`patches/bass/last-ferry.patch`, a solo). One `bass` is enough
+  for a line.
+- To slide between notes, put a `func { slew: time }` in the `voct` cable and
+  open it with the tracker's `slide`, so that only slurs take time to arrive
+  (`patches/bass/loading-dock.patch`, fingers and then a pick).
+- No two plucks are identical. `seed` picks the instrument's own unevenness
+  from fret to fret and the order of the variation; a render repeats exactly.
+
+It costs what a `guitar` costs: a note gets cheaper as its high partials die,
+and is free once it is silent.
+[Attribution](../attribution.md) lists the recordings.
+
+```text
+trk = tracker { file: "tune.trk" }
+b = bass { tone: 0.6 }
+trk.bass.gate -> b.gate
+trk.bass.voct -> b.voct
+trk.bass.vel -> b.vel
+b -> out.in
+```
+
+## `cello`
+
+`cello { seed: 1 }` — a bowed cello, one voice, learned from recordings. It
+holds for as long as the gate does, and `vel` and `voct` keep shaping it while
+it sounds. Inputs `gate` (rising edge = the bow bites; falling = it lifts),
+`voct` (A3 = 0; open strings C2 G2 D3 A3 are -1.75, -1.167, -0.583 and 0),
+`vel` 0 (`0..1`, how hard the bow plays **right now**; **base 0, so cable
+velocity in**, or write `vel: 0.6`), `string` 0 (`1` = A to `4` = C, `0` =
+whichever plays the note nearest the nut), `vibrato` 0 (cents
+either way, `0..400`, at about 5.4 Hz, easing in after the bow bites; 15 is
+gentle, 30 is wide), `pressure` 0
+(`-2..1`: a light, veiled bow to a hard, bright one), `noise` 1 (bow noise,
+`0..8`), `attack` 0.12 s (about how long a medium stroke takes to speak; harder
+strokes are quicker) and `release` 1 (a multiplier on the ring after the bow
+lifts, `0.02..50`). Output `out`.
+
+Every 192 samples (4 ms at 48 kHz) a small neural network turns string, pitch and `vel` into the
+level of up to 160 harmonics and 20 bands of noise. Between those moments the
+levels glide. Nothing neural runs per sample.
+
+- **Swells:** ramp `vel` under a held gate (`.4>` in a tracker). The tone
+  brightens as it grows, as recorded. 0.25, 0.6 and 1 are the recordings' pp,
+  mf and ff, 16 dB from softest to loudest; below 0.12 the note fades to silence.
+- **Slurs:** a jump of more than half a semitone under a held gate (`~E4`)
+  moves the finger while the bow keeps going. A new gate is a new bow stroke.
+- **Vibrato and slides** work through `voct` too. Each harmonic changes level
+  as it crosses the body's narrow peaks, which is most of what makes a vibrato
+  sound like wood and not like a pitch wheel.
+- `pressure` follows a law measured on a string bowed by a robot arm; the
+  recordings themselves only vary in loudness.
+- It is dry, with no room at all. Put a `reverb` after it
+  (`patches/cello/tideline.patch`).
+- `seed` picks the variation from stroke to stroke; a render repeats exactly.
+
+A hard note peaks near -3 dBFS. A sounding voice costs 0.3% (high) to 1% (low
+C) of a core, a silent one nothing. Vibrato, slurs and short attacks are
+written by hand: the recordings are single, slow, steady notes.
+[Attribution](../attribution.md) lists the sources; `tools/train_cello.py`
+rebuilds the weights.
+
+```text
+vc = cello { vibrato: 18 }
+trk.line.gate -> vc.gate
+trk.line.voct -> vc.voct
+trk.line.vel -> vc.vel
+vc -> out.in
+```
+
+## `drum`
+
+`drum { kind: kick, seed: 1 }` — one drum or cymbal of a hard-hit rock kit,
+learned from recordings. `kind` is `kick`, `snare`, `tom` (high), `floor` (the
+low tom), `hat`, `ride` or `crash`. Output `out`. Inputs, the first four read
+at the stroke:
+
+| Input | Default | |
+|---|---|---|
+| `gate` | 0 | a rising edge is a stroke; its length does nothing |
+| `vel` | 0 | `0..1`; **base 0, so cable velocity in**, or write `vel: 0.8` |
+| `open` | 0 | the hat's opening, 0 shut tight .. 1 wide open |
+| `stroke` | 0 | `ride`: 1 is the bell. `hat`: 1 is the foot closing it, no stick |
+| `attack` | 1 | the snap of the stick, `0..4` |
+| `voct` | 0 | tunes the drum and its click, against the recorded pitch |
+| `decay` | 1 | ring time multiplier, `0.05..8` |
+| `damp` | 0 | `0..1`: a hand on the drum. 1 chokes a crash |
+
+Use one `drum` for each drum of the kit, however fast it plays. A stroke adds
+to whatever still rings, so rolls and double kicks build up as they do on a
+real drum, and nothing is cut off.
+
+- `vel` runs from ghost notes to full strokes, about 9 dB for each halving, and
+  changes the tone as well as the level. Below the softest stroke recorded (12
+  to 25 dB down) the sound only gets quieter.
+- `open` also works after the stroke: one `hat` plays every opening, and a
+  closed stroke after an open one shuts it.
+- `voct`, `decay`, `damp` and `open` move the ringing drum. The noise in a
+  drum (the wires, the wash of a cymbal) stays where it is when `voct` moves.
+- No two strokes are identical. `seed` changes the variation; a render repeats
+  exactly.
+- Every hit sounds 32 samples after its gate (0.7 ms), always.
+
+How it works: a small neural network runs once per stroke and writes how much
+energy goes into each tone and each of 32 bands of noise. A drum has 8 to 20
+tones and a cymbal 128 or 192; they ring and die by themselves, so nothing
+neural runs per sample. The first 11 to 32 ms are a recorded stroke, the
+nearest in loudness of 10 to 14 stored per drum.
+
+A full stroke peaks between -3 and +3 dBFS on every drum, so a kit needs a
+`mix`: the hat 10 dB down, for a start (`patches/drums/rock.patch`). The drums
+were recorded close and dry; give them a room. Eight strokes a second cost
+about 0.5% of a core on a drum and 1% on a cymbal.
+[Attribution](../attribution.md) lists the recordings; `tools/train_drum.py`
+repeats the training.
+
+```text
+trk = tracker { file: "beat.trk" }
+hat = drum { kind: hat }
+trk.hat.gate -> hat.gate
+trk.hat.vel -> hat.vel
+trk.hat.cva -> hat.open
+hat -> out.in : 0.3
 ```
 
 ## `soundboard`

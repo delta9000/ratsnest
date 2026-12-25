@@ -1,6 +1,6 @@
 ---
 name: ratsnest-synthesis
-description: Use when designing a specific sound in ratsnest — a bass, lead, pad, drone, bell, pluck, drum, hi-hat, texture, noise bed, effect chain, or a real instrument (guitar, piano, upright bass) — or when a voice sounds thin, dull, harsh, static, or nothing like the reference.
+description: Use when designing a specific sound in ratsnest — a bass, lead, pad, drone, bell, pluck, drum, hi-hat, texture, noise bed, effect chain, or a real instrument (guitar, piano, upright bass, drum kit) — or when a voice sounds thin, dull, harsh, static, or nothing like the reference.
 ---
 
 # Synthesis techniques
@@ -20,7 +20,7 @@ every recipe here assumes you have it open.
 | `references/granular.md` | `grains`: clouds, freeze, timestretch, smear, relay, shimmer |
 | `references/percussion.md` | drums from scratch, pinged filters, boom and punch kick anatomy, the kit subs |
 | `references/noise-texture.md` | wind, rain, hiss, crackle, static beds, field-recording fakes |
-| `references/bass.md` | which shipped bass to use (warm, upright, reese), then sub, reese, acid, neuro, boom glide, dub bass |
+| `references/bass.md` | which shipped bass to use (warm, upright, reese; a played electric bass is the `bass` module: `physical.md`), then sub, reese, acid, neuro, boom glide, dub bass |
 | `references/space.md` | delay, reverb, chorus, phaser, shimmer, dub chains, feedback nets, sounds placed round the head |
 | `references/lib-voices.md` | the `patches/lib/*.sub` voices: interfaces, the kit contract, **measured output levels** |
 | `references/writing-subs.md` | packaging a voice as a `.sub`: `param`/`input`/`output`, the demo section, interface design |

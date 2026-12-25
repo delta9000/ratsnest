@@ -10,8 +10,11 @@ your eyes and verify with numbers. Everything below assumes that.
 
 ## Read these first
 
-1. `docs/reference/modules.md` — the authoritative port/config reference. **Never guess
-   a port name.** If it isn't in that file it doesn't exist. Grammar, units,
+1. `docs/reference/modules.md` to the end of "Clocks and resets": the palette of every
+   module. Then, for each module you use, `./build/ratsnest describe <module> --doc`:
+   its section of that page, with every port, range and default. The whole page is
+   100 KB; don't read it through. **Never guess a port name.** If it isn't there it
+   doesn't exist. Grammar, units,
    note names, voice groups and subpatches are in `docs/reference/patch-syntax.md`;
    the shipped `.sub` voices in `docs/reference/subpatch-library.md`.
 2. `docs/explanation/patch-craft.md` — the gotchas that cost a render to learn.

@@ -96,7 +96,7 @@ paths and behavior that have since changed; the pages above are current.
 - `superpowers/plans/` and `plans/`: implementation plans, with their
   checkbox status.
 - `research/`: background research ([index](research/README.md)).
-- `complexity.json`: the complexity budget for `src/`.
+- `complexity.json`: the ceilings on engine core and authoring surface.
 
 ## For agents
 

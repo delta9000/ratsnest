@@ -31,7 +31,9 @@ overrides a `param`; unknown keys are compile errors, so a typo is caught by
 | `lib/upright-bass.sub` | `ring` .45, `bright` .55, `pos` .37, `finger` .4, `body` .5, `bloom` .5, `tone` 1800hz, `release` .09 | `voct`, `gate`, `vel` (1), `level` (1) | `main` |
 | `lib/metal-amp.sub` | `input` 0, `gain` 0, `master` 0 (dB), `bass` 1, `mid` 0.16, `treble` 0.45, `presence` 0.7, `depth` 0.43, `sag` 0.23 | `in` | `main` |
 | `lib/clean-amp.sub`, `lib/chime-amp.sub`, `lib/crunch-amp.sub` | as metal-amp without `master`; clean, edge of breakup, classic rock | `in` | `main` |
-| `lib/cab-4x12.sub` | `thump` 0, `edge` 0 (dB) | `in` | `main` |
+| `lib/cab-4x12.sub` (metal), `cab-4x12-vintage` (crunch-amp), `cab-4x10` (clean-amp), `cab-2x12` (chime-amp), `cab-1x12` (small combo), `cab-8x10` (bass) | `thump` 0, `edge` 0 (dB) | `in` | `main` |
+| `lib/mic-ribbon.sub`, `mic-condenser.sub`, `mic-warm.sub` | none; after a cab, ribbon tames fizz | `in` | `main` |
+| `lib/mic-position.sub` | `slide` 0 (inches toward the cone edge: darker, thicker), `back` 0 (inches off the grille) | `in` | `main` |
 | `lib/cabinet.sub` | `size` 110hz, `low` 4, `scoop` −5, `presence` 6 (dB), `top` 5khz | `in` | `main` |
 | `lib/poly-pad.sub` | `n` 4 (1..8; cable `p1`..`pN`), `strum` 0 (s), synth-voice's `wave1`/`wave2`/`blend`/`detune`/`cutoff`/`res`/`slope`/`track`/`env_amt`/`hp`/ADSR/`curve` at its pad preset, `osc_lvl` .25 per voice | `p1`..`p8` (v/oct; uncabled = 0, A3), `gate`, `vel` (1, live while held), `level` (1), `cut` (0, Hz), `res_mod`, `decay_mod` (0) | `main` (sum of voices) |
 | `lib/strip.sub` | `gain` 1, `pos` 0, `width` 1, `send_gain` 0 | `in` or `in_l`/`in_r`, `level` (1), `duck` (1), `pan` (0), `send` (1) | `l`, `r`, `fx` |

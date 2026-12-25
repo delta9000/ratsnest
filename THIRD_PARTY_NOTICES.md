@@ -476,8 +476,8 @@ Dummy-Head Microphone", MIT Media Lab Perceptual Computing Technical Report
 
 ## University of Iowa Musical Instrument Samples — free use
 
-Applies to `src/dsp/guitar_nylon.inc`, network weights fitted to these
-recordings. No audio from the set is included. The collection's page
+Applies to `src/dsp/guitar_nylon.inc` and `src/dsp/cello.inc`, network weights
+fitted to these recordings. No audio from the set is included. The collection's page
 (<https://theremin.music.uiowa.edu/MIS.html>) states:
 
 > The University of Iowa Musical Instrument Samples (MIS) are created by
@@ -486,6 +486,14 @@ recordings. No audio from the set is included. The collection's page
 > freely available on this website and may be downloaded and used for any
 > projects, without restrictions.
 
+## Bridge force of a bowed cello string — CC BY 4.0
+
+Applies to the `pressure` law in `src/dsp/modules/cello.cpp`, two numbers fitted
+to this dataset; no data from it is included. By Alessio Lampis, University of
+Music and Performing Arts Vienna (<https://zenodo.org/records/10619541>), under
+Creative Commons Attribution 4.0 International
+(<https://creativecommons.org/licenses/by/4.0/>).
+
 ## Meta Open Sound, Meta Steel Guitar — CC0 1.0
 
 Applies to `src/dsp/guitar_steel.inc`, network weights fitted to these
@@ -493,6 +501,23 @@ recordings. No audio from the set is included. The set is dedicated to the
 public domain under Creative Commons CC0 1.0 Universal
 (<https://github.com/facebookincubator/Meta-open-sound>,
 <https://creativecommons.org/publicdomain/zero/1.0/>).
+
+## Meta Open Sound, Meta Electric Bass — CC0 1.0
+
+Applies to `src/dsp/bass.inc`, network weights fitted to these recordings. No
+audio from the set is included. The set is dedicated to the public domain under
+Creative Commons CC0 1.0 Universal
+(<https://github.com/facebookincubator/Meta-open-sound>,
+<https://creativecommons.org/publicdomain/zero/1.0/>).
+
+## Growlybass, Black And Blue Basses, Pastabass — CC0 1.0
+
+Applies to the rules for velocity and damping in `src/dsp/modules/bass.cpp`,
+fitted to these recordings published by Karoryfer Samples. No audio from the
+sets is included. Public domain under Creative Commons CC0 1.0 Universal
+(<https://github.com/sfzinstruments/karoryfer.growlybass>,
+<https://github.com/sfzinstruments/karoryfer.black-and-blue-basses>,
+<https://github.com/sfzinstruments/karoryfer.pastabass>).
 
 ## Black And Green Guitars — CC0 1.0
 
@@ -509,3 +534,29 @@ is included; `docs/attribution.md` says what was done with it. By Hegel Emmanuel
 Pedroza Villalobos, Termeh Taheri, Wallace Abreu, Ryan Corey and Iran R. Roman
 (<https://zenodo.org/records/14963133>), under Creative Commons Attribution 4.0
 International (<https://creativecommons.org/licenses/by/4.0/>).
+
+## MuldjordKit — CC BY 4.0
+
+Applies to `src/dsp/drum_kick.inc` and `src/dsp/drum_snare.inc`: network weights
+fitted to these recordings, and the first 21 to 32 ms of a few strokes, altered
+as `docs/attribution.md` says. By Lars Muldjord, mapped to SFZ by kinwie
+(<https://github.com/sfzinstruments/DrumGizmo.MuldjordKit>), under Creative
+Commons Attribution 4.0 International
+(<https://creativecommons.org/licenses/by/4.0/>).
+
+## DRSKit — CC BY 4.0
+
+Applies to `src/dsp/drum_tom.inc` and `src/dsp/drum_floor.inc`: network weights
+fitted to these recordings, and the first 21 ms of a few strokes, altered as
+`docs/attribution.md` says. By the DrumGizmo team and Jes Eiler of DRSDrums,
+mapped to SFZ by kinwie
+(<https://github.com/sfzinstruments/DrumGizmo.DRSKit>), under Creative Commons
+Attribution 4.0 International (<https://creativecommons.org/licenses/by/4.0/>).
+
+## Big Rusty Drums — CC0 1.0
+
+Applies to `src/dsp/drum_hat.inc`, `src/dsp/drum_ride.inc` and
+`src/dsp/drum_crash.inc`: network weights fitted to these recordings by
+Karoryfer Samples, and the first 11 ms of a few strokes. Public domain under
+Creative Commons CC0 1.0 Universal
+(<https://github.com/sfzinstruments/karoryfer.big-rusty-drums>).

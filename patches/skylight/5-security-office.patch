@@ -74,7 +74,7 @@ hi_on -> g_hi.b
 p_lo = sh { mode: sample }
 song.voct1 -> p_lo.in
 g_lo -> p_lo.trig
-tp_lo = sampler { file: "patches/samples/cc0/trumpet-f4.wav", loop: off }
+tp_lo = sampler { file: "../samples/cc0/trumpet-f4.wav", loop: off }
 g_lo -> tp_lo.trig
 p_lo -> tp_lo.pitch
 -0.6658 -> tp_lo.pitch
@@ -91,7 +91,7 @@ v_lo -> a_lo.cv
 p_hi = sh { mode: sample }
 song.voct1 -> p_hi.in
 g_hi -> p_hi.trig
-tp_hi = sampler { file: "patches/samples/cc0/trumpet-d5.wav", loop: off }
+tp_hi = sampler { file: "../samples/cc0/trumpet-d5.wav", loop: off }
 g_hi -> tp_hi.trig
 p_hi -> tp_hi.pitch
 -1.4200 -> tp_hi.pitch
@@ -110,13 +110,13 @@ v_hi -> a_hi.cv
 # head sweeps the file twice a second, backwards (reversed grains) for
 # rewind, forwards for fast-forward.
 sweep = lfo { freq: 1.7hz, wave: saw }
-rew_g = grains { file: "patches/samples/cc0/piano-c-progression.wav", seed: 72, position: 0.5,
+rew_g = grains { file: "../samples/cc0/piano-c-progression.wav", seed: 72, position: 0.5,
                  size: 0.05, scatter: 0.02, density: 60, jitter: 1, shape: 1, spread: 0 }
 sweep -> rew_g.position : -0.5
 1 -> rew_g.reverse
 2 -> rew_g.pitch
 vcr -> rew_g.pitch
-ff_g = grains { file: "patches/samples/cc0/piano-c-progression.wav", seed: 73, position: 0.5,
+ff_g = grains { file: "../samples/cc0/piano-c-progression.wav", seed: 73, position: 0.5,
                 size: 0.05, scatter: 0.02, density: 60, jitter: 1, shape: 1, spread: 0 }
 sweep -> ff_g.position : 0.5
 2.2 -> ff_g.pitch
@@ -145,7 +145,7 @@ vcr_tape -> vcr_s.in
 
 # ---- voices ----
 # pa-security: a walkie-talkie, key-up and key-down squelch
-pasec = sampler { file: "patches/samples/skylight/pa-security.wav", loop: off }
+pasec = sampler { file: "../samples/skylight/pa-security.wav", loop: off }
 form.gate3 -> pasec.trig
 -0.678072 -> pasec.pitch
 e_pasec = adsr { attack: 0.01, decay: 0, sustain: 1, release: 0.4 }
@@ -183,7 +183,7 @@ walkie_s = sub { file: "../lib/strip.sub", gain: 0.75, pos: 0.2, send_gain: 0.2 
 wk_drv -> walkie_s.in
 
 # iv-guard and wx-flood: the TV, through its own hard tape
-guard = sampler { file: "patches/samples/skylight/iv-guard.wav", loop: off }
+guard = sampler { file: "../samples/skylight/iv-guard.wav", loop: off }
 form.gate4 -> guard.trig
 -0.678072 -> guard.pitch
 e_guard = adsr { attack: 0.01, decay: 0, sustain: 1, release: 0.5 }
@@ -191,7 +191,7 @@ form.gate4 -> e_guard.gate
 a_guard = vca { gain: 0 }
 guard -> a_guard.in
 e_guard -> a_guard.cv
-flood = sampler { file: "patches/samples/skylight/wx-flood.wav", loop: off }
+flood = sampler { file: "../samples/skylight/wx-flood.wav", loop: off }
 form.gate5 -> flood.trig
 -0.678072 -> flood.pitch
 e_flood = adsr { attack: 0.01, decay: 0, sustain: 1, release: 0.5 }
@@ -206,7 +206,7 @@ tv_s = sub { file: "../lib/strip.sub", gain: 0.35, pos: -0.3, send_gain: 0.25 }
 tv_tape -> tv_s.in
 
 # pa-closed: the PA, far away over the empty mall
-closed = sampler { file: "patches/samples/skylight/pa-closed.wav", loop: off }
+closed = sampler { file: "../samples/skylight/pa-closed.wav", loop: off }
 form.gate6 -> closed.trig
 -0.678072 -> closed.pitch
 e_closed = adsr { attack: 0.01, decay: 0, sustain: 1, release: 0.8 }
@@ -251,7 +251,7 @@ plate.out_l -> d_amp.in : 0.5
 plate.out_r -> d_amp.in : 0.5
 dlvl -> d_amp.cv
 
-rain = sampler { file: "patches/samples/cc0/rain-loop.wav", loop: on }
+rain = sampler { file: "../samples/cc0/rain-loop.wav", loop: on }
 -0.678072 -> rain.pitch
 rain_f = svf { cutoff: 800 }
 rain -> rain_f.in

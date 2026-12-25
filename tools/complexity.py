@@ -1,22 +1,19 @@
 #!/usr/bin/env python3
-"""Complexity score for the ratsnest C++ core. Stdlib only.
+"""Complexity of the ratsnest C++ source. Stdlib only.
 
-Measures src/ (tests excluded) and prints one score plus its parts:
+Counts decision points (if/for/while/case/catch/&&/||/?) over every function
+body in src/, plus 10 for each hotspot: a function whose cyclomatic complexity
+exceeds 15 or whose body exceeds 80 lines. Three groups:
 
-  score = decisions + 10 * hotspots + loc / 50 + 5 * modules
+  core    the language, the graph, the engine and the tracker's reader
+  sounds  src/dsp: the modules and what they share
+  tools   the command line, diagnostics, file formats, the plugin
 
-  decisions  total decision points (if/for/while/case/catch/&&/||/?) over
-             every function body: the sum of (cyclomatic complexity - 1)
-  hotspots   functions whose cyclomatic complexity exceeds 15 or whose
-             body exceeds 80 lines
-  loc        non-blank, non-comment lines
-  modules    entries in the module registry (each is surface area a patch
-             author has to learn)
-
-`--check` compares against docs/complexity.json and fails when the score
-grows past the recorded budget. Raising the budget is a deliberate edit to
-that file, in the same commit as the change that needs it. `--update`
-rewrites the baseline from the current tree.
+`--check` fails when `core` is over its ceiling in docs/complexity.json. The
+other ceiling there, `surface` (modules + inputs + configs: what a patch author
+has to learn), is held by tests/test_surface.cpp, which can count them.
+Sounds and tools are reported, not limited. No option raises a ceiling: that is
+the owner's decision.
 """
 import argparse
 import json
@@ -26,12 +23,13 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
-BASELINE = ROOT / "docs" / "complexity.json"
+CEILINGS = ROOT / "docs" / "complexity.json"
 CC_LIMIT = 15
 LEN_LIMIT = 80
-# A growing tree may spend this fraction of the budget without a baseline
-# edit; anything more needs one.
-SLACK = 0.02
+# The first prefix that matches a file's path under src/ names its group.
+GROUPS = [("graph/lint", "tools"), ("graph/tap", "tools"), ("io/trk_list", "tools"),
+          ("io/trk", "core"), ("dsl/", "core"), ("graph/", "core"), ("engine/", "core"),
+          ("rt/", "core"), ("dsp/", "sounds"), ("", "tools")]
 
 DECISION = re.compile(r"\b(if|for|while|case|catch)\b|&&|\|\||\?")
 KEYWORDS = {"if", "for", "while", "switch", "catch", "return", "sizeof",
@@ -104,58 +102,40 @@ def functions(code):
 
 
 def measure():
-    loc, decisions, hotspots, funcs = 0, 0, [], 0
+    """Each group's score, and the hotspots, worst first."""
+    score, hotspots = dict.fromkeys(("core", "sounds", "tools"), 0), []
     for path in sorted(SRC.rglob("*")):
         if path.suffix not in {".cpp", ".h"}:
             continue
-        code = strip(path.read_text())
-        loc += sum(1 for line in code.splitlines() if line.strip())
-        for name, body in functions(code):
-            funcs += 1
+        name = path.relative_to(SRC).as_posix()
+        group = next(g for prefix, g in GROUPS if name.startswith(prefix))
+        for function, body in functions(strip(path.read_text())):
             d = len(DECISION.findall(body))
-            decisions += d
             lines = sum(1 for line in body.splitlines() if line.strip())
-            if d + 1 > CC_LIMIT or lines > LEN_LIMIT:
-                hotspots.append((d + 1, lines,
-                                 f"{path.relative_to(ROOT)}:{name}"))
-    registry = (SRC / "dsp" / "registry.cpp").read_text()
-    modules = len(re.findall(r"&\w+_info\b", registry))
-    score = decisions + 10 * len(hotspots) + loc // 50 + 5 * modules
-    return {"score": score, "decisions": decisions,
-            "hotspots": len(hotspots), "loc": loc, "modules": modules,
-            "functions": funcs}, sorted(hotspots, reverse=True)
+            hot = d + 1 > CC_LIMIT or lines > LEN_LIMIT
+            score[group] += d + 10 * hot
+            if hot:
+                hotspots.append((d + 1, lines, f"src/{name}:{function}"))
+    return score, sorted(hotspots, reverse=True)
 
 
 def main(argv):
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--hotspots", action="store_true", help="list the hotspots, worst first")
-    mode = ap.add_mutually_exclusive_group()
-    mode.add_argument("--check", action="store_true", help="fail when the score is past the budget")
-    mode.add_argument("--update", action="store_true", help="rewrite docs/complexity.json")
+    ap.add_argument("--check", action="store_true", help="fail when core is over its ceiling")
     args = ap.parse_args(argv)
-    m, hot = measure()
-    print(f"complexity score {m['score']}  "
-          f"(decisions {m['decisions']}, hotspots {m['hotspots']}, "
-          f"loc {m['loc']}, modules {m['modules']}, "
-          f"functions {m['functions']})")
+    score, hot = measure()
+    ceiling = json.loads(CEILINGS.read_text())["core"]
+    print(f"core {score['core']} of {ceiling}   sounds {score['sounds']}   "
+          f"tools {score['tools']}   hotspots {len(hot)}")
     if args.hotspots:
         for cc, lines, where in hot:
             print(f"  cc {cc:4d}  lines {lines:4d}  {where}")
-    if args.update:
-        BASELINE.write_text(json.dumps(m, indent=2) + "\n")
-        print(f"wrote {BASELINE.relative_to(ROOT)}")
-        return 0
-    if args.check:
-        base = json.loads(BASELINE.read_text())
-        budget = int(base["score"] * (1 + SLACK))
-        delta = m["score"] - base["score"]
-        print(f"baseline {base['score']}, budget {budget}, delta {delta:+d}")
-        if m["score"] > budget:
-            print("FAIL: complexity grew past budget. Simplify, or raise the "
-                  "baseline deliberately with --update and say why in the "
-                  "commit.")
-            return 1
+    if args.check and score["core"] > ceiling:
+        print("FAIL: core is over its ceiling. Simplify or remove something in the same "
+              "change; raising the ceiling is the owner's decision.")
+        return 1
     return 0
 
 

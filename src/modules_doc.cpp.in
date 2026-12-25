@@ -1,0 +1,5 @@
+// docs/reference/modules.md, for `ratsnest describe <type> --doc`.
+namespace ms {
+extern const char* const kModulesDoc;
+const char* const kModulesDoc = R"RATSNEST_DOC(@MODULES_DOC@)RATSNEST_DOC";
+}  // namespace ms

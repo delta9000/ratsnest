@@ -673,6 +673,29 @@ TEST_CASE("build_patch warns when a cable only adds to an input resting at its m
   CHECK(v[0].msg.find("'bed.g.vel'") != std::string::npos);
 }
 
+TEST_CASE("build_patch warns of a vca that never closes and a delay time added to its default") {
+  const auto warnings = [](const std::string& decls, const std::string& cables) {
+    const auto b = graph::build_patch("e = func {}\nl = lfo {}\nt = tempo {}\n" + decls + cables + "x -> out.in\n", "", 48000.0, false);
+    REQUIRE(b.compiled.ok());
+    std::string all;
+    for (const auto& w : b.warnings)
+      if (w.msg.find("adds to") != std::string::npos) all += w.msg + "\n";
+    return all;
+  };
+  CHECK(warnings("x = vca {}\n", "e -> x.cv\n") ==
+        "cable into 'x.cv' adds to a gain of 1, so it never closes; write gain: 0 in x to let it play\n");
+  CHECK(warnings("x = vca { gain: 0 }\n", "e -> x.cv\n").empty());
+  CHECK(warnings("x = vca { gain: 1 }\n", "e -> x.cv\n").empty());     // said on purpose
+  CHECK(warnings("x = vca {}\n", "l -> x.cv : 0.3\n").empty());        // tremolo
+  CHECK(warnings("x = vca {}\n", "e -> x.cv : -0.5\n").empty());       // ducking
+  CHECK(warnings("x = vca {}\n", "e -> x.cv\n-1 -> x.gain\n").empty());
+  CHECK(warnings("x = vca {}\n", "e -> x.gain\n").empty());
+  CHECK(warnings("x = delay {}\n", "t.seconds -> x.time\n") ==
+        "cable into 'x.time' adds to its default of 0.4 s; write time: 0 in x to let it play\n");
+  CHECK(warnings("x = delay { time: 0 }\n", "t.seconds -> x.time\n").empty());
+  CHECK(warnings("x = delay {}\n", "e -> x.time : 0.01\n").empty());   // modulation round the default
+}
+
 TEST_CASE("no shipped patch cables into an input that clamps it away") {
   const auto root = std::filesystem::path(__FILE__).parent_path().parent_path() / "patches";
   for (const auto& e : std::filesystem::recursive_directory_iterator(root)) {
@@ -680,7 +703,7 @@ TEST_CASE("no shipped patch cables into an input that clamps it away") {
     std::string src;
     REQUIRE(graph::read_text_file(e.path().string(), src));
     for (const auto& w : graph::build_patch(src, e.path().string(), 48000.0, false).warnings)
-      CHECK_MESSAGE(w.msg.find("is clamped") == std::string::npos,
+      CHECK_MESSAGE(w.msg.find("adds to") == std::string::npos,
                     (e.path().string() + ": " + w.msg));
   }
 }

@@ -1,0 +1,41 @@
+# mic-warm.sub -- swaps the mic on a cabinet for a big dynamic mic. Mono in,
+# mono out, after any `cab-*.sub`.
+#
+#   mic = sub { file: "lib/mic-warm.sub" }
+#   cab -> mic.in
+#   mic -> gtr_s.in
+#
+# The cabinets are fitted with a small dynamic mic, the usual one on a guitar
+# amp. Next to it a big dynamic is 4 dB fuller below 80 Hz, 4 dB up at 2.5 kHz and
+# softer above 4 kHz: weight and cut without the fizz.
+# For two mics on one cabinet, mix the cabinet with this at half level each.
+#
+# It is the average difference between the two mics on the same 21 cabinets,
+# within 0.4 dB from 60 Hz to 6 kHz (docs/attribution.md). On any one cabinet the
+# real difference strays 1 to 2 dB from that.
+
+in   = input {}
+main = output {}
+
+body = eq { mid1_freq: 66hz, mid1_gain: 5.8, mid1_q: 0.85,
+            mid2_freq: 1198hz, mid2_gain: -2.1, mid2_q: 4.17 }
+air = eq { mid1_freq: 2604hz, mid1_gain: 6.2, mid1_q: 1.79,
+           mid2_freq: 6990hz, mid2_gain: -4.6, mid2_q: 0.85 }
+in -> body.in_l
+body.out_l -> air.in_l
+air.out_l -> main.in : 0.838
+
+# Audition: a high-gain riff through the 4x12.
+# `mise run play -- patches/lib/mic-warm.sub`
+demo.clk = clock { bpm: 300 }
+demo.riff = stepseq { steps: [E2v, E2v, G2v, E2v, E2v, A2v, Bb2v, G2v] }
+demo.clk -> demo.riff.clock
+demo.gtr = guitar { strings: electric, vel: 0.7 }
+demo.riff.cv -> demo.gtr.voct
+demo.riff.gate -> demo.gtr.gate
+demo.amp = sub { file: "metal-amp.sub" }
+demo.gtr -> demo.amp.in
+demo.cab = sub { file: "cab-4x12.sub" }
+demo.amp -> demo.cab.in
+demo.cab -> in
+main -> demo.out.in : 0.4

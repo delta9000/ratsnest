@@ -16,14 +16,14 @@ cmake --build build
 [tasks.test]
 description = "Build, then run all ctest gates."
 depends = ["build"]
-run = "ctest --test-dir build --output-on-failure"
+run = 'ctest --test-dir build --output-on-failure -j "$(nproc)"'
 
 [tasks.test-san]
 description = "Build with ASan+UBSan and run all tests against sanitized binaries."
 run = """
 cmake --preset san
 cmake --build build-san
-ctest --test-dir build-san --output-on-failure
+ctest --test-dir build-san --output-on-failure -j "$(nproc)"
 """
 
 [tasks.ci]
@@ -31,11 +31,11 @@ description = "Full gate: warnings-as-errors build, tests, sanitized tests, Pipe
 run = """
 cmake --preset ci
 cmake --build build-ci
-ctest --test-dir build-ci --output-on-failure
+ctest --test-dir build-ci --output-on-failure -j "$(nproc)"
 # pkg-config hidden: a PipeWire include or link leaking into shared code fails here.
 PKG_CONFIG_LIBDIR=/nonexistent cmake --preset render-only -DRATSNEST_WERROR=ON
 cmake --build build-render
-ctest --test-dir build-render --output-on-failure
+ctest --test-dir build-render --output-on-failure -j "$(nproc)"
 """
 depends = ["test-san"]
 
@@ -89,10 +89,10 @@ echo "installed ~/.clap/ratsnest.clap; patches: ${RATSNEST_PLUGIN_DIR:-${XDG_CON
 """
 
 [tasks.complexity]
-description = "Complexity score for src/; fails if it grows past docs/complexity.json. --hotspots lists the worst functions."
+description = "Decisions in src/ by group; fails if core passes its ceiling in docs/complexity.json. --hotspots lists functions past the limits."
 run = "python3 tools/complexity.py --check"
 
 [tasks.baseline]
-description = "Rewrite tests/data/render-baseline.txt after a deliberate sound change (commit it with the change)."
+description = "Rewrite tests/data/render-baseline.txt and song-notes.txt after a deliberate change (commit it with the change)."
 depends = ["build"]
-run = "RATSNEST_UPDATE_BASELINE=1 ./build/mstests -tc='render baseline*'"
+run = "RATSNEST_UPDATE_BASELINE=1 ./build/mstests -tc='render baseline*,song notes*'"

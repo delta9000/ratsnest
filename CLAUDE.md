@@ -12,7 +12,8 @@ of the DSP core (spec §10).
 Authoritative design: `docs/superpowers/specs/2026-07-10-ratsnest-design.md`.
 User docs follow Diátaxis; the map is `docs/README.md`: `docs/tutorials/`,
 `docs/how-to/`, `docs/reference/`, `docs/explanation/`. Read
-`docs/reference/patch-syntax.md` and `docs/reference/modules.md` before
+`docs/reference/patch-syntax.md` and the top of `docs/reference/modules.md` (to
+the end of "Clocks and resets") before
 authoring or reviewing patches (`tests/test_docs.cpp` fails if a registered
 module is missing from the module reference). The `.trk` format is
 `docs/reference/tracker-format.md`; the CLI is `docs/reference/cli.md`. A
@@ -59,9 +60,10 @@ Prefer mise tasks (see `mise tasks`):
     mise run render -- patches/first.patch -d 10s -o take.wav
     mise run play -- patches/first.patch          # live PipeWire + hot-reload
     mise run infinidub    # endless, evolving dub techno; a new --seed each time
-    mise run complexity   # score for src/; fails past docs/complexity.json
-    mise run baseline     # rewrite tests/data/render-baseline.txt (deliberate sound change)
+    mise run complexity   # decisions in src/; fails when core passes docs/complexity.json
+    mise run baseline     # rewrite tests/data/render-baseline.txt and song-notes.txt (deliberate change)
     mise run syx -- bank.syx -o patches/dx/bank   # 6-op SysEx voices -> .sub (docs/reference/dx7-syx.md)
+    ./build/ratsnest describe vca --doc   # one module: every port, range and default
     ./build/ratsnest check song.trk --notes   # a tracker song's length, ranges, every note
     ./build/ratsnest plugins [file]   # installed CLAP plugins, ids, params
     mise run plugin-install   # ratsnest.clap -> ~/.clap; patches in ~/.config/ratsnest/plugins (docs/reference/clap.md)
@@ -75,13 +77,20 @@ sound fails it. If the move is intended, run `mise run baseline` and commit
 the rewritten file in the same commit, saying in the message which patches
 moved and why. A new patch joins the baseline in the commit that adds it.
 
-## Complexity budget
+`unit_song_notes` does the same for every note and length of every song
+(`tests/data/song-notes.txt`), past the 8 seconds the baseline hears.
 
-`tools/complexity.py` scores `src/` as decisions + 10×hotspots + loc/50 +
-5×modules (hotspot: cyclomatic > 15 or body > 80 lines). Every change should
-hold the score or lower it. A change may grow it up to 2% past
-`docs/complexity.json`; past that, simplify, or raise the baseline with
-`--update` in the same commit and say why in the message.
+## Complexity ceilings
+
+`docs/complexity.json` holds two. `core`: decisions in the language, graph,
+engine and tracker reader (`tools/complexity.py`). `surface`: modules + inputs +
+configs (`tests/test_surface.cpp`). Past either, simplify or remove something
+in the same change. **Never raise a ceiling without Ben's say-so.** Sounds
+(`src/dsp`) and tools are reported, not limited.
+
+The tracker's notation is frozen: add to it only with a shipped song that needs
+the addition. Fix a stumble in patch writing in the docs or a skill first, and
+in the parser last.
 
 ## Non-negotiable design rules
 

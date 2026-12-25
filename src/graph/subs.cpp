@@ -794,26 +794,43 @@ bool loads_path(const dsl::ModuleDecl& m, const std::string& s) {
   return (m.type == "sampler" || m.type == "grains" || m.type == "place" || m.type == "stage") && !s.empty();
 }
 
-// Sample paths in older patches started at the working directory. Prefer
-// resolve_path's answer, with the old location as a fallback.
 void resolve_samples(dsl::PatchAst& ast, const std::string& patch_dir) {
   for (auto& m : ast.modules) {
     for (auto& p : m.params) {
-      if (p.name != "file" || !loads_path(m, p.value.str)) continue;
-      const std::string local = resolve_path(p.value, decl_dir(m, patch_dir));
-      std::error_code ec;
-      if (std::filesystem::exists(local, ec) || !std::filesystem::is_regular_file(p.value.str, ec))
-        p.value.str = local;
+      if (p.name == "file" && loads_path(m, p.value.str)) p.value.str = resolve_path(p.value, decl_dir(m, patch_dir));
     }
   }
 }
 
+// An input that rests where a cable from `source` (any, if empty) is a mistake
+// unless the patch sets `base`: the port that holds the resting value.
+struct Rest { std::string_view type, port, source, base, why; };
+constexpr Rest kRests[] = {
+    {"vca", "cv", "", "gain", "adds to a gain of 1, so it never closes"},
+    {"delay", "time", "tempo", "time", "adds to its default of 0.4 s"},
+};
+
+const Rest* find_rest(std::string_view type, std::string_view port) {
+  for (const Rest& r : kRests)
+    if (r.type == type && (r.port == port || r.base == port)) return &r;
+  return nullptr;
+}
+
+std::string base_port(const Rest* rest, const std::string& port) { return rest ? std::string(rest->base) : port; }
+
+// Whether `c`, from a module of type `from`, can be heard on an input at rest: a
+// literal, a negative depth or a bipolar source, or a cable `rest` is not about.
+bool leaves_room(const dsl::CableDecl& c, std::string_view from, const Rest* rest, std::string_view port) {
+  if (rest && (port != rest->port || (!rest->source.empty() && from != rest->source))) return true;
+  return c.src.is_literal || c.depth < 0.0 || from == "lfo" || from == "noise";
+}
+
 // A cable sums onto its input's base, so one that only adds to an input
-// already resting at its maximum is clamped away. A base the patch sets, a
-// literal, a negative depth or a bipolar source leaves room to be heard.
-void warn_clamped_cables(const dsl::PatchAst& ast, Diags& warnings) {
-  std::unordered_map<std::string, const dsl::ModuleDecl*> decls;
-  for (const auto& m : ast.modules) decls.emplace(m.name, &m);
+// already resting at its maximum is clamped away, and one onto a kRests input
+// is not what was meant, unless the patch sets the base.
+using Decls = std::unordered_map<std::string, const dsl::ModuleDecl*>;
+
+std::map<std::string, const dsl::CableDecl*> resting_inputs(const dsl::PatchAst& ast, const Decls& decls) {
   const auto split = [&](const std::string& chain) {
     return split_endpoint([&](const std::string& n) { return decls.count(n) > 0; }, chain);
   };
@@ -822,17 +839,28 @@ void warn_clamped_cables(const dsl::PatchAst& ast, Diags& warnings) {
     const SplitEndpoint d = split(c.dst.module), s = split(c.src.module);
     const dsp::ModuleInfo* info = d.ok ? dsp::find_module(decls.at(d.module)->type) : nullptr;
     const int slot = info ? info->input_index(d.port) : -1;
-    if (slot < 0 || !info->inputs[static_cast<size_t>(slot)].full || find_param(*decls.at(d.module), d.port)) continue;
+    if (slot < 0) continue;
+    const dsl::ModuleDecl& to = *decls.at(d.module);
+    const Rest* rest = find_rest(to.type, d.port);
+    if (!rest && !info->inputs[static_cast<size_t>(slot)].full) continue;
+    if (find_param(to, base_port(rest, d.port))) continue;
     const std::string type = s.ok ? decls.at(s.module)->type : "";
-    const bool room = c.src.is_literal || c.depth < 0.0 || type == "lfo" || type == "noise";
-    const auto [it, first] = clamped.emplace(c.dst.module, &c);
-    if (room) it->second = nullptr;
+    const auto [it, first] = clamped.emplace(d.module + "." + std::string(rest ? rest->port : d.port), &c);
+    if (leaves_room(c, type, rest, d.port)) it->second = nullptr;
   }
-  for (const auto& [input, c] : clamped) {
+  return clamped;
+}
+
+void warn_resting_inputs(const dsl::PatchAst& ast, Diags& warnings) {
+  Decls decls;
+  for (const auto& m : ast.modules) decls.emplace(m.name, &m);
+  for (const auto& [input, c] : resting_inputs(ast, decls)) {
     if (!c) continue;
-    const SplitEndpoint d = split(input);
-    add_once(warnings, {c->line, c->col, "cable into '" + written_name(input) + "' adds to its default of 1 and is clamped; write " +
-                        d.port + ": 0 in " + written_name(d.module) + " to let it play", c->file});
+    const SplitEndpoint d = split_endpoint([&](const std::string& n) { return decls.count(n) > 0; }, input);
+    const Rest* rest = find_rest(decls.at(d.module)->type, d.port);
+    const std::string why(rest ? rest->why : "adds to its default of 1 and is clamped");
+    add_once(warnings, {c->line, c->col, "cable into '" + written_name(input) + "' " + why + "; write " +
+                        base_port(rest, d.port) + ": 0 in " + written_name(d.module) + " to let it play", c->file});
   }
 }
 
@@ -898,7 +926,7 @@ PatchBuild build_patch(std::string_view src, const std::string& patch_path, doub
   b.ast = std::move(p.ast);
   b.compiled = compile(b.ast, rate, instances);
   if (!b.compiled.ok()) return b;
-  warn_clamped_cables(b.ast, b.warnings);
+  warn_resting_inputs(b.ast, b.warnings);
   warn_written(written, b.sub_outputs, b.warnings);
   return b;
 }

@@ -1,0 +1,67 @@
+# mic-position.sub -- moves the mic on a cabinet, in inches. Mono in, mono out,
+# after any `cab-*.sub`, before or after a `mic-*.sub`.
+#
+#   pos = sub { file: "lib/mic-position.sub", slide: 2 }
+#   cab -> pos.in
+#   pos -> gtr_s.in
+#
+# Sliding the mic from the middle of the speaker toward its edge is the main
+# tone control on a miked amp: at 4 inches the lows are up 4 dB, 4 kHz is down
+# 7 and 6.3 kHz down 15. Pulling it back does much less: at 4 inches, 2 dB off
+# the lows and 2 onto the highs. Turning it 45 degrees sounds like sliding it 2.
+#
+# Both are changes from wherever the cabinet's own mic was. That spot is not
+# known, so 0 is "as recorded", not "dead center"; negative values go inward.
+#
+# Fitted to a closed 4x12 measured on a grid with two dynamic mics, which agree
+# (docs/attribution.md): within 0.7 dB up to 2.5 inches of slide and 1.4 dB at
+# 4, and within 1 dB for the distance, from 75 Hz to 6 kHz. The gains grow in a
+# straight line with the inches. Past -2..4 (slide) and 0..6 (back) it is a guess.
+# Sliding out also gets louder, about 0.7 dB an inch.
+slide = param { default: 0 }    # inches toward the edge of the speaker
+back  = param { default: 0 }    # inches away from the grille
+
+in   = input {}
+main = output {}
+
+across = eq { low_freq: 438hz, low_q: 0.707,
+              mid1_freq: 782hz, mid1_q: 1.47,
+              mid2_freq: 6123hz, mid2_q: 6.05,
+              high_freq: 2565hz, high_q: 0.707 }
+slide -> across.low_gain  : 1.31
+slide -> across.mid1_gain : 1.44
+slide -> across.mid2_gain : -2.99
+slide -> across.high_gain : -1.26
+
+away = eq { low_freq: 94hz, low_q: 0.707,
+            mid1_freq: 1696hz, mid1_q: 3.32,
+            mid2_freq: 6528hz, mid2_q: 6.05,
+            high_freq: 1959hz, high_q: 0.707 }
+back -> away.low_gain  : -0.67
+back -> away.mid1_gain : 0.75
+back -> away.mid2_gain : -0.47
+back -> away.high_gain : 0.67
+
+in -> across.in_l
+across.out_l -> away.in_l
+away.out_l -> main.in
+
+# Audition: a high-gain riff while the mic slides from the middle to the edge
+# and back. `mise run play -- patches/lib/mic-position.sub`
+demo.clk = clock { bpm: 300 }
+demo.riff = stepseq { steps: [E2v, E2v, G2v, E2v, E2v, A2v, Bb2v, G2v] }
+demo.clk -> demo.riff.clock
+demo.gtr = guitar { strings: electric, vel: 0.7 }
+demo.riff.cv -> demo.gtr.voct
+demo.riff.gate -> demo.gtr.gate
+demo.amp = sub { file: "metal-amp.sub" }
+demo.cab = sub { file: "cab-4x12.sub" }
+demo.gtr -> demo.amp.in
+demo.amp -> demo.cab.in
+demo.cab -> in
+demo.hand = lfo { freq: 0.1hz }
+demo.hand -> across.low_gain  : 2.62
+demo.hand -> across.mid1_gain : 2.88
+demo.hand -> across.mid2_gain : -5.98
+demo.hand -> across.high_gain : -2.52
+main -> demo.out.in : 0.4

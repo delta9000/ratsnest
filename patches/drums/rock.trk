@@ -1,0 +1,53 @@
+# rock.trk -- one row per sixteenth at 140 BPM. Four bars of groove, a snare
+# roll from soft to loud, a double-kick run, and a fill down the toms.
+track kick  note vel len 1
+track snare note vel len 1
+track hat   note vel cva len 1   # cva: how far open, 0 closed .. 1 wide open
+track ride  note vel cva len 1   # cva: 0 the bow, 1 the bell
+track tom1  note vel len 1
+track tom2  note vel len 1
+track crash note vel len 1
+
+pattern groove 2x16 kick snare hat
+lane kick     8.....7. 8.....6.  8.....7. 8.7...6.
+lane snare    ....8... ....8..1  .1..8... ....8.12
+lane hat      7.4.6.4. 7.4.6.4.  7.4.6.4. 7.4.6.7.
+lane hat.cva  1.1.1.1. 1.1.1.1.  1.1.1.1. 1.1.1.z0
+
+pattern run 2x16 kick snare ride
+lane kick     87778777 87778777  87778777 87778777
+lane snare    ....8... ....8...  ....8... ....8...
+lane ride     7.5.6.5. 7.5.6.5.  7.5.6.5. 7.5.6.5.
+lane ride.cva 0
+
+pattern roll 16 kick snare
+0  | x .8 | x@.0 .10
+1  | .    | x .13
+2  | .    | x .16
+3  | .    | x .20
+4  | x .8 | x .25
+5  | .    | x .30
+6  | .    | x .36
+7  | .    | x .42
+8  | x .8 | x .49
+9  | .    | x .56
+10 | .    | x .64
+11 | .    | x .72
+12 | x .8 | x .80
+13 | .    | x .87
+14 | .    | x .94
+15 | .    | x 1
+
+pattern fill 16 kick snare tom1 tom2
+lane kick     8....... ......8.
+lane snare    8877.... ........
+lane tom1     ....8778 ........
+lane tom2     ........ 877887..
+
+pattern hit 1 crash
+0 | x .9
+
+pattern end 32 kick crash
+0 | x .95 | x 1
+
+order groove+hit@0 groove roll run+hit@0 run fill end

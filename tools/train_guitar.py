@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
-"""Trains the `guitar` module's networks and writes src/dsp/guitar_<strings>.inc.
+"""Trains the `guitar` module's networks and writes src/dsp/guitar_<strings>.inc,
+or src/dsp/bass.inc for the `bass` module.
 
     pip install numpy scipy soundfile "jax[cpu]" optax
     tools/train_guitar.py nylon DIR --fetch   # University of Iowa, 790 MB
     tools/train_guitar.py steel DIR --fetch   # Meta Steel Guitar, 309 MB clone
     tools/train_guitar.py electric DIR --fetch  # Black And Green Guitars and Guitar-TECHS, 890 MB
+    tools/train_guitar.py bass DIR --fetch    # Meta Electric Bass, 260 MB clone
 
 DIR holds the recordings; --fetch gets them first. A few minutes on four cores
 after that. Every sixth (string, fret) is held out of training and scored; the
 held-out scores are the ones docs/attribution.md quotes. The stages:
 
   load     one array per note, with its string, pitch and dynamic
-  analyse  pitch and stiffness per note, then the level of 80 partials over time
+  analyse  pitch and stiffness per note, then the level of its partials over time
   residual the note minus its partials: the body's thump and the pluck's noise
   strings  a small net from (string, fret, partial, velocity) to each partial's
            level, two decays and beating, fitted to those levels in dB
   attack   shared body modes, then a net for their kicks and ten noise bands
+  pluck    the bass's attack instead: where its partials start, and two thumps
 """
 import argparse
 import os
@@ -25,6 +28,7 @@ import urllib.parse
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from pathlib import Path
+from typing import NamedTuple
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # the pool below already fills the cores
 import jax
@@ -32,6 +36,7 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 import soundfile as sf
+from scipy.optimize import differential_evolution
 from scipy.signal import butter, resample_poly, sosfiltfilt
 
 SITE = "https://theremin.music.uiowa.edu/"
@@ -40,14 +45,45 @@ GREEN = "https://github.com/sfzinstruments/karoryfer.black-and-green-guitars"
 TECHS = "https://zenodo.org/records/14963133/files/"
 RATE = 48000
 STRINGS = ["sulE", "sulA", "sulD", "sulG", "sulB", "sul_E"]
-OPEN = np.array([40, 45, 50, 55, 59, 64])
 VEL = {"pp": 0.25, "mf": 0.6, "ff": 1.0, "p": 0.25, "f": 1.0, "Vel01": 0.25, "Vel02": 0.6, "Vel03": 1.0}
-PARTIALS, WIN, HOP, FRAMES = 80, 4096, 512, 300
-TABLE, LOG_LO, LOG_HI = 160, np.log(60.0), np.log(16000.0)
-HIDDEN, LATENT = 32, 4
-# How far a pluck's partials stray from starting in step, where that is less
-# than all the way: set so that the recorded plucks' crest factor comes out.
-STRAY = {"electric": 0.25}
+HOP, TABLE, LOG_HI, HIDDEN, LATENT = 512, 160, np.log(16000.0), 32, 4
+
+
+class Rig(NamedTuple):
+    """What differs between the instruments; the defaults are the guitars'."""
+    open: tuple = (40, 45, 50, 55, 59, 64)  # MIDI, lowest string first
+    partials: int = 80
+    win: int = 4096  # samples an analysis window spans
+    frames: int = 300
+    lo: float = 60.0  # Hz, where the learned curves start
+    fit_to: int = 26  # partials that settle pitch and stiffness
+    fit_span: tuple = (0.08, 1.6)  # seconds of the note they are read from
+    fit_floor: float = 3e-4  # of the strongest partial; weaker sound counts for nothing
+    fit_zero: bool = False  # score a missing partial as the floor, not as better than it
+    open_reach: float = 12.0  # how far from 6e-5 an open string's stiffness is sought
+    reach: float = 1.4  # how far a note's stiffness may stray from its string's
+    rest_win: int = 2048  # samples, for taking the partials out
+    gain: float = 0.0  # 0 levels every note; else one gain for all
+    range_db: float = 75.0  # below a note's peak nothing counts
+    conds: tuple = ("mute",)  # each a learned bias on the first hidden layers
+    pickup: bool = False  # a second comb, for where a pickup hears the string
+    places: int = 0  # learned curves over frequency that the net reads as inputs
+    loud: tuple = (1e3, 0.35)  # a partial's weight: (gain * its share of the peak) ** power, at most 1
+    steps: int = 1800
+    # How far a pluck's partials stray from starting in step, where that is less
+    # than all the way: set so that the recorded plucks' crest factor comes out.
+    stray: float = 0.0
+    solid: bool = False  # no box: `train_pluck` explains the attack, not `train_attack`
+
+
+class Note(NamedTuple):
+    string: int
+    midi: int
+    vel: float
+    x: np.ndarray
+    like: np.ndarray = None  # what sets the pitch and the level, if not x
+    other: int = 0  # the recordings it is from: 0 is the one whose tone is kept
+    conds: dict = {}  # how far each condition holds, 0 to 1
 
 
 def fetch_nylon(raw):
@@ -84,6 +120,12 @@ def hertz(midi):
     return 440.0 * 2 ** ((midi - 69) / 12)
 
 
+def fetch_bass(raw):
+    git = ["git", "-C", str(raw)]
+    subprocess.run(["git", "clone", "--depth", "1", "--filter=blob:none", "--no-checkout", META, str(raw)], check=True)
+    subprocess.run([*git, "checkout", "HEAD", "--", "systems/instruments/meta-electric-bass"], check=True)
+
+
 def held_out(string, midi):
     return (midi * 7 + string * 3) % 6 == 0
 
@@ -118,7 +160,7 @@ def load_steel(path):
     x, rate = sf.read(path)
     x = resample_poly(x.mean(1) if x.ndim > 1 else x, RATE, rate)
     names = ["LowE", "A", "D", "G", "B", "HighE"]
-    return [(names.index(string.removeprefix("String")), midi_of(note), VEL[dyn], trim(x))]
+    return [Note(names.index(string.removeprefix("String")), midi_of(note), VEL[dyn], trim(x))]
 
 
 def load_nylon(path):
@@ -147,7 +189,7 @@ def load_nylon(path):
             continue
         if len(runs) == hi - lo + 1 and abs(midi - named) == 1:
             midi = named
-        notes.append((STRINGS.index(string), midi, VEL[dyn], y))
+        notes.append(Note(STRINGS.index(string), midi, VEL[dyn], y))
     return notes
 
 
@@ -163,26 +205,42 @@ def load_electric(path):
             return []
         midi = midi_of(note[0].upper() + note[1:]) - 12  # named an octave high
         x, rate = sf.read(path)
-        string = max(s for s in range(6) if OPEN[s] <= midi)
-        return [(string, midi, VEL[dyn], trim(resample_poly(x, RATE, rate)))]
+        string = max(s for s in range(6) if Rig().open[s] <= midi)
+        return [Note(string, midi, VEL[dyn], trim(resample_poly(x, RATE, rate)))]
     x, _ = sf.read(path)
     x, notes = sosfiltfilt(RUMBLE, x), []
     for i in range(6 * 23):
         y = x[int(max(0, 4 * i - 0.15) * RATE):int((4 * i + 3.35) * RATE)]
-        notes.append((i // 23, OPEN[i // 23] + i % 23, VEL["mf"], y[max(0, np.argmax(np.abs(y) > 0.1 * np.abs(y).max()) - 48):]))
+        notes.append(Note(i // 23, Rig().open[i // 23] + i % 23, VEL["mf"], y[max(0, np.argmax(np.abs(y) > 0.1 * np.abs(y).max()) - 48):]))
     if "PalmMute" not in path.name:
-        return [(*n, n[3], 0, 1) for n in notes]
+        return [n._replace(other=1) for n in notes]
     ringing = load_electric(next(path.parents[3].glob("**/directinput_allsinglenotes.wav")))
-    return [(*n, r[3], 1, 1) for n, r in zip(notes, ringing)]
+    return [n._replace(like=r.x, other=1, conds={"mute": 1}) for n, r in zip(notes, ringing)]
 
 
-def fit_pitch(x, f0, stiff, reach=1.4):
+BASS_RUMBLE = butter(4, 28, "high", fs=RATE, output="sos")
+
+
+def load_bass(path):
+    """One note per file, named for its string, style and pitch, at one level.
+    The third style is fingers with the instrument's tone knob rolled off."""
+    _, string, style, note, _ = path.stem.split("_")
+    x, rate = sf.read(path)
+    x = resample_poly(x.mean(1) if x.ndim > 1 else x, RATE, rate)
+    y = sosfiltfilt(BASS_RUMBLE, np.r_[np.zeros(4800), x])
+    k = np.argmax(np.abs(y) > 0.06 * np.abs(y[:RATE]).max())
+    conds = {"Finger": {}, "Pick": {"pick": 1}, "Vintage": {"dark": 1}}[style]
+    return [Note("EADG".index(string[-1]), midi_of(note), 0.7, y[max(0, k - 48):][:RATE * 6], conds=conds)]
+
+
+def fit_pitch(x, f0, stiff, rig, reach):
     """f0 and stiffness (within `reach` times `stiff`) that put the most log
     energy on k f0 sqrt(1 + B k^2)."""
-    y = x[int(0.08 * RATE):int(1.6 * RATE)]
+    y = x[int(rig.fit_span[0] * RATE):int(rig.fit_span[1] * RATE)]
     size = 1 << 18
     spec = np.abs(np.fft.rfft(y * np.hanning(len(y)), size))
-    spec, df, k = np.log(spec + 3e-4 * spec.max()), RATE / size, np.arange(1, 81)
+    floor, df, k = rig.fit_floor * spec.max(), RATE / size, np.arange(1, 81)
+    spec = np.log(spec + floor) - (np.log(floor) if rig.fit_zero else 0)
     best = (0.0, stiff, -np.inf)
     for coarse in (True, False):
         centre, b0, _ = best
@@ -190,23 +248,22 @@ def fit_pitch(x, f0, stiff, reach=1.4):
         for b in stiffs:
             for cents in centre + (np.linspace(-45, 45, 121) if coarse else np.linspace(-1.5, 1.5, 31)):
                 f = f0 * 2 ** (cents / 1200) * k * np.sqrt(1 + b * k * k)
-                score = spec[np.rint(f[f < min(7000, f0 * 26)] / df).astype(int)].sum()
+                score = spec[np.rint(f[f < min(7000, f0 * rig.fit_to)] / df).astype(int)].sum()
                 if score > best[2]:
                     best = (cents, b, score)
     return best[0], f0 * 2 ** (best[0] / 1200), best[1]
 
 
-def open_stiffness(note):
+def open_stiffness(note, rig):
     """(string, stiffness of the open string) read from one fretted note."""
-    string, midi, _, x = note[:4]
-    fret = midi - OPEN[string]
-    _, _, stiff = fit_pitch(x, hertz(midi), 6e-5 * 2 ** (fret / 6), reach=12)
-    return string, stiff / 2 ** (fret / 6)  # it doubles every six frets
+    fret = note.midi - rig.open[note.string]
+    _, _, stiff = fit_pitch(note.x, hertz(note.midi), 6e-5 * 2 ** (fret / 6), rig, rig.open_reach)
+    return note.string, stiff / 2 ** (fret / 6)  # it doubles every six frets
 
 
-def residual(x, freqs, onset, win=2048, hop=512):
+def residual(x, freqs, onset, win):
     """x minus the partials, solved for in short overlapping windows."""
-    size, n = 1 << 18, int(0.7 * RATE)
+    size, n, hop = 1 << 18, int(0.7 * RATE), win // 4
     y = x[int(0.03 * RATE):RATE]
     spec, df = np.abs(np.fft.rfft(y * np.hanning(len(y)), size)), RATE / size
     f = np.empty(len(freqs))
@@ -231,67 +288,77 @@ def residual(x, freqs, onset, win=2048, hop=512):
     return out[win:win + n]
 
 
-def analyse(note, open_stiff):
-    string, midi, vel, x = note[:4]
-    # What sets the pitch and the level; palm muted; from a second guitar.
-    like, muted, other = note[4:] or (x, 0, 0)
-    fret = midi - OPEN[string]
+def analyse(note, open_stiff, rig):
+    string, midi, vel, x, like, other, conds = note
+    like = x if like is None else like
+    fret = midi - rig.open[string]
     if fret < 0:
         return None
-    x = x[:RATE * 4] / np.sqrt((like[:RATE // 2] ** 2).mean()) * 0.1
-    cents, f0, stiff = fit_pitch(like, hertz(midi), open_stiff[other][string] * 2 ** (fret / 6))
+    win, partials = rig.win, rig.partials
+    x = x[:max(RATE * 4, rig.frames * HOP + win)] * (rig.gain or 0.1 / np.sqrt((like[:RATE // 2] ** 2).mean()))
+    cents, f0, stiff = fit_pitch(like, hertz(midi), open_stiff[other][string] * 2 ** (fret / 6), rig, rig.reach)
     if abs(cents) >= 40:
         return None
-    k = np.arange(1, PARTIALS + 1)
+    k = np.arange(1, partials + 1)
     f = k * f0 * np.sqrt(1 + stiff * k * k)
     f = np.where(f < 16000, f, 0)
-    pad = np.r_[np.zeros(WIN // 2), x]
-    frames = min((len(pad) - WIN) // HOP, FRAMES)
-    window = np.hanning(WIN)
+    pad = np.r_[np.zeros(win // 2), x]
+    frames = min((len(pad) - win) // HOP, rig.frames)
+    window = np.hanning(win)
     window /= window.sum() / 2
-    spec = np.array([np.abs(np.fft.rfft(pad[i * HOP:i * HOP + WIN] * window, 2 * WIN)) for i in range(frames)])
-    df = RATE / 2 / WIN
-    level, floor = np.zeros((PARTIALS, FRAMES)), np.zeros(PARTIALS)
+    spec = np.array([np.abs(np.fft.rfft(pad[i * HOP:i * HOP + win] * window, 2 * win)) for i in range(frames)])
+    df = RATE / 2 / win
+    level, floor = np.zeros((partials, rig.frames)), np.zeros(partials)
     for i in np.nonzero(f)[0]:
         b = int(round(f[i] / df))
         level[i, :frames] = spec[:, b - 2:b + 3].max(1)
         gap = int((f[i] - f0 / 2) / df)
         floor[i] = np.median(spec[max(0, frames - 40):, max(0, gap - 3):gap + 4])
     onset = int(np.argmax(np.abs(x) > 0.1 * np.abs(x).max()))
-    return dict(string=string, midi=midi, fret=fret, vel=vel, muted=muted, other=other, f0=f0, f=f, level=level, floor=floor, frames=frames,
-                onset=onset, rest=residual(x, f[(f > 0) & (f < 13000)], onset))
+    attack = (dict(x=x[:RATE], pluck=pluck_partials(x, f)) if rig.solid else
+              dict(rest=residual(x, f[(f > 0) & (f < 13000)], onset, rig.rest_win)))
+    return dict(string=string, midi=midi, fret=fret, vel=vel, other=other, conds=[conds.get(c, 0) for c in rig.conds],
+                f0=f0, f=f, level=level, floor=floor, frames=frames, onset=onset, **attack)
 
 
-# The string net. src/dsp/modules/guitar.cpp evaluates the same thing.
-def table(t, log_hz):
-    u = jnp.clip((log_hz - LOG_LO) / (LOG_HI - LOG_LO), 0, 1) * (TABLE - 1.001)
+# The string net. `predict` in src/dsp/plucked.h evaluates the same thing.
+def table(t, log_hz, lo):
+    u = jnp.clip((log_hz - np.log(lo)) / (LOG_HI - np.log(lo)), 0, 1) * (TABLE - 1.001)
     i = jnp.floor(u).astype(int)
     return t[i] + (u - i) * (t[i + 1] - t[i])
 
 
-def string_net(p, string, fret, f, k, z, vel, muted, other):
+def share(raw):  # of the open string's length, 0.04 to 0.39
+    return jax.nn.sigmoid(raw) * 0.35 + 0.04
+
+
+def string_net(p, rig, string, fret, f, k, z, vel, conds, other):
     """One partial: level dB, slow mode over fast dB, both decays, beat, phase."""
     lk, lf = jnp.log(k), jnp.log(f)
-    pluck = (jax.nn.sigmoid(p["pluck"]) * 0.35 + 0.04) * 2.0 ** (fret / 12)
+    pluck = share(p["pluck"]) * 2.0 ** (fret / 12)
     comb = jnp.sin(jnp.pi * k * pluck) ** 2
+    extra = [table(c, lf, rig.lo) for c in p["places"]]
+    if rig.pickup:
+        extra.insert(0, jnp.log(jnp.sin(jnp.pi * k * share(p["pickup"]) * 2.0 ** (fret / 12)) ** 2 + 0.02) / 3)
     x = jnp.concatenate([p["embed"][string], jnp.array([fret / 12, lk / 3, k / 30, jnp.log(comb + 0.02) / 3,
-                         jnp.sin(jnp.pi * lk / 2), jnp.cos(jnp.pi * lk / 2)]), z, jnp.array([vel])])
+                         jnp.sin(jnp.pi * lk / 2), jnp.cos(jnp.pi * lk / 2)]), z, jnp.array([vel, *extra])])
     for n, (w, b) in enumerate(p["net"][:-1]):
-        x = jax.nn.soft_sign(x @ w + b + (muted * p["mute"] if n == 0 else 0))
+        x = jax.nn.soft_sign(x @ w + b + (conds @ p["conds"] if n == 0 else 0))
     o = x @ p["net"][-1][0] + p["net"][-1][1]
-    slow = jnp.exp(0.7 * o[1] + table(p["damp"], lf))
-    return -30 + 10 * (o[0] + table(p["body"], lf) + other * table(p["other"], lf)), 6 * o[3], slow, slow * (1 + jnp.exp(o[2] + 1)), 6 * jnp.pi * jnp.tanh(o[4]), o[5]
+    slow = jnp.exp(0.7 * o[1] + table(p["damp"], lf, rig.lo))
+    curve = p["body"] + (jnp.arange(1, len(p["other"]) + 1) == other) @ p["other"]  # its own, plus its recordings'
+    return -30 + 10 * (o[0] + table(curve, lf, rig.lo)), 6 * o[3], slow, slow * (1 + jnp.exp(o[2] + 1)), 6 * jnp.pi * jnp.tanh(o[4]), o[5]
 
 
 POINTS = 17
-OFFSETS = ((np.arange(POINTS) + 0.5) / POINTS * WIN - WIN / 2) / RATE
+OFFSETS = (np.arange(POINTS) + 0.5) / POINTS - 0.5
 WEIGHTS = np.hanning(POINTS + 2)[1:-1] / np.hanning(POINTS + 2)[1:-1].sum()
 
 
-def envelope_db(voice, t, floor):
+def envelope_db(voice, t, floor, win):
     """The level an analysis window centred on t would read, over the floor."""
     level, mix, slow, fast, beat, phase = voice
-    s = t[:, None] + OFFSETS
+    s = t[:, None] + OFFSETS * win / RATE
     on, s = s >= 0, jnp.maximum(s, 0)
     g = 10 ** (mix / 20)
     re = (jnp.exp(-slow * s) * g + jnp.exp(-fast * s) * jnp.cos(beat * s + phase)) / (1 + g)
@@ -300,30 +367,32 @@ def envelope_db(voice, t, floor):
     return 10 * jnp.log10(a ** 2 + floor ** 2)
 
 
-def train_strings(notes, steps=1800, batch=40):
+def train_strings(notes, rig, batch=40):
     keys = jax.random.split(jax.random.PRNGKey(0), 8)
 
     def layer(key, i, o, scale=1.0):
         return [jax.random.normal(key, (i, o)) * scale / np.sqrt(i), jnp.zeros(o)]
-    p = dict(net=[layer(keys[0], 10 + LATENT, HIDDEN), layer(keys[1], HIDDEN, HIDDEN), layer(keys[2], HIDDEN, 6, 0.1)],
-             embed=jax.random.normal(keys[3], (6, 3)) * 0.3, pluck=jnp.array(0.0), body=jnp.zeros(TABLE),
-             damp=jnp.linspace(-0.5, 2.0, TABLE), mute=jnp.zeros(HIDDEN), other=jnp.zeros(TABLE), z=jnp.zeros((len(notes), LATENT)))
-    at = np.unique(np.r_[np.arange(12), np.geomspace(12, 280, 30).astype(int)])
+    p = dict(net=[layer(keys[0], 10 + LATENT + rig.pickup + rig.places, HIDDEN), layer(keys[1], HIDDEN, HIDDEN), layer(keys[2], HIDDEN, 6, 0.1)],
+             embed=jax.random.normal(keys[3], (len(rig.open), 3)) * 0.3, pluck=jnp.array(0.0), pickup=jnp.array(-1.0),
+             places=jax.random.normal(keys[4], (rig.places, 1)) * jnp.cos(jnp.linspace(0, 9, TABLE)), body=jnp.zeros(TABLE),
+             damp=jnp.linspace(-0.5, 2.0, TABLE), conds=jnp.zeros((len(rig.conds), HIDDEN)),
+             other=jnp.zeros((max(n["other"] for n in notes), TABLE)), z=jnp.zeros((len(notes), LATENT)))
+    at = np.unique(np.r_[np.arange(12), np.geomspace(12, rig.frames - 20, 30).astype(int)])
     col = lambda name: np.array([n[name] for n in notes])  # noqa: E731
     f, level = col("f"), col("level")[:, :, at]
     peak = level.max((1, 2))[:, None]
-    floor = np.maximum(col("floor"), peak * 10 ** (-75 / 20))
+    floor = np.maximum(col("floor"), peak * 10 ** (-rig.range_db / 20))
     truth = 10 * np.log10(level ** 2 + floor[..., None] ** 2)
     # Weigh partials by how far they clear their floor and how loud they are.
     clear = np.clip((truth.max(-1) - 20 * np.log10(floor) - 6) / 10, 0.02, 1)
-    loud = np.clip((level.max(-1) / peak * 1e3) ** 0.35, 0.02, 1)
+    loud = np.clip((level.max(-1) / peak * rig.loud[0]) ** rig.loud[1], 0.02, 1)
     weight = ((f > 0) & (f < 12000))[..., None] * (clear * loud)[..., None] * (at[None] < col("frames")[:, None] - 10)[:, None]
-    data = [jnp.array(a) for a in (col("string"), col("fret").astype(float), np.where(f > 0, f, 16000.0), floor, col("vel"), col("muted"), col("other"), truth, weight)]
-    t, k = jnp.array(at * HOP / RATE), jnp.arange(1.0, PARTIALS + 1)
+    data = [jnp.array(a) for a in (col("string"), col("fret").astype(float), np.where(f > 0, f, 16000.0), floor, col("vel"), col("conds").astype(float), col("other"), truth, weight)]
+    t, k = jnp.array(at * HOP / RATE), jnp.arange(1.0, rig.partials + 1)
 
     def miss(p, i, z):
-        string, fret, fs, fl, vel, muted, other, y, w = (d[i] for d in data)
-        guess = jax.vmap(lambda f, k, l: envelope_db(string_net(p, string, fret, f, k, z, vel, muted, other), t, l))(fs, k, fl)
+        string, fret, fs, fl, vel, conds, other, y, w = (d[i] for d in data)
+        guess = jax.vmap(lambda f, k, l: envelope_db(string_net(p, rig, string, fret, f, k, z, vel, conds, other), t, l, rig.win))(fs, k, fl)
         return guess - y, w
 
     def loss(p, key):
@@ -334,12 +403,12 @@ def train_strings(notes, steps=1800, batch=40):
         z = p["z"][ix] * (jax.random.uniform(drop, (batch, 1)) > 0.4)
         e, w = jax.vmap(lambda i, z: miss(p, i, z))(ix, z)
         fit = (((jnp.sqrt(e ** 2 + 1) - 1) * w).sum((1, 2)) / w.sum((1, 2))).mean()
-        rough = sum((jnp.diff(p[c], 2) ** 2).sum() for c in ("body", "damp", "other"))
+        rough = sum((jnp.diff(p[c], 2) ** 2).sum() for c in ("body", "damp", "other", "places"))
         return fit + 0.004 * rough + 0.02 * (p["z"] ** 2).mean() + 1e-4 * sum((w[0] ** 2).sum() for w in p["net"])
 
     held = np.array([held_out(n["string"], n["midi"]) for n in notes])
     train = jnp.array(np.nonzero(~held)[0])
-    opt = optax.chain(optax.clip_by_global_norm(1.0), optax.adam(optax.cosine_decay_schedule(4e-3, steps)))
+    opt = optax.chain(optax.clip_by_global_norm(1.0), optax.adam(optax.cosine_decay_schedule(4e-3, rig.steps)))
     state = opt.init(p)
 
     @jax.jit
@@ -348,7 +417,7 @@ def train_strings(notes, steps=1800, batch=40):
         updates, state = opt.update(grads, state)
         return optax.apply_updates(p, updates), state
     key = jax.random.PRNGKey(1)
-    for _ in range(steps):
+    for _ in range(rig.steps):
         key, sub = jax.random.split(key)
         p, state = step(p, state, sub)
 
@@ -356,8 +425,8 @@ def train_strings(notes, steps=1800, batch=40):
         e, w = miss(p, i, jnp.zeros(LATENT))
         return (jnp.abs(e) * w).sum() / w.sum()
     scores = np.array(jax.lax.map(mean_miss, jnp.arange(len(notes))))
-    muted = col("muted") == 1
-    for name, some in (("strings", ~muted), ("palm mutes", muted)):
+    conds = np.c_[col("conds"), ~col("conds").any(1)] == 1
+    for name, some in zip([*rig.conds, "strings"], conds.T):
         if some.any():
             print(f"{name}: mean miss per partial {scores[some & ~held].mean():.2f} dB trained, {scores[some & held].mean():.2f} dB held out")
     return jax.tree.map(np.array, p)
@@ -390,7 +459,7 @@ def likely_modes(thumps, count=6):
     return np.sort(found)
 
 
-def train_attack(notes, pre=48, span=3360, keep=24000):
+def train_attack(notes, rig, pre=48, span=3360, keep=24000):
     notes = [n for n in notes if len(n["rest"]) + pre - n["onset"] >= keep]
     rest = np.array([np.r_[np.zeros(pre), n["rest"]][n["onset"]:][:keep] for n in notes])
     held = np.array([held_out(n["string"], n["midi"]) for n in notes])
@@ -439,10 +508,10 @@ def train_attack(notes, pre=48, span=3360, keep=24000):
     y = np.c_[20 * np.log10(np.abs(kick) + 1e-7), level, np.log(fall)]
     bands, levels = level.shape[1], modes + level.shape[1]
     mean, scale = y[~held].mean(0), np.r_[np.full(levels, 6.0), np.full(bands, 0.4)]
-    x = np.array([[n["fret"] / 12, n["vel"], *np.eye(6)[n["string"]]] for n in notes])
+    x = np.array([[n["fret"] / 12, n["vel"], *np.eye(len(rig.open))[n["string"]]] for n in notes])
     goal, keys = (y - mean) / scale, jax.random.split(jax.random.PRNGKey(0), 2)
-    q = [jax.random.normal(keys[0], (8, 16)) * 0.4, jnp.zeros(16), jax.random.normal(keys[1], (16, y.shape[1])) * 0.05, jnp.zeros(y.shape[1]), jnp.zeros((2, 16))]
-    tags = np.array([[n["muted"], n["other"]] for n in notes], float)
+    q = [jax.random.normal(keys[0], (x.shape[1], 16)) * 0.4, jnp.zeros(16), jax.random.normal(keys[1], (16, y.shape[1])) * 0.05, jnp.zeros(y.shape[1]), jnp.zeros((len(rig.conds) + 1, 16))]
+    tags = np.array([[*n["conds"], n["other"] > 0] for n in notes], float)
 
     def net(q, x, tags):
         return jax.nn.soft_sign(x @ q[0] + q[1] + tags @ q[4]) @ q[2] + q[3]
@@ -454,8 +523,135 @@ def train_attack(notes, pre=48, span=3360, keep=24000):
     miss = np.abs((np.array(net(q, x, tags)) - goal) * scale)[:, :levels]
     print(f"attack: mean miss {miss[~held].mean():.2f} dB trained, {miss[held].mean():.2f} dB held out")
     # What the second guitar adds stays here: the module plays the first.
-    return dict(mute=q[4][0], w0=q[0], b0=q[1], w1=q[2] * scale, b1=q[3] * scale + mean, hz=hz, decay=decay, phase=phase,
+    return dict(conds=q[4][:-1], w0=q[0], b0=q[1], w1=q[2] * scale, b1=q[3] * scale + mean, hz=hz, decay=decay, phase=phase,
                 noise_hz=np.sqrt(edges[1:] * edges[:-1]), noise_width=np.diff(edges))
+
+# The bass's pluck. A solid body has no box, and its pickup hears the string's
+# own edge, so the attack is mostly the partials starting in the right pattern;
+# src/dsp/modules/bass.cpp evaluates the same things.
+KNOTS = np.linspace(np.log(35.0), np.log(4000.0), 14)  # of the starting phases' curve
+LAG = 0.0015  # seconds from the gate to the instant the partials' phases are given for
+SWELL = (0.0025, 0.0007)  # seconds a finger and a pick take to let go of the string
+
+
+def pluck_partials(x, freqs, skip=0.010, rounds=6):
+    """Pitch, decay and complex level, at sample 0, of the partials at `freqs`
+    just after the pluck: least squares over a dozen periods, refined by
+    Gauss-Newton steps. x starts within a few ms before the pluck."""
+    near = freqs[(freqs > 0) & (freqs < 6000)]
+    first, n = near[0], len(near)
+    t = np.arange(int(max(10 / first, 0.25) * RATE)) / RATE
+    y = np.r_[x, np.zeros(RATE)][int(skip * RATE):][:len(t)]
+    window, f, d = np.exp(-t / 0.16), near.copy(), 2 + near * 0.003
+    for i in range(rounds + 1):
+        turn = np.exp((-d + 2j * np.pi * f) * t[:, None])
+        if i < rounds:  # the second half of the columns moves each partial's pitch and decay
+            turn = np.c_[turn, turn * t[:, None]]
+        a = np.c_[turn.real, -turn.imag] * window[:, None]
+        gram = a.T @ a
+        gram[np.diag_indices_from(gram)] *= 1 + 1e-5
+        c = np.linalg.solve(gram, a.T @ (y * window))
+        c = c[:len(c) // 2] + 1j * c[len(c) // 2:]
+        if i < rounds:
+            move, c = c[n:] / np.where(np.abs(c[:n]) < 1e-9, 1e-9, c[:n]), c[:n]
+            slack = near * 0.002 + first * 0.04
+            f = np.clip(f + np.clip(move.imag / (2 * np.pi), -2, 2), near - slack, near + slack)
+            d = np.clip(d - np.clip(move.real, -20, 20), 0.05, np.minimum(60, 6 + 0.012 * f))
+    return f, d, c * np.exp((d - 2j * np.pi * f) * skip)
+
+
+def pattern(spots, fret, pick, count):
+    """The sign each partial starts with: plucked at one share of the string,
+    heard at another. Shares are of the open string, from the bridge."""
+    finger, plectrum, pickup = spots
+    k = np.pi * np.arange(1, count + 1) * 2.0 ** (fret[:, None] / 12)
+    return np.sign(np.sin(k * (finger + pick * (plectrum - finger))[:, None]) * np.sin(k * pickup))
+
+
+def fit_pattern(f, c, fret, pick, held):
+    """Where the string is plucked and heard, the phases' curve over log
+    frequency, and the instant each note was let go."""
+    size, count = np.abs(c), f.shape[1]
+    weight = np.where((f > 0) & (f < 4000), size ** 0.6, 0)
+    unit = weight / weight.sum(1, keepdims=True) * np.exp(1j * np.angle(c))
+    u = np.clip((np.log(np.maximum(f, 1)) - KNOTS[0]) / (KNOTS[1] - KNOTS[0]), 0, len(KNOTS) - 1.001)
+    hat = np.maximum(0, 1 - np.abs(u[..., None] - np.arange(len(KNOTS))))
+    at = np.arange(0.001, 0.012, 5e-5)
+    turned = unit[..., None] * np.exp(2j * np.pi * f[..., None] * at)
+
+    def fit(spots, rounds):
+        signs, curve = pattern(spots, fret, pick, count), np.full(len(KNOTS), -0.4 * np.pi)
+        for _ in range(rounds):
+            match = np.einsum("nkt,nk->nt", turned, signs * np.exp(-1j * (hat @ curve))).real
+            best = match.argmax(1)
+            here = np.take_along_axis(turned, best[:, None, None], 2)[..., 0] * signs
+            off = np.einsum("nk,nkq->q", (here * np.exp(-1j * (hat @ curve)))[~held], hat[~held])
+            curve = curve + np.angle(off + 1e-3)
+            curve[1:-1] = (curve[:-2] + 2 * curve[1:-1] + curve[2:]) / 4
+        return match.max(1), at[best], curve
+    found = differential_evolution(lambda v: -fit(v, 3)[0][~held].mean(), [(0.03, 0.35), (0.02, 0.2), (0.03, 0.25)],
+                                   maxiter=20, popsize=12, seed=0, polish=False).x
+    return (found, *fit(found, 8))
+
+
+def bass_features(notes):
+    """What a thump's kick is linear in; the pick and the tone knob follow the place."""
+    fret, tags = np.array([n["fret"] / 12 for n in notes]), np.array([n["conds"][1:] for n in notes], float).reshape(len(notes), -1)
+    return np.c_[fret, np.eye(4)[[n["string"] for n in notes]], tags, fret[:, None] * tags]
+
+
+def train_pluck(notes, rig, span=2400):
+    """Fits the bass's attack: where its partials start, and two dead thumps
+    with kicks linear in the note's place.
+    Notes carry `x`, whose pluck is a few ms in, and `pluck`, the partials."""
+    notes = [n for n in notes if n["other"] == 0]
+    held = np.array([held_out(n["string"], n["midi"]) for n in notes])
+    fret, pick = np.array([n["fret"] for n in notes], float), np.array([n["conds"][rig.conds.index("pick")] for n in notes], float)
+    count = max(len(n["pluck"][0]) for n in notes)
+    f, d, c = (np.array([np.r_[n["pluck"][i], np.zeros(count - len(n["pluck"][i]))] for n in notes]) for i in range(3))
+    spots, match, let_go, curve = fit_pattern(f, c, fret, pick, held)
+    print(f"pluck: finger at {spots[0]:.3f}, pick at {spots[1]:.3f}, pickup at {spots[2]:.3f} of the string; phases agree {match[~held].mean():.2f} trained, {match[held].mean():.2f} held out")
+    # What the partials leave, once they swell in as the string is let go.
+    t = np.arange(2 * span) / RATE
+    swell = 0.5 - 0.5 * np.cos(np.pi * np.clip(t / (SWELL[0] + pick[:, None] * (SWELL[1] - SWELL[0])), 0, 1))
+    rest = np.empty((len(notes), 2 * span))
+    for i, n in enumerate(notes):
+        start = int(round((let_go[i] - LAG) * RATE))
+        s = t + start / RATE
+        tones = np.exp(-d[i] * np.maximum(s, let_go[i])[:, None] + 2j * np.pi * f[i] * s[:, None]) @ c[i]
+        rest[i] = np.r_[n["x"], np.zeros(RATE)][start:][:2 * span] - tones.real * swell[i]
+    fade = np.r_[np.ones(span), np.hanning(2 * span)[span:]]
+    low = np.fft.rfft(rest * fade, 8192, axis=1) / (1 + (np.fft.rfftfreq(8192, 1 / RATE) / 1500) ** 8)
+    low = np.fft.irfft(low, axis=1)[:, :span]
+    # A thump is a decaying tone; `swell` rows differ, so solve each style apart.
+    good, unit = match > 0.4, low / np.sqrt((low ** 2).sum(1, keepdims=True))
+    styles = [(np.nonzero(pick == s)[0], jnp.array(swell[pick == s][0, :span])) for s in (0, 1)]
+    clock, p = jnp.array(t[:span]), jnp.log(jnp.array([84.0, 470, 250, 850]))
+
+    def unexplained(p):
+        total = 0
+        for rows, gate in styles:
+            y = jnp.array(unit[rows[good[rows] & ~held[rows]]])
+            kick, basis = solve_modes(p, y, clock, gate)
+            total += ((y - kick @ basis.T) ** 2).sum(1).mean() / 2
+        return total
+    p = descend(unexplained, p, 0.01, 400)
+    modes = len(p) // 2
+    hz, decay, kick = np.exp(np.array(p[:modes])), np.exp(np.array(p[modes:])), np.empty((len(notes), 2 * modes))
+    for rows, gate in styles:
+        kick[rows] = np.array(solve_modes(p, jnp.array(low[rows]), clock, gate)[0])
+    x, fitted = np.c_[np.ones(len(notes)), bass_features(notes)], good & ~held
+    ridge = np.eye(x.shape[1]) * 0.01 * fitted.sum()
+    ridge[0, 0] = 0
+    w = np.linalg.solve(x[fitted].T @ x[fitted] + ridge, x[fitted].T @ kick[fitted])
+    guess, left = x @ w, np.empty(len(notes))
+    for rows, gate in styles:
+        basis = np.array(solve_modes(p, jnp.array(low[rows]), clock, gate)[1])
+        left[rows] = ((low[rows] - guess[rows] @ basis.T) ** 2).sum(1) / (low[rows] ** 2).sum(1)
+    print(f"thumps: {hz.round()} Hz, decays {decay.round()} per s; predicted kicks leave {np.median(left[fitted]):.0%} of the rest trained, {np.median(left[held & good]):.0%} held out")
+    # Each kick's cosine part, then its sine part, as a complex level re - i im.
+    w[:, modes:] *= -1
+    return dict(spots=spots, curve=curve, swell=[LAG, *SWELL], hz=hz, decay=decay, w=w[1:], b=w[0])
 
 
 def descend(loss, p, rate, steps):
@@ -471,25 +667,29 @@ def descend(loss, p, rate, steps):
     return p
 
 
-def write(path, strings, stiff, p, a):
-    """One GuitarNet initialiser, in the order guitar.cpp declares its fields."""
-    lines = ["// Generated by tools/train_guitar.py; do not edit. The `guitar` module's",
-             f"// {strings} weights; docs/attribution.md names the recordings."]
+def write(path, strings, rig, stiff, p, a):
+    """One GuitarNet or BassNet initialiser, in the order its module declares the fields."""
+    bass = strings == "bass"
+    title = "The `bass` module's weights" if bass else f"The `guitar` module's\n// {strings} weights"
+    lines = [f"// Generated by tools/train_guitar.py; do not edit. {title};", "// docs/attribution.md names the recordings."]
 
     def number(v):
         s = f"{v:.5g}"
         return s + ("f" if "." in s or "e" in s else ".f")
     (w0, b0), (w1, b1), (w2, b2) = p["net"]
     w0 = np.delete(w0, range(9, 9 + LATENT), 0)  # the latent is zero in use
-    pluck = 0.35 / (1 + np.exp(-p["pluck"])) + 0.04
-    fields = dict(stiff=stiff, pluck=[pluck], embed=p["embed"], w0=w0.T, b0=b0, w1=w1.T, b1=b1, w2=w2.T, b2=b2,
-                  body=p["body"], damp=p["damp"], **{f"attack_{k}": v.T for k, v in a.items()})
-    for name, v in (("mute", p["mute"]), ("attack_mute", fields.pop("attack_mute"))):
-        if v.any():  # last, so that a guitar without muted notes can leave them out
-            fields[name] = v
-    if strings in STRAY:
-        fields["stray"] = [STRAY[strings]]
-    lines.append(f"constexpr GuitarNet k{strings.capitalize()} = {{")
+    heard = dict(pickup=[share(p["pickup"])], views=p["places"]) if bass else {}
+    kicks = a.pop("conds", [None] * len(rig.conds))
+    fields = dict(stiff=stiff, pluck=[share(p["pluck"])], embed=p["embed"], w0=w0.T, b0=b0, w1=w1.T, b1=b1, w2=w2.T, b2=b2,
+                  body=p["body"], damp=p["damp"], **heard, **{f"attack_{k}": np.transpose(v) for k, v in a.items()})
+    if bass:  # its mute is a rule of tools/fit_touch.py's, and it was played at one velocity
+        fields.update(w0=np.where(np.arange(len(w0)) == 9, 0, w0.T), b0=b0 + 0.7 * w0[9],
+                      touch=p["conds"][1:])
+    elif p["conds"].any():  # last, so that a guitar without muted notes can leave them out
+        fields.update(mute=p["conds"], attack_mute=kicks)
+    if rig.stray:
+        fields["stray"] = [rig.stray]
+    lines.append(f"constexpr {'BassNet' if bass else 'GuitarNet'} k{strings.capitalize()} = {{")
     for name, values in fields.items():
         v = np.asarray(values, float).ravel()
         lines.append(f"    {{  // {name}")
@@ -499,10 +699,27 @@ def write(path, strings, stiff, p, a):
     Path(path).write_text("\n".join(lines) + "\n")
 
 
-SETS = {"nylon": (fetch_nylon, load_nylon, ["**/*.mono.aif"]),
-        "steel": (fetch_steel, load_steel, ["**/INSGuitarSteel_*.ogg"]),
+BASS = Rig(open=(28, 33, 38, 43), partials=80, win=6144, frames=500, lo=30.0, rest_win=6144, gain=0.72, range_db=90.0,
+           fit_to=50, fit_span=(0.01, 0.35), fit_floor=1e-5, fit_zero=True, open_reach=3.0, reach=1.05,
+           conds=("mute", "pick", "dark"), pickup=True, places=4, loud=(10.0, 0.25), steps=4000, solid=True)
+SETS = {"nylon": (fetch_nylon, load_nylon, ["**/*.mono.aif"], Rig()),
+        "steel": (fetch_steel, load_steel, ["**/INSGuitarSteel_*.ogg"], Rig()),
         "electric": (fetch_electric, load_electric,
-                     ["**/green/ord/*.wav", "**/directinput_allsinglenotes.wav", "**/directinput_PalmMute.wav"])}
+                     ["**/green/ord/*.wav", "**/directinput_allsinglenotes.wav", "**/directinput_PalmMute.wav"], Rig(stray=0.25)),
+        "bass": (fetch_bass, load_bass, ["**/INSBassElectric_*.ogg"], BASS)}
+
+
+def load_all(load, paths, rig):
+    """Every note analysed, and each string's stiffness when open."""
+    with ProcessPoolExecutor() as pool:
+        notes = [n for some in pool.map(load, paths, chunksize=4) for n in some]
+        stiff = []
+        for other in range(1 + max(n.other for n in notes)):  # each instrument has strings of its own
+            clear = [n for n in notes if n.other == other and not n.conds.get("mute") and 2 <= n.midi - rig.open[n.string] <= 10 and n.vel > 0.5]
+            reads = np.array(list(pool.map(partial(open_stiffness, rig=rig), clear, chunksize=4))).reshape(-1, 2)
+            stiff.append([np.median(reads[reads[:, 0] == s, 1]) if s in reads[:, 0] else 0 for s in range(len(rig.open))])
+            print("open strings' stiffness", " ".join(f"{v:.1e}" for v in stiff[-1]))
+        return [n for n in pool.map(partial(analyse, open_stiff=stiff, rig=rig), notes, chunksize=4) if n], stiff
 
 
 def main():
@@ -512,21 +729,13 @@ def main():
     ap.add_argument("--out")
     ap.add_argument("--fetch", action="store_true")
     args = ap.parse_args()
-    fetch, load, patterns = SETS[args.strings]
+    fetch, load, patterns, rig = SETS[args.strings]
     if args.fetch:
         fetch(args.dir)
-    with ProcessPoolExecutor() as pool:
-        notes = [n for some in pool.map(load, sorted(p for g in patterns for p in args.dir.glob(g)), chunksize=4) for n in some]
-        stiff = []
-        for other in (0, 1):  # each guitar has strings of its own
-            clear = [n for n in notes if (n[4:] or (0, 0, 0))[1:] == (0, other) and 2 <= n[1] - OPEN[n[0]] <= 10 and n[2] > 0.5]
-            reads = np.array(list(pool.map(open_stiffness, clear, chunksize=4))).reshape(-1, 2)
-            stiff.append([np.median(reads[reads[:, 0] == s, 1]) if len(reads) else 0 for s in range(6)])
-            print("open strings' stiffness", " ".join(f"{v:.1e}" for v in stiff[-1]))
-        notes = [n for n in pool.map(partial(analyse, open_stiff=stiff), notes, chunksize=4) if n]
+    notes, stiff = load_all(load, sorted(p for g in patterns for p in args.dir.glob(g)), rig)
     print(f"{len(notes)} notes, {sum(held_out(n['string'], n['midi']) for n in notes)} held out")
-    out = args.out or f"src/dsp/guitar_{args.strings}.inc"
-    write(out, args.strings, stiff[0], train_strings(notes), train_attack(notes))
+    out = args.out or ("src/dsp/bass.inc" if args.strings == "bass" else f"src/dsp/guitar_{args.strings}.inc")
+    write(out, args.strings, rig, stiff[0], train_strings(notes, rig), (train_pluck if rig.solid else train_attack)(notes, rig))
 
 
 if __name__ == "__main__":

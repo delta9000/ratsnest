@@ -211,7 +211,8 @@ Cables sum onto input bases. The classic self-owns:
 
 - `tempo.seconds -> dly.time` with the default `time: 0.4` base gives, for a
   dotted 8th at 120 BPM, a 0.775 s delay instead of 0.375. Write
-  `delay { time: 0ms }` and let the tempo module own the input outright.
+  `delay { time: 0ms }` and let the tempo module own the input outright. `check`
+  warns about this one, and about an envelope into `vca.cv` without `gain: 0`.
 - **Velocity that does nothing.** `fm.vel` rests at 1 and stops at 1, so a
   velocity cabled into it is lost until you write `fm { vel: 0 }` (and a
   `vel_sens` for the operators that should follow it; it defaults to 0). `check` warns
