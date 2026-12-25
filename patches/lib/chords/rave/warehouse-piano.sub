@@ -1,0 +1,56 @@
+# warehouse-piano.sub -- rave chord sound: a hard bright piano squashed flat,
+# for hands-in-the-air stabs.
+#
+# Same ports as every sub in lib/chords/: `p1`..`p4` (v/oct), `gate` and `vel`
+# in, `l` and `r` out. In use: patches/kits/rave.patch.
+
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0 }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.p = piano { hardness: 1, decay: 0.7, seed: 3 }
+ch.gate -> v.p.gate
+ch.voct -> v.p.voct
+ch.vel -> v.p.vel
+board = soundboard { body: 0.5, resonance: 0.5 }
+v.p -> board.in
+board.l -> bl.a
+board.r -> br.a
+
+fx1 = eq { hp_freq: 180hz, mid1_freq: 2600hz, mid1_gain: 6, high_freq: 6khz, high_gain: 4 }
+bl -> fx1.in_l : 1.81
+br -> fx1.in_r : 1.81
+fx2 = compressor { threshold: -20, ratio: 6, attack: 0.002, release: 0.08, makeup: 8 }
+fx1.out_l -> fx2.in_l
+fx1.out_r -> fx2.in_r
+fx3 = reverb { model: plate, size: 1, decay: 0.55, damp: 0.3, mix: 0.14 }
+fx2.out_l -> fx3.in_l
+fx2.out_r -> fx3.in_r
+fx3.out_l -> l.in : 0.521
+fx3.out_r -> r.in : 0.521
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

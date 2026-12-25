@@ -1,0 +1,101 @@
+# trance.trk -- 138 BPM, 16 bars: four bars on each of the kit's four chord sounds.
+track harm note cva cvb cvd                 # 1 the chords; feeds c1..c4
+track root note                             # 2 their bass notes; feeds bass
+track kick note vel len 1                   # 3
+track snare note vel len 1                  # 4
+track hat note vel len 1                    # 5
+track perc note vel len 1                   # 6
+track bass note vel from root               # 7
+track lead note vel                         # 8
+track c1 note vel cva cvb cvd from harm      # 9 anthem
+track c2 note vel cva cvb cvd from harm      # 10 glass-pluck
+track c3 note vel cva cvb cvd from harm      # 11 gated
+track c4 note vel cva cvb cvd from harm      # 12 dawn-choir
+
+pattern chords 4x16 harm root
+1:00 | A3 C4 E4 A4 | A1
+2:00 | A3 C4 F4 A4 | F1
+3:00 | G3 C4 E4 G4 | C2
+4:00 | G3 B3 D4 G4 | G1
+
+pattern kick 16 kick
+lane kick 9...9...9...9...
+pattern snare 16 snare
+lane snare ....9.......9...
+pattern hat 16 hat
+lane hat ..8...8...8...8.
+pattern perc 16 perc
+lane perc 5353535353535353
+pattern bass 16 bass
+02 | t1:1 .9
+03 | t1:1 .7
+06 | t1:1 .9
+07 | t1:1 .7
+10 | t1:1 .9
+11 | t1:1 .7
+14 | t1:1 .9
+15 | t1+12:1 .7
+
+pattern lead 4x16 lead
+1:00 | E5:3 .8
+1:03 | E5:3 .8
+1:06 | D5:2 .8
+1:08 | C5:4 .8
+1:12 | D5:4 .8
+2:00 | C5:3 .8
+2:03 | C5:3 .8
+2:06 | A4:2 .8
+2:08 | C5:4 .8
+2:12 | E5:4 .8
+3:00 | G5:3 .8
+3:03 | G5:3 .8
+3:06 | E5:2 .8
+3:08 | D5:4 .8
+3:12 | E5:4 .8
+4:00 | D5:6 .8
+4:06 | B4:2 .8
+4:08 | D5:8 .8
+
+# anthem
+pattern c1 16 c1
+00 | t:3 1
+03 | t:3 .85
+06 | t:2 .9
+08 | t:3 .95
+11 | t:3 .85
+14 | t:2 .9
+# glass-pluck
+pattern c2 16 c2
+00 | t:1 1
+02 | t:1 .7
+03 | t:1 .85
+05 | t:1 .7
+06 | t:1 .9
+08 | t:1 .95
+10 | t:1 .7
+11 | t:1 .85
+13 | t:1 .7
+14 | t:1 .9
+# gated
+pattern c3 16 c3
+00 | t:1 1
+01 | t:1 .6
+03 | t:1 .9
+04 | t:1 .8
+06 | t:1 .9
+07 | t:1 .6
+09 | t:1 .9
+10 | t:1 .8
+12 | t:1 1
+13 | t:1 .6
+14 | t:1 .8
+15 | t:1 .7
+# dawn-choir
+pattern c4 16 c4
+00 | t:15 .85
+
+section s1 chords+kick+hat+bass+c1
+section s2 chords+kick+snare+hat+perc+bass+lead+c2
+section s3 chords+kick+snare+hat+perc+bass+c3
+section s4 chords+kick+snare+hat+perc+bass+lead+c4
+order s1 s2 s3 s4

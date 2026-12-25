@@ -21,6 +21,35 @@ Keep `slew` near 0, or the delay's time smoother smears the sweep. A single
 positive-feedback delay line has no true through-zero and no hollow
 negative-feedback flange; those would need a dedicated setup.
 
+## Bowed string, with a body (`bow`)
+
+The gate moves the bow arm and `speed` is the loudness, so shape that and
+not a `vca` afterwards:
+
+```text
+arm = adsr { attack: 0.12, decay: 0.6, sustain: 0.75, release: 0.15, curve: lin }
+vio = bow { position: 0.13, brightness: 0.8, noise: 0.3 }
+box = sub { file: "lib/violin-body.sub" }     # or cello-body.sub
+song.gate1 -> arm.gate
+song.voct1 -> vio.v_oct
+arm -> vio.speed : 0.6
+vio -> box.in
+box.l -> out.left : 0.2
+box.r -> out.right : 0.2
+```
+
+For a guitar put `lib/guitar-body.sub` or `lib/nylon-body.sub` after a `pluck`.
+For a whole section or strummed chords, start from `lib/chords/strings.sub`,
+`lib/chords/steel.sub` or `lib/chords/nylon.sub`.
+
+## A genre kit to start from (`patches/kits/`)
+
+Ten kits (dub techno, deep house, trance, drum and bass, synthwave, lo-fi,
+ambient, rave, funk and disco, rock and metal), each with drums, bass, lead and
+four chord sounds, mixed and playing 16 bars. Copy the `.patch` and `.trk`
+together, then change the notes. To swap a chord sound, change its file name:
+everything in `lib/chords/` has the same ports.
+
 ## Euclidean variation
 
 ```text

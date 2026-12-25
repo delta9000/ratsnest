@@ -462,6 +462,22 @@ physically-modeled kick: membrane modal bank + pitch collapse. Mode ratios are t
 | `dyn` | `0.5` | how far a soft accent drops: 0.5 = 6 dB, 1 = to silence |
 
 
+## `lib/kit/rock-kick.sub`
+
+a big close-miked rock bass drum: nearly all its energy under 150 Hz, plus a broad beater slap. `kit/kick.sub` is the tighter, more pitched one.
+
+**Inputs:** `trig`, `accent` (0.7)
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `tune` | `54hz` | where the head settles |
+| `decay` | `0.26` | seconds to fall 40 dB |
+| `beater` | `1.4` | slap level; 2 suits fast playing |
+| `dyn` | `0.5` | how far a soft accent drops: 0.5 = 6 dB, 1 = to silence |
+
 ## `lib/kit/ride.sub`
 
 ride cymbal: a stick ping of a few steady high modes over a quiet wash. Each hit pushes the wash up, so a pattern builds it and it then settles (+3.6 dB over four bars at 140 BPM). `bell` moves the stroke from the bow (0) to the bell (1), latched per hit. `accent` scales the strike and not the output, so a soft hit does not duck the ring of the last one; the ping also darkens, so accent 0 to 1 spans 12 dB at the default `dyn`. `choke` damps the cymbal and the tail does not come back.
@@ -513,6 +529,23 @@ membrane body + wire buzz coupled through a follower: the noise VCA is driven by
 | `dyn` | `0.5` | how far a soft accent drops: 0.5 = 6 dB, 1 = to silence |
 
 
+## `lib/kit/rock-snare.sub`
+
+a deep snare hit hard in the middle, with wires spread evenly from 500 Hz to 6 kHz and a room behind it.
+
+**Inputs:** `trig`, `accent` (0.7)
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `tune` | `188hz` | head fundamental |
+| `decay` | `0.3` | seconds for the wires to fall 40 dB |
+| `wires` | `1.6` | wire level against the head |
+| `room` | `0.25` | 0 is the close mic alone |
+| `dyn` | `0.5` | how far a soft accent drops: 0.5 = 6 dB, 1 = to silence |
+
 ## `lib/kit/tom.sub`
 
 physically-modeled tom: the kick.sub membrane tuned up, gentler pitch bend (skin tension), struck off-center. Same Bessel ratios (Fletcher & Rossing; docs/attribution.md) and kit voice contract.
@@ -544,3 +577,513 @@ for the phase change written on each accent.
 - `tone` gives the audio difference between the two banks. Use `low` for
   notes, `high` for accents and `slot` for pitch. `strength` measures
   interference, `motion` marks changes and `shared` picks out common tones.
+
+## `lib/guitar-body.sub`
+
+the box of a steel-string guitar, for a `pluck`: 46 resonances fitted to 37 recorded notes.
+
+**Inputs:** `in`
+
+**Outputs:** `l`, `r`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `size` | `0` | octaves; higher is a bigger box |
+| `width` | `0.6` | 0 is mono |
+
+## `lib/lead-guitar.sub`
+
+an overdriven lead guitar: a picked string over a pickup, late finger vibrato, a pedal into an amp, and the cabinet. A note that arrives with the gate still high is a hammer-on or slide, not a new pick.
+
+**Inputs:** `voct`, `gate`, `vel` (0.8)
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `drive` | `0.6` | 0.3 is a crunchy fill, 0.8 a singing solo |
+| `sustain` | `18` | seconds the string rings before the amp |
+| `glide` | `0.16` | tied notes slide; half this is seconds an octave |
+| `vibrato` | `0.014` | octaves, arriving after half a second |
+
+## `lib/violin-body.sub`
+
+the box of a violin, for a `bow`: 38 resonances fitted to 14 recorded notes. `size: 0.2` is a viola; for a cello use `cello-body.sub`.
+
+**Inputs:** `in`
+
+**Outputs:** `l`, `r`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `size` | `0` | octaves; higher is a bigger box |
+| `width` | `0.6` | 0 is mono |
+
+
+## `lib/cello-body.sub`
+
+the box of a cello, for a `bow`, fitted to 34 recorded notes.
+
+**Inputs:** `in`
+
+**Outputs:** `l`, `r`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `size` | `0` | octaves; higher is a bigger box |
+| `width` | `0.6` | 0 is mono |
+
+## `lib/nylon-body.sub`
+
+the box of a classical guitar, for a `pluck`: 46 resonances fitted to 28 recorded notes. Softer at the top than `guitar-body.sub`.
+
+**Inputs:** `in`
+
+**Outputs:** `l`, `r`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `size` | `0` | octaves; higher is a bigger box |
+| `width` | `0.6` | 0 is mono |
+
+## `lib/pick-bass.sub`
+
+an electric bass played with a pick: string, pickup, a driven top over a clean low end, compressor. A note that arrives with the gate still high is slid to.
+
+**Inputs:** `voct`, `gate`, `vel` (0.8)
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `drive` | `0.35` | drive of the pedal on the part above 250 Hz |
+| `grit` | `0.35` | how much of that is mixed in; 0 is a clean direct signal |
+| `mute` | `0` | 0.3 is a palm on the strings |
+
+## Chord sounds: `lib/chords/`
+
+Each file below turns four pitches into a finished chord sound, and all of
+them share one interface, so changing instrument is changing a file name:
+
+**Inputs:** `p1`, `p2`, `p3`, `p4` (v/oct), `gate`, `vel` (0.7)
+
+**Outputs:** `l`, `r`
+
+`strum`, where a sound has it, is the time between notes in seconds, bottom
+note first; negative starts from the top. The sounds directly in `lib/chords/`
+are matched to -24 LUFS on the same four chords. Those in a genre folder
+carry their own effects and are used in that genre's kit, `patches/kits/`.
+
+## `lib/chords/grand.sub`
+
+Four modelled piano notes into one soundboard, rolled very slightly.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.012).
+
+## `lib/chords/upright.sub`
+
+The piano with hard felt and drifting unisons, boxed in by an EQ and a little drive.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.016).
+
+## `lib/chords/tines.sub`
+
+An FM electric piano, one voice a note, with a slow stereo tremolo.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.006).
+
+## `lib/chords/reeds-ep.sub`
+
+A clamped-reed electric piano: lopsided sine into a driven amp, so hard chords bark.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.004).
+
+## `lib/chords/vibes.sub`
+
+Metal bars at 1, 4 and 10 times the note with motor tremolo.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.015).
+
+## `lib/chords/marimba.sub`
+
+Wooden bars, short and round, rolled as repeated strikes.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.01).
+
+## `lib/chords/kalimba.sub`
+
+Plucked metal tongues on a wooden box.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.03).
+
+## `lib/chords/gamelan.sub`
+
+Bronze kettle ratios in detuned pairs that beat against each other.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.02).
+
+## `lib/chords/nylon.sub`
+
+A classical guitar, fingered from the bottom string.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.03).
+
+## `lib/chords/steel.sub`
+
+An acoustic guitar strummed down and up with a pick.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.013).
+
+## `lib/chords/harp.sub`
+
+Long gut strings plucked near the middle, swept from the bottom up.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.07).
+
+## `lib/chords/sitar.sub`
+
+A curved-bridge string whose overtones bloom after the pluck, over a gourd.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.035).
+
+## `lib/chords/mandolin.sub`
+
+Paired steel strings on a small box, picked fast for as long as the chord is held.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/clean-guitar.sub`
+
+An electric guitar into a clean amp and a wide chorus.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.018).
+
+## `lib/chords/drive-guitar.sub`
+
+Two electric guitars, one a side, each taking two notes of the chord through its own amp.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/strings.sub`
+
+Three bowed strings a note, each player with their own pitch and vibrato, through violin bodies.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.02).
+
+## `lib/chords/quartet.sub`
+
+One bowed string a note, up close: the bow bites, then vibrato arrives.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.012).
+
+## `lib/chords/brass.sub`
+
+Saws whose filter opens with each attack, so louder chords blare.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.004).
+
+## `lib/chords/flutes.sub`
+
+Near-sine tubes with breath noise tuned to each note and a slow chest vibrato.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.015).
+
+## `lib/chords/clarinets.sub`
+
+Hollow square-wave reeds, dark and close.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.01).
+
+## `lib/chords/harmonium.sub`
+
+Two ranks of beating free reeds under a slow bellows.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.01).
+
+## `lib/chords/pipes.sub`
+
+Three ranks of flue pipes with a breath of chiff at each start.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/organ.sub`
+
+A drawbar organ, pushed a little, through a rotating-speaker wobble.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/house-organ.sub`
+
+A short, hollow FM organ with a knock at the front, for offbeat chords.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/supersaw.sub`
+
+Five saws a note, spread wide, with a fast bright attack.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/dub-stab.sub`
+
+A short saw chord through a resonant band that closes fast, into a dotted echo.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/chip.sub`
+
+One pulse wave racing through the chord so fast the notes fuse.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/cloud.sub`
+
+Grains of a piano chord, blurred into a slow glitter an octave deep.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/hoover.sub`
+
+Stacked pulse-width saws an octave apart that swoop into the chord.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/dub-techno/basement.sub`
+
+A short saw chord through a resonant band that closes fast, into a dotted dark echo.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/dub-techno/undertow.sub`
+
+A dark triangle and saw chord that blooms late behind a slow phaser.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/dub-techno/fogbank.sub`
+
+The chord dissolved into a long dark hall, almost no dry sound left.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/deep-house/corner-organ.sub`
+
+A short hollow FM organ with a knock at the front.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/deep-house/velvet-keys.sub`
+
+An FM electric piano rounded off by drive and a slow wide chorus.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.006).
+
+## `lib/chords/deep-house/filter-stab.sub`
+
+Minor-seventh saws under a filter that snaps shut.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/deep-house/late-strings.sub`
+
+A string machine kept low and warm, with the top rolled off.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.01).
+
+## `lib/chords/trance/anthem.sub`
+
+Seven detuned saws a note, wide and bright, for the main hook.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/trance/glass-pluck.sub`
+
+The same wide saws with a filter that closes at once, for rolling patterns.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/trance/gated.sub`
+
+A long bright pad chopped into sixteenths; the gate pattern does the rhythm.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/trance/dawn-choir.sub`
+
+Voices and wide saws together in a long hall, for the breakdown.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.02).
+
+## `lib/chords/drum-and-bass/liquid-keys.sub`
+
+A bright FM electric piano under a phaser, in a clean plate.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.005).
+
+## `lib/chords/drum-and-bass/jungle-pad.sub`
+
+A bowed string section as an old 12-bit sampler would hold it: gritty, narrow, dark at the edges.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/drum-and-bass/reese-chord.sub`
+
+Wide saws that beat against each other behind a slow notch.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/drum-and-bass/tech-stab.sub`
+
+A folded FM chord cut hard by its envelope and a short metallic room.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/synthwave/neon-brass.sub`
+
+Two fat saws a note whose filter swells open like an eighties poly.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.004).
+
+## `lib/chords/synthwave/string-machine.sub`
+
+Pulse-width strings through a thick ensemble chorus.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/synthwave/digital-bell.sub`
+
+An electric piano with a glass bell riding on it, in a gated-sized plate.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.006).
+
+## `lib/chords/synthwave/pulse-runner.sub`
+
+A clipped pulse-wave chord for driving eighths, with a dotted echo.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/lo-fi/dusty-upright.sub`
+
+A hard-felt piano with drifting unisons, squeezed through a worn sampler.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.02).
+
+## `lib/chords/lo-fi/tape-keys.sub`
+
+An electric piano on a tape that will not hold its speed.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.012).
+
+## `lib/chords/lo-fi/sampled-nylon.sub`
+
+A nylon guitar lifted off an old record.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.025).
+
+## `lib/chords/lo-fi/sleepy-vibes.sub`
+
+A soft vibraphone, slightly bent, in a small dark room.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.02).
+
+## `lib/chords/ambient/frozen-piano.sub`
+
+Grains of a piano chord blurred into a slow glitter.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/ambient/halo.sub`
+
+Bowed glass with an octave shimmer above it.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.08).
+
+## `lib/chords/ambient/breath.sub`
+
+A choir that barely sings: more air than tone, very slow to arrive.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.1).
+
+## `lib/chords/ambient/ebow.sub`
+
+Strings kept ringing by a soft continuous drive, through chorus and a huge hall.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.12).
+
+## `lib/chords/rave/warehouse-piano.sub`
+
+A hard bright piano squashed flat, for hands-in-the-air stabs.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/rave/hoover.sub`
+
+Stacked pulse-width saws an octave apart that swoop into the chord.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/rave/orchestra-hit.sub`
+
+Strings, brass and a thump on one short downbeat, sampled at low resolution.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/rave/alarm-organ.sub`
+
+A clipped square organ in parallel chords, bright and a little sour.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/funk-and-disco/wah-clav.sub`
+
+A bright struck string cut short, through an envelope wah.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/funk-and-disco/chicken-scratch.sub`
+
+A clean electric guitar with the strings half muted, strummed in sixteenths.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.006).
+
+## `lib/chords/funk-and-disco/disco-strings.sub`
+
+Bowed violins with a second desk an octave up, quick to speak.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/funk-and-disco/horn-stabs.sub`
+
+A tight horn section that bites, then falls off the note.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.003).
+
+## `lib/chords/rock-and-metal/wall.sub`
+
+Two high-gain guitars, one a side, playing a power chord (an octave under `p1`, its fifth, and `p1`; the other notes are not used) through one amp each; soft hits are palm mutes.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.
+
+## `lib/chords/rock-and-metal/crunch.sub`
+
+Two open-chord guitars through amps that are only just breaking up.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.012).
+
+## `lib/chords/rock-and-metal/clean-verse.sub`
+
+A clean guitar picked string by string through chorus and a long echo.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.107).
+
+## `lib/chords/rock-and-metal/stage-organ.sub`
+
+A drawbar organ overdriven through a fast rotating speaker.
+
+In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`.

@@ -1,0 +1,68 @@
+# clean-guitar.sub -- chord carrier: an electric guitar into a clean amp and a
+# wide chorus.
+#
+# Cable `p1`..`p4` (v/oct), `gate` and `vel`; take `l` and `r`. Every sub in
+# lib/chords/ has these ports and the same loudness, so they swap freely.
+
+strum = param { default: 0.018 }   # seconds between notes, bottom first; negative = top first
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+bl = math {}
+br = math {}
+
+# A guitarist's shape, not a pianist's: the low note, two more dropped an
+# octave, then the second and top notes, on five strings.
+ch = chord { n: 5, vel: 0 }
+p1 -> ch.p1
+-1 -> ch.p1
+p3 -> ch.p2
+-1 -> ch.p2
+p4 -> ch.p3
+-1 -> ch.p3
+p2 -> ch.p4
+p4 -> ch.p5
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+
+strum -> ch.strum
+v.grip = func { rise: 0.002, fall: 0.05 }
+ch.gate -> v.grip.in
+v.hush = math { op: mult, b: -0.4 }
+v.grip -> v.hush.a
+v.s = pluck { seed: 91, position: 0.16, hardness: 0.55, mute: 0.4, decay: 11, highs: 1, pickup: 0.17, noise: 0.15 }
+ch.voct -> v.s.v_oct
+ch.gate -> v.s.strike
+ch.vel -> v.s.vel
+v.hush -> v.s.mute
+coil = svf { cutoff: 3400hz, res: 0.4 }
+v.s -> coil.in
+amp = overdrive { model: klon, drive: 0.22, tone: 0.4, level: 0.5, mix: 0.6 }
+coil.lp -> amp.in : 0.4
+cab = sub { file: "../cabinet.sub", scoop: -6, presence: 1 }
+amp -> cab.in
+wide = chorus { voices: 3, rate: 0.7, depth: 0.55, mix: 0.5 }
+cab -> wide.in_l
+cab -> wide.in_r
+wide.out_l -> bl.a
+wide.out_r -> br.a
+
+bl -> l.in : 0.224
+br -> r.in : 0.224
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

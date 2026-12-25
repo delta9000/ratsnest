@@ -1,0 +1,52 @@
+# sitar.sub -- chord carrier: a curved-bridge string whose overtones bloom
+# after the pluck, over a gourd.
+#
+# Cable `p1`..`p4` (v/oct), `gate` and `vel`; take `l` and `r`. Every sub in
+# lib/chords/ has these ports and the same loudness, so they swap freely.
+
+strum = param { default: 0.035 }   # seconds between notes, bottom first; negative = top first
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0, strum: strum }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.s = string { seed: 71, structure: 0.12, position: 0.12, brightness: 0.6, damping: 0.62 }
+ch.voct -> v.s.v_oct
+ch.gate -> v.s.strike
+v.amp = vca { gain: 0 }
+v.s -> v.amp.in : 1
+ch.vel -> v.amp.cv
+box = sub { file: "../nylon-body.sub", size: -0.2, width: 0.6 }
+v.amp -> box.in
+box.l -> bl.a
+box.r -> br.a
+v.amp -> bl.a : 0.2
+v.amp -> br.a : 0.2
+
+bl -> l.in : 2.86
+br -> r.in : 2.86
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

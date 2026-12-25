@@ -1,0 +1,57 @@
+# reeds-ep.sub -- chord carrier: a clamped-reed electric piano: lopsided sine
+# into a driven amp, so hard chords bark.
+#
+# Cable `p1`..`p4` (v/oct), `gate` and `vel`; take `l` and `r`. Every sub in
+# lib/chords/ has these ports and the same loudness, so they swap freely.
+
+strum = param { default: 0.004 }   # seconds between notes, bottom first; negative = top first
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0, strum: strum }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.ep = fm { algo: triad, ratios: [1, 1, 2, 3, 1, 1], levels: [.6, .13, .22, .1, 0, 0], waves: [sine, sine, half, sine, sine, sine],
+            t1: [.002, .001, .002, .001, 0, 0], t2: [.9, .25, .5, .1, 0, 0], l2: [.55, .5, .4, .2, 0, 0],
+            t3: [3, 2, 2, .5, 0, 0], l3: [.15, .3, .1, 0, 0, 0], t4: [.12, .1, .1, .1, 0, 0], vel_sens: [.5, .9, .7, .9, 0, 0], vel: 0, curve: log }
+ch.gate -> v.ep.gate
+ch.voct -> v.ep.v_oct
+ch.vel -> v.ep.vel
+bark = saturate { drive: 7, bias: 0.35 }
+v.ep -> bark.in_l : 0.4
+wob = lfo { freq: 4.6 }
+al = vca { gain: 0.7 }
+ar = vca { gain: 0.7 }
+wob -> al.cv : 0.28
+wob -> ar.cv : -0.28
+al -> bl.a
+ar -> br.a
+bark.out_l -> al.in
+bark.out_l -> ar.in
+
+bl -> l.in : 0.377
+br -> r.in : 0.377
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

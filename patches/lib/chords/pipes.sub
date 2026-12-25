@@ -1,0 +1,68 @@
+# pipes.sub -- chord carrier: three ranks of flue pipes with a breath of chiff
+# at each start.
+#
+# Cable `p1`..`p4` (v/oct), `gate` and `vel`; take `l` and `r`. Every sub in
+# lib/chords/ has these ports and the same loudness, so they swap freely.
+
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0 }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.o = additive { freq: 220hz, levels: [.5, .3, .1, .28, .05, .06, .16, .04], ratios: [1, 2, 3, 4, 5, 6, 8, 12], gain: 0 }
+ch.voct -> v.o.v_oct
+v.env = adsr { attack: 0.05, decay: 0.3, sustain: 1, release: 0.18, curve: exp }
+ch.gate -> v.env.gate
+v.env -> v.o.gain : 0.6
+v.sub = vco { wave: tri, freq: 110hz }
+ch.voct -> v.sub.v_oct
+v.nz = noise { color: white, seed: 33 }
+v.ch = svf { cutoff: 880hz, res: 0.7 }
+ch.voct -> v.ch.v_oct
+v.nz -> v.ch.in
+v.puff = func { rise: 0.01, fall: 0.08 }
+ch.gate -> v.puff.trig
+v.chiff = vca { gain: 0 }
+v.ch.bp -> v.chiff.in
+v.puff -> v.chiff.cv : 0.12
+v.low = vca { gain: 0 }
+v.sub -> v.low.in : 0.25
+v.env -> v.low.cv
+v.sum = math {}
+v.o -> v.sum.a
+v.chiff -> v.sum.a
+v.low -> v.sum.a
+v.pan = channel {}
+v.sum -> v.pan.in_l
+v.sum -> v.pan.in_r
+v.spread -> v.pan.balance : 0.7
+v.pan.out_l -> bl.a
+v.pan.out_r -> br.a
+
+bl -> l.in : 0.0946
+br -> r.in : 0.0946
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

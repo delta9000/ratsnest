@@ -1,0 +1,74 @@
+# clean-verse.sub -- rock and metal chord sound: a clean guitar picked string
+# by string through chorus and a long echo.
+#
+# Same ports as every sub in lib/chords/: `p1`..`p4` (v/oct), `gate` and `vel`
+# in, `l` and `r` out. In use: patches/kits/rock-and-metal.patch.
+
+strum = param { default: 0.107 }   # seconds between notes, bottom first; negative = top first
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+bl = math {}
+br = math {}
+
+# A guitarist's shape, not a pianist's: the low note, two more dropped an
+# octave, then the second and top notes, on five strings.
+ch = chord { n: 5, vel: 0 }
+p1 -> ch.p1
+-1 -> ch.p1
+p3 -> ch.p2
+-1 -> ch.p2
+p4 -> ch.p3
+-1 -> ch.p3
+p2 -> ch.p4
+p4 -> ch.p5
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+
+strum -> ch.strum
+v.grip = func { rise: 0.002, fall: 0.05 }
+ch.gate -> v.grip.in
+v.hush = math { op: mult, b: -0.4 }
+v.grip -> v.hush.a
+v.s = pluck { seed: 91, position: 0.16, hardness: 0.55, mute: 0.4, decay: 11, highs: 1, pickup: 0.17, noise: 0.15 }
+ch.voct -> v.s.v_oct
+ch.gate -> v.s.strike
+ch.vel -> v.s.vel
+v.hush -> v.s.mute
+coil = svf { cutoff: 3400hz, res: 0.4 }
+v.s -> coil.in
+amp = overdrive { model: klon, drive: 0.22, tone: 0.4, level: 0.5, mix: 0.6 }
+coil.lp -> amp.in : 0.4
+cab = sub { file: "../../cabinet.sub", scoop: -6, presence: 1 }
+amp -> cab.in
+cab -> bl.a : 1
+cab -> br.a : 1
+
+fx1 = chorus { voices: 3, rate: 0.6, depth: 0.6, mix: 0.5 }
+bl -> fx1.in_l : 0.753
+br -> fx1.in_r : 0.753
+fx2 = echo { time: 0.321, feedback: 0.35, mix: 0.22, tone: 3500 }
+fx1.out_l -> fx2.in_l
+fx1.out_r -> fx2.in_r
+fx3 = reverb { model: hall, size: 1.6, decay: 0.7, damp: 0.4, mix: 0.22 }
+fx2.out_l -> fx3.in_l
+fx2.out_r -> fx3.in_r
+fx3.out_l -> l.in : 0.28
+fx3.out_r -> r.in : 0.28
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

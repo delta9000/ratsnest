@@ -1,0 +1,40 @@
+# cello-body.sub -- the box of a cello, for a `bow`. Mono in, stereo out: the
+# two sides are two places to listen from.
+#
+# The tone was fitted to 34 notes of a recorded cello: how loud each partial
+# is, less what the string and its bow account for. It is strongest between
+# 110 and 250 Hz, dips around 550, and has the bridge's hump near 2.5 kHz.
+# Each mode keeps the same Q, so the low ones boom and the high ones are gone
+# in milliseconds.
+#
+# Sources: docs/attribution.md ("instrument bodies").
+
+size  = param { default: 0 }      # octaves; higher is a bigger box
+width = param { default: 0.6 }    # 0 is mono
+in = input {}
+l = output {}
+r = output {}
+
+wood = body { q: 20, size: size, width: width,
+  freqs:  [88, 105, 125, 175, 215, 240, 259, 285, 313, 346, 390, 425, 467,
+           506, 537, 598, 663, 744, 792, 878, 979, 1044, 1171, 1273, 1391,
+           1535, 1670, 1794, 2056, 2264, 2464, 2632, 2932, 3240, 3417, 3902,
+           4116, 4734, 4995, 5702, 6006, 6699, 7469, 8264, 8923, 11200],
+  levels: [-21.6, -3.2, 1.6, -0.1, 3.2, 1.3, -1.6, -4.5, -6.4, -8.2, -11.1,
+           -13, -12.8, -14.5, -15.7, -18, -15.5, -11.5, -10.2, -10.6, -13.2,
+           -11.7, -12.2, -17.9, -18.9, -20.7, -22.4, -16.4, -10.7, -9.8,
+           -7.4, -9.3, -15.1, -15.1, -15, -18.7, -66, -33.3, -35.4, -22.3,
+           -26.8, -28.8, -25, -19.6, -27.2, -30.2] }
+in -> wood.in
+wood.l -> l.in
+wood.r -> r.in
+
+# Audition.
+demo.beat = clock { bpm: 50 }
+demo.str = bow { brightness: 0.85, freq: 98hz }
+demo.arm = adsr { attack: 0.1, release: 0.2 }
+demo.beat -> demo.arm.gate
+demo.arm -> demo.str.speed : 0.5
+demo.str -> in
+l -> demo.out.left : 0.5
+r -> demo.out.right : 0.5

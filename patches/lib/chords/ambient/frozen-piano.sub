@@ -1,0 +1,54 @@
+# frozen-piano.sub -- ambient chord sound: grains of a piano chord blurred
+# into a slow glitter.
+#
+# Same ports as every sub in lib/chords/: `p1`..`p4` (v/oct), `gate` and `vel`
+# in, `l` and `r` out. In use: patches/kits/ambient.patch.
+
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0 }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.p = piano { hardness: 0.6, seed: 5 }
+ch.gate -> v.p.gate
+ch.voct -> v.p.voct
+0.7 -> v.p.vel
+gr = grains { secs: 1, seed: 7, size: 0.16, density: 34, position: 0.2, scatter: 0.3, spread: 0.9, jitter: 0.8 }
+up = grains { secs: 1, seed: 8, size: 0.22, density: 16, position: 0.2, scatter: 0.3, pitch: 1, spread: 1, jitter: 1 }
+v.p -> gr.in
+v.p -> up.in
+gr.out_l -> bl.a
+gr.out_r -> br.a
+up.out_l -> bl.a : 0.45
+up.out_r -> br.a : 0.45
+
+fx1 = reverb { model: hall, size: 3, decay: 0.92, damp: 0.4, mix: 0.45 }
+bl -> fx1.in_l : 4.39
+br -> fx1.in_r : 4.39
+fx1.out_l -> l.in : 0.434
+fx1.out_r -> r.in : 0.434
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

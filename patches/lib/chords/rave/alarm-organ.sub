@@ -1,0 +1,73 @@
+# alarm-organ.sub -- rave chord sound: a clipped square organ in parallel
+# chords, bright and a little sour.
+#
+# Same ports as every sub in lib/chords/: `p1`..`p4` (v/oct), `gate` and `vel`
+# in, `l` and `r` out. In use: patches/kits/rave.patch.
+
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0 }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.o0 = vco { wave: pulse, pw: .5, freq: 220hz }
+ch.voct -> v.o0.v_oct
+v.o1 = vco { wave: pulse, pw: .5, freq: 441.5hz }
+ch.voct -> v.o1.v_oct
+v.o2 = vco { wave: pulse, pw: .5, freq: 661hz }
+ch.voct -> v.o2.v_oct
+v.env = adsr { attack: 0.002, decay: 0.3, sustain: 0.6, release: 0.05, curve: exp }
+ch.gate -> v.env.gate
+v.amp = vca { gain: 0 }
+v.o0 -> v.amp.in : 0.25
+v.o1 -> v.amp.in : 0.18
+v.o2 -> v.amp.in : 0.12
+v.dyn = vca { gain: 0 }
+v.env -> v.dyn.in
+ch.vel -> v.dyn.cv
+v.dyn -> v.amp.cv
+v.pan = channel {}
+v.amp -> v.pan.in_l
+v.amp -> v.pan.in_r
+v.spread -> v.pan.balance : 0.5
+v.pan.out_l -> bl.a
+v.pan.out_r -> br.a
+
+fx1 = saturate { drive: 9, bias: 0 }
+bl -> fx1.in_l : 0.612
+br -> fx1.in_r : 0.612
+fx2 = eq { hp_freq: 200hz, lp_freq: 6khz }
+fx1.out_l -> fx2.in_l
+fx1.out_r -> fx2.in_r
+fx3 = echo { time: 0.31, feedback: 0.3, mix: 0.18, tone: 4000 }
+fx2.out_l -> fx3.in_l
+fx2.out_r -> fx3.in_r
+fx4 = reverb { model: hall, size: 1, decay: 0.6, damp: 0.4, mix: 0.15 }
+fx3.out_l -> fx4.in_l
+fx3.out_r -> fx4.in_r
+fx4.out_l -> l.in : 0.459
+fx4.out_r -> r.in : 0.459
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

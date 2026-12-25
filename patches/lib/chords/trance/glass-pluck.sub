@@ -1,0 +1,87 @@
+# glass-pluck.sub -- trance chord sound: the same wide saws with a filter that
+# closes at once, for rolling patterns.
+#
+# Same ports as every sub in lib/chords/: `p1`..`p4` (v/oct), `gate` and `vel`
+# in, `l` and `r` out. In use: patches/kits/trance.patch.
+
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0 }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.o0 = vco { wave: saw, phase: 0.00 }
+ch.voct -> v.o0.v_oct
+v.o1 = vco { wave: saw, phase: 0.23 }
+ch.voct -> v.o1.v_oct
+0.0085 -> v.o1.v_oct
+v.o2 = vco { wave: saw, phase: 0.46 }
+ch.voct -> v.o2.v_oct
+-0.0092 -> v.o2.v_oct
+v.o3 = vco { wave: saw, phase: 0.69 }
+ch.voct -> v.o3.v_oct
+0.0165 -> v.o3.v_oct
+v.o4 = vco { wave: saw, phase: 0.92 }
+ch.voct -> v.o4.v_oct
+-0.0158 -> v.o4.v_oct
+v.ampl = vca { gain: 0 }
+v.env -> v.ampl.cv
+v.o0 -> v.ampl.in : 0.18
+v.o2 -> v.ampl.in : 0.18
+v.o4 -> v.ampl.in : 0.18
+v.ampr = vca { gain: 0 }
+v.env -> v.ampr.cv
+v.o0 -> v.ampr.in : 0.18
+v.o1 -> v.ampr.in : 0.18
+v.o3 -> v.ampr.in : 0.18
+v.env = adsr { attack: 0.002, decay: 0.5, sustain: 0.3, release: 0.2, curve: exp }
+ch.gate -> v.env.gate
+fenv = adsr { attack: 0.001, decay: 0.22, sustain: 0.05, release: 0.15, curve: exp }
+gate -> fenv.gate
+sweep = math { op: mult, b: 6500 }
+fenv -> sweep.a
+hl = svf { cutoff: 200hz }
+v.ampl -> hl.in
+lpl = svf { cutoff: 400hz, res: 0.2 }
+hl.hp -> lpl.in
+sweep -> lpl.cutoff
+lpl.lp -> bl.a
+hr = svf { cutoff: 200hz }
+v.ampr -> hr.in
+lpr = svf { cutoff: 400hz, res: 0.2 }
+hr.hp -> lpr.in
+sweep -> lpr.cutoff
+lpr.lp -> br.a
+
+fx1 = echo { time: 0.326, feedback: 0.5, mix: 0.35, tone: 5000 }
+bl -> fx1.in_l : 0.875
+br -> fx1.in_r : 0.875
+fx2 = reverb { model: hall, size: 1.8, decay: 0.75, damp: 0.3, mix: 0.2 }
+fx1.out_l -> fx2.in_l
+fx1.out_r -> fx2.in_r
+fx2.out_l -> l.in : 0.504
+fx2.out_r -> r.in : 0.504
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

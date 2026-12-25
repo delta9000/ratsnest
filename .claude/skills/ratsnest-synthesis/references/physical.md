@@ -5,7 +5,7 @@
 When you want a voice that *responds* instead of one that plays. A resonator
 has no envelope of its own — you excite it and the decay is a property of the
 body, so hard hits ring differently from soft ones and nothing sounds like a
-sample. Reach for `string` for anything plucked, bowed, or droning; `modal`
+sample. Reach for `pluck` for a guitar, `string` for a synthetic pluck or a drone, `bow` for a bowed string; `modal`
 for anything struck that has a body — bells, bars, drums, plates, bowls, and
 the whole `patches/lib/kit/` drum family.
 
@@ -67,7 +67,15 @@ order of magnitude below the send or the network howls.
 
 ## Variations
 
-**Bowed.** Continuous noise through a VCA is a bow. No strike at all.
+**A real bow.** For a violin, viola or cello use `bow` into
+`lib/violin-body.sub` or `lib/cello-body.sub`: it sticks and slips, bites at the start of a stroke and
+growls when pressed. Drive `speed` with the envelope. `patches/bow.patch` is a
+solo cello; `lib/chords/strings.sub` is a section. An acoustic guitar is
+`pluck` into `lib/guitar-body.sub`: with no body it sounds thin. An electric
+one is `pluck { pickup: 0.15 }` with all its strings summed into one amp.
+
+**Bowed resonator.** Continuous noise through a VCA rubs a `string` or `modal`
+into a texture. No strike at all.
 
 ```text
 n   = noise { color: pink, seed: 3 }

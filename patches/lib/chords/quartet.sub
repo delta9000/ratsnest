@@ -1,0 +1,67 @@
+# quartet.sub -- chord carrier: one bowed string a note, up close: the bow
+# bites, then vibrato arrives.
+#
+# Cable `p1`..`p4` (v/oct), `gate` and `vel`; take `l` and `r`. Every sub in
+# lib/chords/ has these ports and the same loudness, so they swap freely.
+
+strum = param { default: 0.012 }   # seconds between notes, bottom first; negative = top first
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0, strum: strum }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.arm = adsr { attack: 0.07, decay: 0.35, sustain: 0.7, release: 0.12, curve: lin }
+ch.gate -> v.arm.gate
+v.speed = vca { gain: 0 }
+v.arm -> v.speed.in
+ch.vel -> v.speed.cv
+v.late = adsr { attack: 0.9, decay: 1, sustain: 1, release: 0.2, curve: quad }
+ch.gate -> v.late.gate
+v.w0 = random { rate: 1.3, smooth: 1, seed: 200 }
+v.l0 = lfo { freq: 5.6, phase: 0.0 }
+v.spread -> v.l0.phase : 0.4
+v.vib0 = vca { gain: 0 }
+v.l0 -> v.vib0.in
+v.late -> v.vib0.cv : 0.013
+v.b0 = bow { pressure: 0.36, position: 0.130, brightness: 0.93, noise: 0.4, decay: 0.5, seed: 60 }
+ch.voct -> v.b0.v_oct
+v.vib0 -> v.b0.v_oct
+v.w0 -> v.b0.v_oct : 0.004
+v.speed -> v.b0.speed
+ch.voct -> v.b0.pressure : -0.05
+fiddle = sub { file: "../violin-body.sub", size: 0.2, width: 0.9 }
+v.b0 -> fiddle.in : 0.7
+fiddle.l -> bl.a
+fiddle.r -> br.a
+cello = sub { file: "../cello-body.sub", size: 0, width: 0.9 }
+v.b0 -> cello.in
+cello.l -> bl.a
+cello.r -> br.a
+
+bl -> l.in : 0.131
+br -> r.in : 0.131
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

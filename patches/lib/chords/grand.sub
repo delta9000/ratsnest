@@ -1,0 +1,48 @@
+# grand.sub -- chord carrier: four modelled piano notes into one soundboard,
+# rolled very slightly.
+#
+# Cable `p1`..`p4` (v/oct), `gate` and `vel`; take `l` and `r`. Every sub in
+# lib/chords/ has these ports and the same loudness, so they swap freely.
+
+strum = param { default: 0.012 }   # seconds between notes, bottom first; negative = top first
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0, strum: strum }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.p = piano { hardness: 0.4, seed: 3 }
+ch.gate -> v.p.gate
+ch.voct -> v.p.voct
+ch.vel -> v.p.vel
+board = soundboard { body: 0.5, resonance: 0.8 }
+v.p -> board.in
+board.l -> bl.a
+board.r -> br.a
+
+bl -> l.in : 1.07
+br -> r.in : 1.07
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

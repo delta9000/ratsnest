@@ -1,0 +1,59 @@
+# kit/rock-kick.sub -- a big bass drum with a felt beater, close-miked: a deep
+# head that drops a few semitones as it relaxes, and a broad beater slap with
+# almost nothing between the two. kit/kick.sub is the tighter, more pitched
+# drum for electronic music.
+#
+# Shaped against two recorded rock kicks (docs/attribution.md, "rock kit"):
+# nearly all the energy sits below 150 Hz, 200 Hz to 1 kHz is about 25 dB
+# down, and the hit falls 20 dB in 70-100 ms with a quiet tail behind it.
+tune   = param { default: 54hz }    # where the head settles
+decay  = param { default: 0.26 }    # seconds to fall 40 dB
+beater = param { default: 1.4 }      # slap level; 2 is a plastic beater for fast playing
+dyn    = param { default: 0.5 }     # how far a soft accent drops: 0.5 = 6 dB, 1 = to silence
+trig   = input {}
+accent = input { default: 0.7 }
+main   = output {}
+
+acc = sh {}
+accent -> acc.in
+trig -> acc.trig
+
+# The head: struck, stretched sharp, settling.
+head = vco { wave: sine, freq: tune }
+trig -> head.sync
+drop = func { rise: 0.0005, fall: 0.09, curve: exp }
+trig -> drop.trig
+drop -> head.v_oct : 1.3
+ring = func { rise: 0.002, fall: 0, curve: exp }
+long = math { op: mult, a: decay, b: 1.5 }
+long -> ring.fall
+trig -> ring.trig
+drum = vca { gain: 0 }
+head -> drum.in
+ring -> drum.cv
+warm = saturate { drive: 3, bias: 0.1 }
+drum -> warm.in_l
+
+# The beater: a short burst, wide open above 1 kHz.
+felt = noise { color: pink, seed: 27 }
+slap = func { rise: 0.0004, fall: 0.03, curve: exp }
+trig -> slap.trig
+hit = vca { gain: 0 }
+felt -> hit.in
+slap -> hit.cv
+air = eq { hp_freq: 700hz, mid1_freq: 3200hz, mid1_gain: 5, mid1_q: 0.7, lp_freq: 8khz }
+hit -> air.in_l
+
+both = math {}
+warm.out_l -> both.a
+air.out_l -> both.a : beater
+lvl = vca { gain: 1 }
+both -> lvl.in
+acc -> lvl.cv : dyn        # gain = 1 - dyn * (1 - acc)
+dyn -> lvl.cv : -1
+lvl -> main.in : 0.8
+
+# Audition: `mise run play -- patches/lib/kit/rock-kick.sub`
+demo.clk = clock { bpm: 120 }
+demo.clk -> trig
+main -> demo.out.in

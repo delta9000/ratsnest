@@ -1,0 +1,76 @@
+# supersaw.sub -- chord carrier: five saws a note, spread wide, with a fast
+# bright attack.
+#
+# Cable `p1`..`p4` (v/oct), `gate` and `vel`; take `l` and `r`. Every sub in
+# lib/chords/ has these ports and the same loudness, so they swap freely.
+
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0 }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.o0 = vco { wave: saw, phase: 0 }
+ch.voct -> v.o0.v_oct
+0 -> v.o0.v_oct
+v.o1 = vco { wave: saw, phase: 0.3 }
+ch.voct -> v.o1.v_oct
+0.0085 -> v.o1.v_oct
+v.o2 = vco { wave: saw, phase: 0.55 }
+ch.voct -> v.o2.v_oct
+-0.0092 -> v.o2.v_oct
+v.o3 = vco { wave: saw, phase: 0.8 }
+ch.voct -> v.o3.v_oct
+0.0165 -> v.o3.v_oct
+v.o4 = vco { wave: saw, phase: 0.15 }
+ch.voct -> v.o4.v_oct
+-0.0158 -> v.o4.v_oct
+v.env = adsr { attack: 0.006, decay: 0.6, sustain: 0.8, release: 0.25, curve: exp }
+ch.gate -> v.env.gate
+v.ampl = vca { gain: 0 }
+v.env -> v.ampl.cv
+v.ampr = vca { gain: 0 }
+v.env -> v.ampr.cv
+v.o0 -> v.ampl.in : 0.2
+v.o0 -> v.ampr.in : 0.2
+v.o1 -> v.ampl.in : 0.22
+v.o2 -> v.ampr.in : 0.22
+v.o3 -> v.ampr.in : 0.18
+v.o4 -> v.ampl.in : 0.18
+fl = svf { cutoff: 7khz, res: 0.05 }
+hl = svf { cutoff: 180hz }
+v.ampl -> hl.in
+hl.hp -> fl.in
+fl.lp -> bl.a
+fr = svf { cutoff: 7khz, res: 0.05 }
+hr = svf { cutoff: 180hz }
+v.ampr -> hr.in
+hr.hp -> fr.in
+fr.lp -> br.a
+
+bl -> l.in : 0.176
+br -> r.in : 0.176
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

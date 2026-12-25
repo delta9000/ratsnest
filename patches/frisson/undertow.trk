@@ -1,0 +1,105 @@
+# undertow.trk -- one row per sixteenth, 124 BPM, A minor with one borrowed chord.
+#   Am9 | Em7/G | Fmaj7 | Cadd9/E | Dm9 | Am7/C | Bbmaj9 | E7sus4
+# The bass falls by step from A to C, then on to B flat (borrowed).
+key A minor
+track harm note cva cvb cvd                    # 1
+track root note                                # 2 silent: feeds the bass
+track lead note vel                            # 3
+track high note vel                            # 4 the arrival's tune
+track kick note vel len 1                      # 5
+track hat  note vel len 1                      # 6
+track clap note vel len 1                      # 7
+track bass note vel from root                  # 8 growl and sub
+track stab note vel cva cvb cvd from harm      # 9
+track arp  note vel len 1 from harm            # 10
+track low  note from root                      # 11 soft bass of the opening
+
+pattern loop 8x16 harm root
+1:00 | G3 B3 C4 E4 | A2
+2:00 | G3 B3 D4 E4 | G2
+3:00 | F3 A3 C4 E4 | F2
+4:00 | G3 C4 D4 G4 | E2
+5:00 | F3 A3 C4 E4 | D2
+6:00 | G3 A3 C4 E4 | C2
+7:00 | F3 A3 C4 D4 | Bb1
+8:00 | E3 A3 B3 D4 | E2
+
+pattern tune 8x16 lead
+1:00 | E5:12 .75
+1:12 | D5:4 .55
+2:00 | B4:14 .65
+3:00 | C5:12 .7
+3:12 | D5:4 .55
+4:00 | G4:14 .65
+5:00 | A4:8 .65
+5:08 | C5:8 .7
+6:00 | E5:12 .75
+6:12 | D5:4 .6
+7:00 | C5:8 .7
+7:08 | F5:8 .85
+8:00 | E5:14 .8
+
+pattern peak 8x16 high
+1:00 | E5:14 .9
+2:00 | G5:12 .95
+2:12 | E5:4 .75
+3:00 | E5:8 .85
+3:08 | C5:8 .8
+4:00 | D5:8 .85
+4:08 | G5:8 .9
+5:00 | F5:12 .95
+5:12 | E5:4 .8
+6:00 | G5:14 .95
+7:00 | C6:12 1
+7:12 | A5:4 .85
+8:00 | B5:14 .95
+
+pattern soft 16 kick
+lane kick 9...............
+
+pattern four 16 kick
+lane kick 9...9...9...9...
+pattern hats 16 hat
+lane hat ..7...7...7..37.
+pattern claps 16 clap
+lane clap ....8.......8...
+
+pattern drive 16 bass
+00 | t1:3 1
+03 | t1:3 .8
+06 | t1:2 .9
+08 | t1+12:2 .75
+10 | t1:3 .9
+13 | t1:1 .7
+14 | t1:2 .85
+
+pattern stabs 16 stab
+00 | t:3 1
+03 | t:3 .8
+06 | t:4 .9
+10 | t:3 .85
+14 | t:2 .8
+
+pattern run 8 arp
+0 | t1+12 .7
+1 | t3+12 .4
+2 | t4+12 .55
+3 | t2+12 .4
+4 | t3+12 .6
+5 | t4+12 .4
+6 | t1+24 .5
+7 | t3+12 .35
+
+pattern under 16 low
+00 | t1:15
+
+pattern end 4x16 harm root lead
+1:00 | G3 B3 C4 E4 | A2 | E4:40 .6
+4:08 | off | off | off
+
+section open  loop+under
+section sing  loop+tune+soft+under
+section rise  loop+tune+run
+section big   loop+peak+four+hats+claps+drive+stabs+run
+section home  loop+tune+under
+order open*2 sing*2 rise big*2 home end

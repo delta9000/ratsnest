@@ -1,0 +1,74 @@
+# hoover.sub -- rave chord sound: stacked pulse-width saws an octave apart
+# that swoop into the chord.
+#
+# Same ports as every sub in lib/chords/: `p1`..`p4` (v/oct), `gate` and `vel`
+# in, `l` and `r` out. In use: patches/kits/rave.patch.
+
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0 }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.a = vco { wave: pulse, pw: 0.5 }
+v.b = vco { wave: saw }
+v.c = vco { wave: saw, freq: 110hz }
+ch.voct -> v.a.v_oct
+ch.voct -> v.b.v_oct
+ch.voct -> v.c.v_oct
+pwm = lfo { freq: 5.5, wave: tri }
+pwm -> v.a.pwm : 0.35
+0.008 -> v.b.v_oct
+v.sw = func { rise: 0.001, fall: 0.12 }
+ch.gate -> v.sw.trig
+v.sw -> v.a.v_oct : -0.4
+v.sw -> v.b.v_oct : -0.4
+v.sw -> v.c.v_oct : -0.4
+v.env = adsr { attack: 0.004, decay: 0.8, sustain: 0.85, release: 0.15, curve: exp }
+ch.gate -> v.env.gate
+v.amp = vca { gain: 0 }
+v.a -> v.amp.in : 0.15
+v.b -> v.amp.in : 0.2
+v.c -> v.amp.in : 0.2
+v.dyn = vca { gain: 0 }
+v.env -> v.dyn.in
+ch.vel -> v.dyn.cv
+v.dyn -> v.amp.cv
+v.amp -> bl.a : 1
+v.amp -> br.a : 1
+
+fx1 = chorus { voices: 4, rate: 0.9, depth: 0.8, mix: 0.6 }
+bl -> fx1.in_l : 0.753
+br -> fx1.in_r : 0.753
+fx2 = saturate { drive: 6, bias: 0 }
+fx1.out_l -> fx2.in_l
+fx1.out_r -> fx2.in_r
+fx3 = reverb { model: plate, size: 1.2, decay: 0.65, damp: 0.3, mix: 0.18 }
+fx2.out_l -> fx3.in_l
+fx2.out_r -> fx3.in_r
+fx3.out_l -> l.in : 0.592
+fx3.out_r -> r.in : 0.592
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

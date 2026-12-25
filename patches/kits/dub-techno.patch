@@ -1,0 +1,135 @@
+# dub-techno.patch -- a dub techno kit: drums, bass, lead and four chord
+# sounds, mixed and playing 16 bars (dub-techno.trk), four on each chord
+# sound. Copy both files to start a song. Each `_s` strip is one fader.
+t = transport { bpm: 122, division: 4, bars: 4 }
+song = tracker { file: "dub-techno.trk" }
+t.clock -> song.clock
+
+pump = sub { file: "../lib/duck.sub", depth_db: -7, release: 0.2 }
+song.gate3 -> pump.trig
+room = reverb { model: hall, size: 1.4, decay: 0.7, damp: 0.4, mix: 1, predelay: 0.02 }
+lim = limiter { threshold: -1.2 }
+
+kick = sub { file: "../lib/kick.sub", tune: 46hz, decay: 0.13, click: 0.12 }
+song.gate3 -> kick.trig
+kick_v = vca { gain: 0 }
+kick -> kick_v.in
+song.vel3 -> kick_v.cv
+kick_s = sub { file: "../lib/strip.sub", gain: 1.11 }
+kick_v -> kick_s.in
+kick_s.l -> lim.in_l
+kick_s.r -> lim.in_r
+
+snare = sub { file: "../lib/kit/rim.sub", tune: 420hz }
+song.gate4 -> snare.trig
+song.vel4 -> snare.accent
+snare_s = sub { file: "../lib/strip.sub", gain: 0.491, send_gain: 0.18 }
+snare -> snare_s.in
+snare_s.l -> lim.in_l
+snare_s.r -> lim.in_r
+snare_s.fx -> room.in_l
+snare_s.fx -> room.in_r
+
+hat = sub { file: "../lib/hat.sub", pitch: 7khz, decay: 0.05 }
+song.gate5 -> hat.trig
+hat_v = vca { gain: 0 }
+hat -> hat_v.in
+song.vel5 -> hat_v.cv
+hat_s = sub { file: "../lib/strip.sub", gain: 0.632, pos: -0.2, send_gain: 0.05 }
+hat_v -> hat_s.in
+hat_s.l -> lim.in_l
+hat_s.r -> lim.in_r
+hat_s.fx -> room.in_l
+hat_s.fx -> room.in_r
+
+perc = sub { file: "../lib/kit/clap.sub", tune: 900hz }
+song.gate6 -> perc.trig
+song.vel6 -> perc.accent
+perc_s = sub { file: "../lib/strip.sub", gain: 1.14, pos: 0.3, send_gain: 0.2 }
+perc -> perc_s.in
+perc_s.l -> lim.in_l
+perc_s.r -> lim.in_r
+perc_s.fx -> room.in_l
+perc_s.fx -> room.in_r
+
+bass = sub { file: "../lib/synth-voice.sub", wave1: sine, wave2: tri, blend: 0.3, cutoff: 300, env_amt: 200, attack: 0.006, decay: 0.3, sustain: 0.6, release: 0.1 }
+song.voct7 -> bass.voct
+song.gate7 -> bass.gate
+song.vel7 -> bass.vel
+bass_s = sub { file: "../lib/strip.sub", gain: 1.43 }
+bass -> bass_s.in
+pump -> bass_s.duck
+bass_s.l -> lim.in_l
+bass_s.r -> lim.in_r
+
+lead = sub { file: "../lib/synth-voice.sub", wave1: tri, blend: 0, cutoff: 1200, env_amt: 600, attack: 0.01, decay: 0.6, sustain: 0.2, release: 0.6, hp: 200 }
+song.voct8 -> lead.voct
+song.gate8 -> lead.gate
+song.vel8 -> lead.vel
+lead_s = sub { file: "../lib/strip.sub", gain: 2.02, pos: 0.1, send_gain: 0.9 }
+lead -> lead_s.in
+lead_s.l -> lim.in_l
+lead_s.r -> lim.in_r
+lead_s.fx -> room.in_l
+lead_s.fx -> room.in_r
+
+c1 = sub { file: "../lib/chords/dub-techno/basement.sub" }
+song.voct9 -> c1.p1
+song.cva9 -> c1.p2
+song.cvb9 -> c1.p3
+song.cvd9 -> c1.p4
+song.gate9 -> c1.gate
+song.vel9 -> c1.vel
+c1_s = sub { file: "../lib/strip.sub", gain: 1.58 }
+c1.l -> c1_s.in_l
+c1.r -> c1_s.in_r
+pump -> c1_s.duck
+c1_s.l -> lim.in_l
+c1_s.r -> lim.in_r
+
+c2 = sub { file: "../lib/chords/dub-techno/undertow.sub" }
+song.voct10 -> c2.p1
+song.cva10 -> c2.p2
+song.cvb10 -> c2.p3
+song.cvd10 -> c2.p4
+song.gate10 -> c2.gate
+song.vel10 -> c2.vel
+c2_s = sub { file: "../lib/strip.sub", gain: 1.58 }
+c2.l -> c2_s.in_l
+c2.r -> c2_s.in_r
+pump -> c2_s.duck
+c2_s.l -> lim.in_l
+c2_s.r -> lim.in_r
+
+c3 = sub { file: "../lib/chords/dub-stab.sub" }
+song.voct11 -> c3.p1
+song.cva11 -> c3.p2
+song.cvb11 -> c3.p3
+song.cvd11 -> c3.p4
+song.gate11 -> c3.gate
+song.vel11 -> c3.vel
+c3_s = sub { file: "../lib/strip.sub", gain: 1.58 }
+c3.l -> c3_s.in_l
+c3.r -> c3_s.in_r
+pump -> c3_s.duck
+c3_s.l -> lim.in_l
+c3_s.r -> lim.in_r
+
+c4 = sub { file: "../lib/chords/dub-techno/fogbank.sub" }
+song.voct12 -> c4.p1
+song.cva12 -> c4.p2
+song.cvb12 -> c4.p3
+song.cvd12 -> c4.p4
+song.gate12 -> c4.gate
+song.vel12 -> c4.vel
+c4_s = sub { file: "../lib/strip.sub", gain: 1.58 }
+c4.l -> c4_s.in_l
+c4.r -> c4_s.in_r
+pump -> c4_s.duck
+c4_s.l -> lim.in_l
+c4_s.r -> lim.in_r
+
+room.out_l -> lim.in_l : 0.3
+room.out_r -> lim.in_r : 0.3
+lim.out_l -> out.left
+lim.out_r -> out.right

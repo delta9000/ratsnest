@@ -1,0 +1,49 @@
+# house-organ.sub -- chord carrier: a short, hollow FM organ with a knock at
+# the front, for offbeat chords.
+#
+# Cable `p1`..`p4` (v/oct), `gate` and `vel`; take `l` and `r`. Every sub in
+# lib/chords/ has these ports and the same loudness, so they swap freely.
+
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0 }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.o = fm { algo: triad, ratios: [1, 2, 3, 1, 0.5, 1], levels: [.4, .16, .3, .1, .4, .08], t1: [.002, .001, .002, .001, .002, .001], t2: [.18, .05, .12, .05, .25, .08], l2: [.45, .15, .2, .1, .6, .2], t3: [.5, .3, .3, .2, .5, .3], l3: [.35, .1, .1, .05, .5, .1], t4: [.05, .05, .05, .05, .05, .05], vel: 0, vel_sens: [.4, .6, .4, .6, .4, .6] }
+ch.gate -> v.o.gate
+ch.voct -> v.o.v_oct
+ch.vel -> v.o.vel
+v.pan = channel {}
+v.o -> v.pan.in_l
+v.o -> v.pan.in_r
+v.spread -> v.pan.balance : 0.4
+v.pan.out_l -> bl.a
+v.pan.out_r -> br.a
+
+bl -> l.in : 0.109
+br -> r.in : 0.109
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

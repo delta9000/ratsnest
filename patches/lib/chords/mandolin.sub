@@ -1,0 +1,63 @@
+# mandolin.sub -- chord carrier: paired steel strings on a small box, picked
+# fast for as long as the chord is held.
+#
+# Cable `p1`..`p4` (v/oct), `gate` and `vel`; take `l` and `r`. Every sub in
+# lib/chords/ has these ports and the same loudness, so they swap freely.
+
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0 }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+pick = lfo { freq: 11.5, wave: square }
+v.go = math { op: min }
+ch.gate -> v.go.a
+pick -> v.go.b
+v.grip = func { rise: 0.002, fall: 0.05 }
+ch.gate -> v.grip.in
+v.hush = math { op: mult, b: -0.7 }
+v.grip -> v.hush.a
+v.s = pluck { seed: 81, position: 0.13, hardness: 0.6, mute: 0.7 }
+ch.voct -> v.s.v_oct
+v.go -> v.s.strike
+ch.vel -> v.s.vel
+v.hush -> v.s.mute
+v.t = pluck { seed: 82, position: 0.13, hardness: 0.6, mute: 0.7 }
+ch.voct -> v.t.v_oct
+v.go -> v.t.strike
+ch.vel -> v.t.vel
+v.hush -> v.t.mute
+0.0035 -> v.t.v_oct
+box = sub { file: "../guitar-body.sub", size: -0.9, width: 0.8 }
+v.s -> box.in
+v.t -> box.in
+box.l -> bl.a
+box.r -> br.a
+
+bl -> l.in : 0.0386
+br -> r.in : 0.0386
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

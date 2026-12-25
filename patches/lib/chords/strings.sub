@@ -1,0 +1,105 @@
+# strings.sub -- chord carrier: three bowed strings a note, each player with
+# their own pitch and vibrato, through violin bodies.
+#
+# Cable `p1`..`p4` (v/oct), `gate` and `vel`; take `l` and `r`. Every sub in
+# lib/chords/ has these ports and the same loudness, so they swap freely.
+
+strum = param { default: 0.02 }   # seconds between notes, bottom first; negative = top first
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0, strum: strum }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.arm = adsr { attack: 0.22, decay: 0.6, sustain: 0.85, release: 0.25, curve: lin }
+ch.gate -> v.arm.gate
+v.speed = vca { gain: 0 }
+v.arm -> v.speed.in
+ch.vel -> v.speed.cv
+v.late = adsr { attack: 0.5, decay: 1, sustain: 1, release: 0.2, curve: quad }
+ch.gate -> v.late.gate
+v.w0 = random { rate: 1.3, smooth: 1, seed: 200 }
+v.l0 = lfo { freq: 5.6, phase: 0.0 }
+v.spread -> v.l0.phase : 0.4
+v.vib0 = vca { gain: 0 }
+v.l0 -> v.vib0.in
+v.late -> v.vib0.cv : 0.01
+v.b0 = bow { pressure: 0.36, position: 0.140, brightness: 0.93, noise: 0.25, decay: 0.5, seed: 60 }
+ch.voct -> v.b0.v_oct
+v.vib0 -> v.b0.v_oct
+v.w0 -> v.b0.v_oct : 0.004
+v.speed -> v.b0.speed
+ch.voct -> v.b0.pressure : -0.05
+v.w1 = random { rate: 1.3, smooth: 1, seed: 201 }
+v.l1 = lfo { freq: 5.1, phase: 0.3 }
+v.spread -> v.l1.phase : 0.4
+v.vib1 = vca { gain: 0 }
+v.l1 -> v.vib1.in
+v.late -> v.vib1.cv : 0.01
+v.b1 = bow { pressure: 0.36, position: 0.153, brightness: 0.93, noise: 0.25, decay: 0.5, seed: 61 }
+ch.voct -> v.b1.v_oct
+0.005 -> v.b1.v_oct
+v.vib1 -> v.b1.v_oct
+v.w1 -> v.b1.v_oct : 0.004
+v.speed -> v.b1.speed
+ch.voct -> v.b1.pressure : -0.05
+v.w2 = random { rate: 1.3, smooth: 1, seed: 202 }
+v.l2 = lfo { freq: 6.1, phase: 0.6 }
+v.spread -> v.l2.phase : 0.4
+v.vib2 = vca { gain: 0 }
+v.l2 -> v.vib2.in
+v.late -> v.vib2.cv : 0.01
+v.b2 = bow { pressure: 0.36, position: 0.166, brightness: 0.93, noise: 0.25, decay: 0.5, seed: 62 }
+ch.voct -> v.b2.v_oct
+-0.006 -> v.b2.v_oct
+v.vib2 -> v.b2.v_oct
+v.w2 -> v.b2.v_oct : 0.004
+v.speed -> v.b2.speed
+ch.voct -> v.b2.pressure : -0.05
+v.pan = channel {}
+v.b0 -> v.pan.in_l
+v.b0 -> v.pan.in_r
+v.b1 -> v.pan.in_l
+v.b1 -> v.pan.in_r
+v.b2 -> v.pan.in_l
+v.b2 -> v.pan.in_r
+v.spread -> v.pan.balance : 0.8
+fiddlel = sub { file: "../violin-body.sub", size: 0.2, width: 0.3 }
+cellol = sub { file: "../cello-body.sub", width: 0.3 }
+v.pan.out_l -> fiddlel.in : 0.7
+v.pan.out_l -> cellol.in
+fiddlel.l -> bl.a
+cellol.l -> bl.a
+fiddler = sub { file: "../violin-body.sub", size: 0.2, width: 0.3 }
+cellor = sub { file: "../cello-body.sub", width: 0.3 }
+v.pan.out_r -> fiddler.in : 0.7
+v.pan.out_r -> cellor.in
+fiddler.r -> br.a
+cellor.r -> br.a
+
+bl -> l.in : 0.0925
+br -> r.in : 0.0925
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right
