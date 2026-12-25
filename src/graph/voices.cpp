@@ -113,7 +113,7 @@ class Expander {
   void find_groups() {
     for (const auto& m : ast_.modules) {
       if (m.type != "voice" || nested_in_voice(m.name)) continue;
-      Group g;
+      Group& g = groups_[m.name];
       g.name = m.name;
       g.line = m.line;
       g.col = m.col;
@@ -122,7 +122,6 @@ class Expander {
         if (p.name != "notes" && p.name != "n")
           err(p.line, p.col, dsl::no_such_param(m.type, p.name, {"notes", "n"}), m.file);
       bind_notes(m, g);
-      groups_.emplace(g.name, std::move(g));
       group_order_.push_back(m.name);
     }
   }
