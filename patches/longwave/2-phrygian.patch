@@ -313,7 +313,7 @@ drum_bus = mix { levels: [0.8, 0.6, 0.35, 0.3] }
 kck  -> drum_bus.in1
 snr  -> drum_bus.in2
 chat -> drum_bus.in3
-rim  -> drum_bus.in4
+rim  -> drum_bus.in4 : 1.49
 cloud = grains { secs: 4, seed: 31 }
 drum_bus.out_l -> cloud.in
 arr_frz.cv -> cloud.freeze
@@ -334,7 +334,7 @@ band = mix { levels: [0.38, 0.22, 0.10, 0.10, 0.5, 0.4, 0.34, 0.45],
 kck          -> band.in1
 snr          -> band.in2
 chat         -> band.in3
-rim          -> band.in4
+rim          -> band.in4 : 1.49
 bass.sub_out -> band.in5
 bass.saw_out -> band.in5 : 0.7
 stab_out     -> band.in6
@@ -354,7 +354,7 @@ kick_env -> band.lvl8 : -0.14
 stab_out  -> room.in : 0.6
 lead_out  -> room.in : 0.7
 cloud_amp -> room.in : 0.4
-rim       -> room.in : 0.25
+rim       -> room.in : 0.37
 
 # === MASTER ===
 master_mix = mix { levels: [1, 1, 0.5, 0.5], pans: [-1, 1, -1, 1] }
