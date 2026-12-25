@@ -15,9 +15,11 @@ unisons, dampers and pedal itself; `patches/piano/` has a MIDI patch, a
 keyboard sweep and a pedalled nocturne. Its `vel` base is 0, and `alloc`'s and
 `chord`'s is 1, so declare those `vel: 0` when a tracker owns velocity.
 
-For an acoustic guitar, use `guitar { strings: nylon }` or `steel`, learned
-from recordings, one module per string (`patches/guitar/fireside.patch`). It
-needs no body or EQ after it, and its `vel` base is 0 too.
+For a guitar, use `guitar { strings: nylon }`, `steel` or `electric`, learned
+from recordings, one module per string (`patches/guitar/fireside.patch`). The
+acoustics need no body or EQ after them; the electric is a bare pickup signal
+that wants an amp and a cabinet (`patches/guitar/chug.patch`). `mute` is the
+palm. Its `vel` base is 0 too.
 
 Excitation → resonance → shaping, with the shaping *inside* the resonance:
 `damping` is the envelope. That is the whole reason these voices sound alive.
