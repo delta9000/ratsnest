@@ -730,13 +730,13 @@ In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.02).
 
 ## `lib/chords/nylon.sub`
 
-A classical guitar, fingered from the bottom string.
+A classical guitar learned from recordings, fingered from the bottom string.
 
 In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.03).
 
 ## `lib/chords/steel.sub`
 
-An acoustic guitar strummed down and up with a pick.
+An acoustic guitar learned from recordings, strummed down and up with a pick.
 
 In `p1`, `p2`, `p3`, `p4`, `gate`, `vel`; out `l`, `r`; param `strum` (0.013).
 

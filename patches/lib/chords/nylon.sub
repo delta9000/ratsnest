@@ -1,5 +1,5 @@
-# nylon.sub -- chord carrier: a classical guitar, fingered from the bottom
-# string.
+# nylon.sub -- chord carrier: a classical guitar learned from recordings,
+# fingered from the bottom string.
 #
 # Cable `p1`..`p4` (v/oct), `gate` and `vel`; take `l` and `r`. Every sub in
 # lib/chords/ has these ports and the same loudness, so they swap freely.
@@ -33,22 +33,19 @@ vel -> ch.vel
 v = voice { notes: ch }
 
 strum -> ch.strum
-v.grip = func { rise: 0.002, fall: 0.05 }
-ch.gate -> v.grip.in
-v.hush = math { op: mult, b: -0.4 }
-v.grip -> v.hush.a
-v.s = pluck { seed: 12, position: 0.1, hardness: 0.82, mute: 0.4, stiffness: 0.7, highs: 2, noise: 0.6 }
-ch.voct -> v.s.v_oct
-ch.gate -> v.s.strike
+v.s = guitar { strings: nylon, seed: 1, release: 0.25s }
+ch.gate -> v.s.gate
+ch.voct -> v.s.voct
 ch.vel -> v.s.vel
-v.hush -> v.s.mute
-box = sub { file: "../nylon-body.sub", size: 0, width: 0.6 }
-v.s -> box.in
-box.l -> bl.a
-box.r -> br.a
+v.pan = channel {}
+v.s -> v.pan.in_l
+v.s -> v.pan.in_r
+v.spread -> v.pan.balance : 0.3
+v.pan.out_l -> bl.a
+v.pan.out_r -> br.a
 
-bl -> l.in : 0.195
-br -> r.in : 0.195
+bl -> l.in : 0.76
+br -> r.in : 0.76
 
 # Audition: one minor seventh, struck again and again.
 demo.beat = clock { bpm: 40 }

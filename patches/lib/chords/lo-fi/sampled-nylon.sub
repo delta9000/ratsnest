@@ -33,36 +33,33 @@ vel -> ch.vel
 v = voice { notes: ch }
 
 strum -> ch.strum
-v.grip = func { rise: 0.002, fall: 0.05 }
-ch.gate -> v.grip.in
-v.hush = math { op: mult, b: -0.4 }
-v.grip -> v.hush.a
-v.s = pluck { seed: 12, position: 0.1, hardness: 0.82, mute: 0.4, stiffness: 0.7, highs: 2, noise: 0.6 }
-ch.voct -> v.s.v_oct
-ch.gate -> v.s.strike
+v.s = guitar { strings: nylon, seed: 1, release: 0.25s }
+ch.gate -> v.s.gate
+ch.voct -> v.s.voct
 ch.vel -> v.s.vel
-v.hush -> v.s.mute
-box = sub { file: "../../nylon-body.sub", size: 0, width: 0.6 }
-v.s -> box.in
-box.l -> bl.a
-box.r -> br.a
+v.pan = channel {}
+v.s -> v.pan.in_l
+v.s -> v.pan.in_r
+v.spread -> v.pan.balance : 0.3
+v.pan.out_l -> bl.a
+v.pan.out_r -> br.a
 wow = random { rate: 0.9, smooth: 1, seed: 12 }
 flut = random { rate: 7, smooth: 1, seed: 13 }
-wow -> v.s.v_oct : 0.012
-flut -> v.s.v_oct : 0.002
+wow -> v.s.voct : 0.012
+flut -> v.s.voct : 0.002
 
 fx1l = crush { bits: 9, rate: 13000 }
 fx1r = crush { bits: 9, rate: 13000 }
-bl -> fx1l.in : 0.875
-br -> fx1r.in : 0.875
+bl -> fx1l.in : 2.77
+br -> fx1r.in : 2.77
 fx2 = eq { hp_freq: 180hz, mid1_freq: 1100hz, mid1_gain: 3, lp_freq: 3600hz }
 fx1l -> fx2.in_l
 fx1r -> fx2.in_r
 fx3 = saturate { drive: 6, bias: 0.1 }
 fx2.out_l -> fx3.in_l
 fx2.out_r -> fx3.in_r
-fx3.out_l -> l.in : 0.344
-fx3.out_r -> r.in : 0.344
+fx3.out_l -> l.in : 0.424
+fx3.out_r -> r.in : 0.424
 
 # Audition: one minor seventh, struck again and again.
 demo.beat = clock { bpm: 40 }
