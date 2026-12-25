@@ -1647,8 +1647,8 @@ to whatever still rings, so rolls and double kicks build up as they do on a
 real drum, and nothing is cut off.
 
 - `vel` runs from ghost notes to full strokes, about 9 dB for each halving, and
-  changes the tone as well as the level. Below the softest stroke recorded (12
-  to 25 dB down) the sound only gets quieter.
+  changes the tone as well as the level. Below the softest stroke recorded (16
+  to 35 dB down) the sound only gets quieter.
 - `open` also works after the stroke: one `hat` plays every opening, and a
   closed stroke after an open one shuts it.
 - `voct`, `decay`, `damp` and `open` move the ringing drum. The noise in a
@@ -1660,12 +1660,14 @@ real drum, and nothing is cut off.
 How it works: a small neural network runs once per stroke and writes how much
 energy goes into each tone and each of 32 bands of noise. A drum has 8 to 20
 tones and a cymbal 128 or 192; they ring and die by themselves, so nothing
-neural runs per sample. The first 11 to 32 ms are a recorded stroke, the
+neural runs per sample. The first 11 to 21 ms are a recorded stroke, the
 nearest in loudness of 10 to 14 stored per drum.
 
 A full stroke peaks between -3 and +3 dBFS on every drum, so a kit needs a
-`mix`: the hat 10 dB down, for a start (`patches/drums/rock.patch`). The drums
-were recorded close and dry; give them a room. Eight strokes a second cost
+`mix`: the hat 10 dB down, for a start (`patches/drums/rock.patch`). The
+sound is that of a mixed kit: close, overhead and room microphones together and
+equalised (the cymbals from overheads alone), so start without an `eq`. It is
+still fairly dry; give it a room. Eight strokes a second cost
 about 0.5% of a core on a drum and 1% on a cymbal.
 [Attribution](../attribution.md) lists the recordings; `tools/train_drum.py`
 repeats the training.

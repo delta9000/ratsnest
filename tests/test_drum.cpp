@@ -61,6 +61,12 @@ double brightness(const std::vector<float>& x) {
   }
   return d / e;
 }
+// How often it crosses zero after the stroke has passed: follows the pitch.
+int crossings(const std::vector<float>& x) {
+  int n = 0;
+  for (std::size_t i = 4800; i < x.size(); ++i) n += (x[i] > 0.f) != (x[i - 1] > 0.f);
+  return n;
+}
 }  // namespace
 
 TEST_CASE("drum: a full stroke on every drum is loud and stays near full scale") {
@@ -151,11 +157,11 @@ TEST_CASE("drum: decay, tuning, attack and stroke do what they say") {
   dry.ins[kDecay] = 0.3f;
   CHECK(rms_db(dry.hit(0.8f, 0.6), 14400) < rms_db(plain, 14400) - 10.0);
   high.ins[kVoct] = 1.f;
-  CHECK(brightness(high.hit(0.8f, 0.6)) > 1.5 * brightness(plain));
+  CHECK(crossings(high.hit(0.8f, 0.6)) > 1.6 * crossings(plain));
   soft.ins[kAttack] = 0.f;
   CHECK(brightness(soft.hit(0.8f, 0.01)) < 0.7 * brightness(snap.hit(0.8f, 0.01)));
   bell.ins[kStroke] = 1.f;
-  CHECK(rms_db(bell.hit(0.8f, 0.5)) != doctest::Approx(rms_db(bow.hit(0.8f, 0.5))).epsilon(0.01));
+  CHECK(brightness(bell.hit(0.8f, 0.5)) < 0.93 * brightness(bow.hit(0.8f, 0.5)));
 }
 
 TEST_CASE("drum: hits keep their place to the sample") {

@@ -34,9 +34,9 @@ crash = drum { kind: crash }
 trk.crash.gate -> crash.gate
 trk.crash.vel -> crash.vel
 
-# seen from the drum stool; the drums are all recorded close, so the metal
-# comes down to where it sits in a room
-kit = mix { levels: [0.5, 0.6, 0.2, 0.5, 0.5, 0.35, 0.8], pans: [0, 0.05, -0.4, -0.25, 0.4, 0.4, -0.35] }
+# seen from the drum stool; every drum peaks near full scale, so the metal
+# comes down to where it sits in a kit
+kit = mix { levels: [0.42, 0.55, 0.2, 0.45, 0.6, 0.3, 0.5], pans: [0, 0.05, -0.4, -0.25, 0.4, 0.4, -0.35] }
 kick -> kit.in1
 snare -> kit.in2
 hat -> kit.in3

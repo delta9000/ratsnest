@@ -537,17 +537,18 @@ International (<https://creativecommons.org/licenses/by/4.0/>).
 
 ## MuldjordKit — CC BY 4.0
 
-Applies to `src/dsp/drum_kick.inc` and `src/dsp/drum_snare.inc`: network weights
-fitted to these recordings, and the first 21 to 32 ms of a few strokes, altered
-as `docs/attribution.md` says. By Lars Muldjord, mapped to SFZ by kinwie
+Applies to `src/dsp/drum_snare.inc`: network weights fitted to these
+recordings, and the first 21 ms of a few strokes, mixed from several microphones
+and altered as `docs/attribution.md` says. By Lars Muldjord, mapped to SFZ by kinwie
 (<https://github.com/sfzinstruments/DrumGizmo.MuldjordKit>), under Creative
 Commons Attribution 4.0 International
 (<https://creativecommons.org/licenses/by/4.0/>).
 
 ## DRSKit — CC BY 4.0
 
-Applies to `src/dsp/drum_tom.inc` and `src/dsp/drum_floor.inc`: network weights
-fitted to these recordings, and the first 21 ms of a few strokes, altered as
+Applies to `src/dsp/drum_kick.inc`, `src/dsp/drum_tom.inc` and
+`src/dsp/drum_floor.inc`: network weights fitted to these recordings, and the
+first 21 ms of a few strokes, mixed from several microphones and altered as
 `docs/attribution.md` says. By the DrumGizmo team and Jes Eiler of DRSDrums,
 mapped to SFZ by kinwie
 (<https://github.com/sfzinstruments/DrumGizmo.DRSKit>), under Creative Commons

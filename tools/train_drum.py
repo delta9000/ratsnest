@@ -41,23 +41,32 @@ RISE = 3e-4  # s, how fast a hit's energy enters a mode; drum.cpp has it too
 
 class Kind:
     """Where a drum's hits are and how its voice is made up. `hits` lists
-    (openness 0..1, stroke, glob), a second glob being a mic to take away."""
-    def __init__(self, hits, modes=0, lines=0, takes=12, ms=21, seconds=2.0, loops=1.0, spread=0.0, glide=False, swap=0.7):
+    (openness 0..1, stroke, glob). `mics` are heard with the close one, each as
+    (name, loudness against it in dB, sign or 0 for whichever adds up). `eq` is
+    the mix engineer's part, {Hz: dB} or one for each stroke. Both matter: a
+    close mic alone sounds thin and boxy."""
+    def __init__(self, hits, mics=(), eq=None, modes=0, lines=0, takes=12, ms=21, seconds=2.0, loops=1.0, spread=0.0, glide=False, swap=0.7):
+        self.mics, self.eq = mics, eq
         self.hits, self.modes, self.lines, self.takes, self.ms = hits, modes, lines, takes, ms
         self.seconds, self.loops, self.spread, self.glide, self.swap = seconds, loops, spread, glide, swap
 
 
 HAT = RUSTY + "hihat_14/"
 KINDS = {
-    "kick": Kind([(0, 0, MK + "KdrumR/*-KdrumR-KdrumR.flac")], modes=8, ms=32, takes=10, seconds=1.2, spread=6.0, glide=True),
-    "snare": Kind([(0, 0, MK + "Snare/*-Snare-Snare_top.flac", "Snare_bottom")], modes=20, seconds=1.2, spread=6.0),
-    "tom": Kind([(0, 0, DRS + "Tom1/*-Tom1-Tom1.flac")], modes=16, spread=9.0, glide=True),
-    "floor": Kind([(0, 0, DRS + "Tom3/*-Tom3-Tom3.flac")], modes=16, seconds=2.5, spread=6.0, glide=True),
-    "hat": Kind([(i / 5, 0, HAT + f"{a}/cl/*.flac") for i, a in enumerate(("tc", "cl", "lc", "qo", "ho", "open"))] +
-                [(0.2, 1, HAT + "chik/cl/*.flac")], lines=128, takes=18, ms=11, seconds=3.0, loops=0.1, spread=11.0),
-    "ride": Kind([(0, 0, RUSTY + "ride_22/rd/cl/*.flac"), (0, 1, RUSTY + "ride_22/bl/cl/*.flac")],
-                 lines=192, takes=14, ms=11, seconds=5.0, loops=0.04, swap=0.5),
-    "crash": Kind([(0, 0, RUSTY + "crash_17/cr/cl/*.flac")], lines=128, takes=10, ms=11, seconds=5.0, loops=0.4, spread=12.0, swap=0.5),
+    "kick": Kind([(0, 0, DRS + "Kdrum_with_contact/*-Kdrum_front.flac")], mics=[("Kdrum_back", 0, 0)],
+                 eq={50: -1, 75: 2, 110: 1, 170: -7, 350: -9, 600: -7, 1200: -3, 3500: 5, 7000: 5, 11000: 1}, modes=12, ms=21, takes=10, seconds=1.2, spread=6.0, glide=True),
+    "snare": Kind([(0, 0, MK + "Snare/*-Snare-Snare_top.flac")], mics=[("Snare_bottom", -4, -1), ("OHL", -1, 1), ("AmbL", -2, 1)],
+                  eq={60: 0, 120: 3, 180: 3, 215: -5, 260: -7, 330: 1, 480: -1, 1000: 2, 3000: 4, 6000: 5, 11000: 5}, modes=20, seconds=1.2, spread=6.0),
+    "tom": Kind([(0, 0, DRS + "Tom1/*-Tom1-Tom1.flac")], mics=[("OHL", -2, 0), ("AmbL", -4, 0)],
+                eq={60: 0, 120: 1, 170: -4, 350: -1, 700: 5, 1500: 6, 4000: 6, 9000: 5}, modes=16, spread=9.0, glide=True),
+    "floor": Kind([(0, 0, DRS + "Tom3/*-Tom3-Tom3.flac")], mics=[("OHL", -2, 0), ("AmbL", -4, 0)],
+                  eq={50: -2, 85: 3, 170: -5, 350: -1, 700: 4, 1500: 5, 4000: 6, 9000: 6}, modes=16, seconds=2.5, spread=6.0, glide=True),
+    "hat": Kind([(i / 5, 0, HAT + f"{a}/oh/*.flac") for i, a in enumerate(("tc", "cl", "lc", "qo", "ho", "open"))] +
+                [(0.2, 1, HAT + "chik/oh/*.flac")], eq={150: -14, 300: -8, 600: -3, 1200: -1, 3000: 0, 12000: 2}, lines=128, takes=18, ms=11, seconds=3.0, loops=0.1, spread=11.0),
+    "ride": Kind([(0, 0, RUSTY + "ride_22/rd/oh/*.flac"), (0, 1, RUSTY + "ride_22/bl/oh/*.flac")],
+                 eq=[{150: -12, 300: -7, 500: -7, 900: -4, 2000: 0, 12000: 2}, {150: -12, 300: -4, 500: 0, 12000: 0}], lines=192, takes=14, ms=11, seconds=5.0, loops=0.04, swap=0.5),
+    "crash": Kind([(0, 0, RUSTY + "crash_17/cr/oh/*.flac")],
+                  eq={150: -14, 300: -8, 480: -9, 900: -3, 2000: 0, 12000: 2}, lines=128, takes=10, ms=11, seconds=5.0, loops=0.4, spread=12.0, swap=0.5),
 }
 
 
@@ -79,17 +88,57 @@ def read(path):
     return x if rate == RATE else resample_poly(x, RATE // g, rate // g)
 
 
+def beside(path, mic):
+    return read(re.sub(r"-[^-]*\.flac$", f"-{mic}.flac", str(path)))
+
+
+def lags(kind, paths):
+    """Per mic: how many samples late it hears the drum, and the gain that sets
+    its loudness. One pair for all hits, from the loudest ones."""
+    close = sorted((read(p)[:RATE] for p in paths), key=lambda x: -(x ** 2).sum())[:6]
+    order = sorted(paths, key=lambda p: -(read(p)[:RATE] ** 2).sum())[:6]
+    found = []
+    for mic, db, sign in kind.mics:
+        reach, tally, loud = int((0.014 if mic[:2] in ("OH", "Am") else 0.0025) * RATE), 0, []
+        for x, path in zip(close, order):
+            y = beside(path, mic)[:RATE]
+            both = np.fft.irfft(np.fft.rfft(y, 4 * RATE) * np.conj(np.fft.rfft(x, 4 * RATE)))
+            both = np.r_[both[-reach:], both[:reach]]
+            tally = tally + both / np.abs(both).max()
+            loud.append(np.sqrt((x ** 2).sum() / (y ** 2).sum()))
+        best = np.argmax(np.abs(tally) if sign == 0 else sign * tally)
+        found.append((best - reach, np.sign(tally[best]) * np.median(loud) * 10 ** (db / 20)))
+        print(f"  {mic}: {(best - reach) / RATE * 1e3:+.1f} ms, gain {found[-1][1]:+.2f}")
+    return found
+
+
+def shape(x, eq):
+    """A smooth equaliser with no pre-ringing (minimum phase)."""
+    size = 8192
+    f = np.fft.rfftfreq(size, 1 / RATE)
+    want = np.interp(np.log(np.maximum(f, 20)), np.log(list(eq)), list(eq.values())) * np.log(10) / 20
+    fold = np.fft.irfft(want)
+    fold[1:size // 2] *= 2
+    fold[size // 2 + 1:] = 0
+    taps = np.fft.irfft(np.exp(np.fft.rfft(fold)))
+    return np.fft.irfft(np.fft.rfft(x, len(x) + size) * np.fft.rfft(taps, len(x) + size))[:len(x)]
+
+
 def load(kind, raw):
     """Every hit, cut PRE samples before its onset; the loudest sits at 0 dB."""
     hits = []
     n = int(kind.seconds * RATE)
-    for opened, stroke, pattern, *under in kind.hits:
-        for path in sorted(raw.glob(pattern)):
+    for opened, stroke, pattern in kind.hits:
+        paths = sorted(raw.glob(pattern))
+        late = lags(kind, paths) if kind.mics else []
+        for path in paths:
             x = read(path)
-            for mic in under:  # the wires, whose mic faces the other way
-                y = read(re.sub(r"-[^-]*\.flac$", f"-{mic}.flac", str(path)))
-                k = min(len(x), len(y))
-                x = x[:k] - 0.7 * y[:k]
+            for (mic, *_), (lag, gain) in zip(kind.mics, late):
+                y = beside(path, mic)
+                y = np.r_[np.zeros(max(0, -lag)), y[max(0, lag):], np.zeros(len(x))][:len(x)]
+                x = x + gain * y
+            if kind.eq:
+                x = shape(x, kind.eq[stroke] if isinstance(kind.eq, list) else kind.eq)
             at = np.argmax(np.abs(x) > 0.04 * np.abs(x).max()) - PRE
             x = np.r_[np.zeros(max(0, -at)), x[max(0, at):]][:n]
             hits.append(dict(x=np.r_[x, np.zeros(n - len(x))], open=opened, stroke=stroke, name=path.name))
