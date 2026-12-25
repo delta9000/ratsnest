@@ -516,7 +516,7 @@ keys.v -> out.in : 0.5
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("syx", type=pathlib.Path)
+    ap.add_argument("syx", type=pathlib.Path, help="the .syx bank or single voice")
     ap.add_argument("-o", "--out", type=pathlib.Path, required=True,
                     help="output folder (created)")
     ap.add_argument("--voice", type=int, help="convert only voice N (1-based)")
@@ -528,12 +528,16 @@ def main(argv=None):
         print(f"syx2patch: {e}", file=sys.stderr)
         return 1
     picks = list(enumerate(voices, 1))
-    if args.voice:
+    if args.voice is not None:
         if not 1 <= args.voice <= len(voices):
             print(f"syx2patch: --voice must be 1..{len(voices)}", file=sys.stderr)
             return 1
         picks = [picks[args.voice - 1]]
-    args.out.mkdir(parents=True, exist_ok=True)
+    try:
+        args.out.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        print(f"syx2patch: {e}", file=sys.stderr)
+        return 1
     names = []
     for i, v in picks:
         fname = slug(v["name"] or f"voice {i}", i) + ".sub"
