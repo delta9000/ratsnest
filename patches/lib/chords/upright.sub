@@ -1,0 +1,56 @@
+# upright.sub -- chord carrier: the piano with hard felt and drifting unisons,
+# boxed in by an EQ and a little drive.
+#
+# Cable `p1`..`p4` (v/oct), `gate` and `vel`; take `l` and `r`. Every sub in
+# lib/chords/ has these ports and the same loudness, so they swap freely.
+
+strum = param { default: 0.016 }   # seconds between notes, bottom first; negative = top first
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0, strum: strum }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.p = piano { hardness: 0.75, detune: 3.2, decay: 0.6, noise: 2, seed: 8 }
+ch.gate -> v.p.gate
+ch.voct -> v.p.voct
+ch.vel -> v.p.vel
+board = soundboard { body: 0.8, resonance: 0.3 }
+v.p -> board.in
+boxl = eq { hp_freq: 140hz, mid1_freq: 850hz, mid1_gain: 5, mid1_q: 0.9, lp_freq: 5khz }
+board.l -> boxl.in_l
+oldl = saturate { drive: 6 }
+boxl.out_l -> oldl.in_l : 2
+oldl.out_l -> bl.a
+boxr = eq { hp_freq: 140hz, mid1_freq: 850hz, mid1_gain: 5, mid1_q: 0.9, lp_freq: 5khz }
+board.r -> boxr.in_l
+oldr = saturate { drive: 6 }
+boxr.out_l -> oldr.in_l : 2
+oldr.out_l -> br.a
+
+bl -> l.in : 0.514
+br -> r.in : 0.514
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

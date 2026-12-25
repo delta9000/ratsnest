@@ -1,0 +1,67 @@
+# lead-guitar.sub -- an overdriven lead guitar: a picked string over a pickup,
+# late finger vibrato, a pedal into an amp, and a cabinet. Mono in, mono out.
+#
+# The string is retuned rather than struck again when a note arrives with the
+# gate still high, so tied notes in a .trk are hammer-ons and slides.
+# `drive` 0.3 is a crunchy fill, 0.8 a singing solo.
+
+drive   = param { default: 0.6 }
+sustain = param { default: 18 }       # seconds the string rings before the amp
+glide   = param { default: 0.16 }     # tied notes slide; half this is seconds an octave
+vibrato = param { default: 0.014 }    # octaves, arriving after half a second
+
+voct = input {}
+gate = input {}
+vel  = input { default: 0.8 }
+main = output {}
+
+# The pitch moves at once for a struck note and slides only for a tied one.
+late_on = func { rise: 0.004, fall: 0 }
+gate -> late_on.in
+tied = math { op: max, b: 0 }      # 0 until 2 ms into the note
+late_on -> tied.a
+-0.5 -> tied.a
+neck = func { rise: 0, fall: 0 }
+tied -> neck.rise : glide
+tied -> neck.fall : glide
+voct -> neck.in
+late = adsr { attack: 0.6, decay: 1, sustain: 1, release: 0.1, curve: quad }
+gate -> late.gate
+finger = lfo { freq: 5.7 }
+bend = vca { gain: 0 }
+finger -> bend.in
+late -> bend.cv
+
+str = pluck { seed: 19, position: 0.15, hardness: 0.6, pickup: 0.13,
+              decay: sustain, highs: 1.4, noise: 0.2 }
+neck -> str.voct
+bend -> str.voct : vibrato
+gate -> str.strike
+vel -> str.vel
+coil = svf { cutoff: 3200hz, res: 0.4 }
+str -> coil.in
+
+hand = adsr { attack: 0.001, decay: 1, sustain: 1, release: 0.07 }
+gate -> hand.gate
+
+# The pedal trims the lows and pushes the amp; the amp does the compressing.
+tight = svf { cutoff: 180hz }
+coil.lp -> tight.in
+pedal = overdrive { model: midhump, drive: 0.35, tone: 0.55, level: 0.55 }
+tight.hp -> pedal.in : 0.6
+amp = overdrive { model: hardclip, drive: drive, tone: 0.55, level: 0.4 }
+pedal -> amp.in
+touch = vca { gain: 0 }
+amp -> touch.in
+hand -> touch.cv
+cab = sub { file: "cabinet.sub", scoop: -2 }
+touch -> cab.in
+cab -> main.in : 0.25
+
+# Audition: a slow lick with a hammer-on.
+demo.clk = clock { bpm: 240 }
+demo.lick = stepseq { steps: [A3v, C4v, D4v, E4v, G4v, A4v], lens: [2, 1, 1, 2, 2, 6] }
+demo.clk -> demo.lick.clock
+demo.lick.cv -> voct
+demo.lick.gate -> gate
+main -> demo.out.in : 0.5

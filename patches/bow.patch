@@ -1,0 +1,32 @@
+# bow.patch -- one cello, bowed: a slow line in D minor.
+# The gate moves the bow arm; its speed is the loudness. Vibrato arrives late,
+# as a player's would, and each stroke starts with the hair biting the string.
+
+clk  = clock { bpm: 104 }
+line = stepseq { steps: [D3v, F3v, E3v, A2v, D3v, G3v, F3v, E3v, C3v, D3v],
+                 lens:  [3, 1, 2, 2, 3, 1, 2, 1, 1, 8] }
+clk -> line.clock
+
+arm = adsr { attack: 0.12, decay: 0.6, sustain: 0.75, release: 0.15, curve: lin }
+line.gate -> arm.gate
+
+late   = adsr { attack: 0.9, decay: 1, sustain: 1, release: 0.2, curve: quad }
+finger = lfo { freq: 5.2 }
+vib    = vca { gain: 0 }
+line.gate -> late.gate
+finger -> vib.in
+late -> vib.cv
+
+cello = bow { pressure: 0.4, position: 0.13, brightness: 0.93, noise: 0.3, decay: 0.6 }
+line.cv -> cello.voct
+vib -> cello.voct : 0.012
+arm -> cello.speed : 0.6
+
+wood = sub { file: "lib/cello-body.sub" }
+cello -> wood.in
+
+room = reverb { model: hall, size: 1.3, decay: 0.7, damp: 0.5, mix: 0.2 }
+wood.l -> room.in_l
+wood.r -> room.in_r
+room.out_l -> out.left : 0.2
+room.out_r -> out.right : 0.2

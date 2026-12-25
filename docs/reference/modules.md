@@ -25,6 +25,7 @@ defaults to 1; what it does on reload and in a voice group is in
 | Routing | `math`, `xfade`, `mix`, `logic`, `switch`, `sh`, `quant`, `retune`, `follow` |
 | Sequencing | `transport`, `scene`, `phrase`, `clock`, `div`, `euclid`, `bern`, `turing`, `stepseq`, `tracker`, `tempo`, `alloc`, `chord`, `midi` |
 | Effects/I/O | `channel`, `clipper`, `saturate`, `compressor`, `gate`, `transient`, `crossover`, `dcblock`, `delay`, `echo`, `eq`, `grains`, `limiter`, `reverb`, `chorus`, `phaser`, `soundboard`, `scope`, `stereo`, `place`, `stage`, `rec`, `extin`, `plugin`, `out` |
+| Modelled strings | `pluck`, `bow`, `body` |
 
 ## Clocks and resets
 
@@ -1393,6 +1394,72 @@ position, dispersion and phase compensation are ramped per sample; `strike` and
 most once per 32 samples, so a pluck takes the pitch and tone that arrive with it.
 Away from 48 kHz the loop FIR's rolloff, the pluck burst's level and the pluck
 comb's longest period are rescaled so a pluck sounds the same at any rate.
+
+## `pluck`
+
+`pluck { seed: 1 }` — a guitar string: pulled aside, let go, and losing its
+overtones at the rate measured on a recorded classical guitar. `string` is the synthetic
+cousin, with a harp-to-drum range; `pluck` is for something that should pass as
+strings. Inputs `in` 0 (audio driven into the string), `freq` 220 Hz, `voct`,
+`strike` (a rising edge plucks), `vel` 0.8 (level, and brightness with it),
+`position` 0.18 (where it is plucked, as a share of its length; harmonics at
+multiples of 1 / position go missing), `hardness` 0.5 (0 is a thumb, 0.5 a
+fingernail, 0.7 a pick), `decay` 8 s (time for the fundamental of A3 to fall
+60 dB; lower strings ring longer, higher ones shorter), `highs` 1 (how long
+the overtones last, `0.05..20`; 8 is a steel string), `mute` 0 (a hand on the string: 0.3 is a palm
+mute, 0.7 stops it), `stiffness` 1 (stretches the overtones; 0 is a perfect
+harmonic series), `noise` 0.3 (the scrape of the pluck),
+`pickup` 0 (0 hears the bridge, as an acoustic guitar's body does; above 0 it
+is a magnet that share of the string from the bridge, 0.12 near the bridge,
+0.24 near the neck, `0..0.5`). Output `out`.
+
+Without `pickup` it needs a box: run it through `lib/guitar-body.sub` or
+`lib/nylon-body.sub`. With `pickup` run it through an `svf` near 3 kHz for the
+coil, then an `overdrive` and `lib/cabinet.sub`. Several strings into one amp
+is one guitar; do not give each its own.
+
+A strike latches `voct`, `vel`, `position`, `hardness` and `noise`. A
+pitch that is still sliding when the strike arrives plucks a string of the
+wrong length and thumps, so let pitch jump on struck notes and slide on tied
+ones (`lib/lead-guitar.sub` shows how). The other inputs are read every 32
+samples and the pitch ramps between.
+
+## `bow`
+
+`bow { seed: 1 }` — a bowed string: two waveguides that meet under the bow,
+where the string sticks to the hair and slips. Inputs `freq` 220 Hz, `voct`,
+`speed` 0 (how fast the bow moves, and so the level: 0 lifts it and the string
+rings down; negative is the other stroke), `pressure` 0.4 (a share of the most a
+clean note can take at that speed and place; below about 0.25 the note thins
+to a whistle, above about 0.8 it growls and goes flat), `position` 0.15 (share of
+the string between bow and bridge, `0.02..0.5`; harmonics at multiples of
+1 / position go missing, and playing closer needs more pressure),
+`brightness` 0.6 (loss filter, 1.5 to 17 kHz), `decay` 1 s (how long the
+fundamental rings once the bow leaves), `noise` 0.1 (grain of the hair, `0..1`;
+`seed` picks its stream). Output `out`: the force on the bridge, near ±1 at
+`speed` 1 before any body. It is a thin sawtooth on its own: run it through
+`lib/violin-body.sub`.
+
+Cable an envelope to `speed`, not to a `vca` after it, or the attack has no
+bite. The higher the note, the less pressure it takes: `voct -> x.pressure :
+-0.05` keeps a wide part clean. The note lands within 5 cents of the pitch asked
+for up to about 900 Hz and sags further above that when pressed, as real strings
+do. `speed`, `pressure` and `noise` are read every sample, the rest every 32 and
+ramped. The string runs at twice the sample rate. Example: `patches/bow.patch`.
+
+## `body`
+
+`body { freqs: [...], levels: [...], q: 20 }` — the wooden box of an
+instrument: up to 96 resonances at fixed frequencies (Hz) and levels (dB, the
+gain at the peak). They share one `q`, so a mode at 100 Hz rings for 0.4 s
+and one at 3 kHz for 0.015 s, which is how wood behaves; `modal` gives its
+modes about equal ring times and sounds like metal. Inputs `in` 0, `size` 0
+(octaves: 1 is a box twice as big, an octave lower), `width` 0.6 (0 is mono;
+above 500 Hz the two sides hear the modes in different phase). Outputs `l`,
+`r`. No dry signal passes. Fitted lists for real instruments are in
+`lib/guitar-body.sub`, `lib/nylon-body.sub`, `lib/violin-body.sub` and
+`lib/cello-body.sub`. The lists must be equally long; `size` and `width` are
+read every 32 samples.
 
 ## `piano`
 

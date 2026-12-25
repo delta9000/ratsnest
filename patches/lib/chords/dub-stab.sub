@@ -1,0 +1,63 @@
+# dub-stab.sub -- chord carrier: a short saw chord through a resonant band
+# that closes fast, into a dotted echo.
+#
+# Cable `p1`..`p4` (v/oct), `gate` and `vel`; take `l` and `r`. Every sub in
+# lib/chords/ has these ports and the same loudness, so they swap freely.
+
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0 }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.a = vco { wave: saw }
+v.b = vco { wave: saw }
+ch.voct -> v.a.v_oct
+ch.voct -> v.b.v_oct
+0.006 -> v.b.v_oct
+v.env = func { rise: 0.002, fall: 0.22, curve: log }
+ch.gate -> v.env.trig
+v.f = svf { cutoff: 350hz, res: 0.5 }
+v.a -> v.f.in : 0.3
+v.b -> v.f.in : 0.3
+v.env -> v.f.cutoff : 1700
+v.amp = vca { gain: 0 }
+v.f.bp -> v.amp.in : 1
+v.dyn = vca { gain: 0 }
+v.env -> v.dyn.in
+ch.vel -> v.dyn.cv
+v.dyn -> v.amp.cv
+tape = echo { time: 0.363, feedback: 0.55, mix: 1, tone: 2500 }
+v.amp -> tape.in_l
+v.amp -> tape.in_r
+v.amp -> bl.a : 1
+v.amp -> br.a : 1
+tape.out_l -> bl.a : 0.6
+tape.out_r -> br.a : 0.6
+
+bl -> l.in : 1.09
+br -> r.in : 1.09
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

@@ -1,0 +1,118 @@
+# wall.sub -- rock and metal chord sound: two high-gain guitars, one a side,
+# playing a power chord (an octave under `p1`, its fifth, and `p1`; the other
+# notes are not used) through one amp each; soft hits are palm mutes.
+#
+# Same ports as every sub in lib/chords/: `p1`..`p4` (v/oct), `gate` and `vel`
+# in, `l` and `r` out. In use: patches/kits/rock-and-metal.patch.
+
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+bl = math {}
+br = math {}
+
+muffle = func { rise: 0.001, fall: 0.06 }
+gate -> muffle.in
+# A soft hit is a palm mute: the hand damps the bridge and the note thuds.
+palm = math { op: sub, a: 0.9 }
+vel -> palm.b
+hand = math { op: max, b: 0 }
+palm -> hand.a
+stopped = math { op: sub, a: 1 }
+muffle -> stopped.b
+sl1 = pluck { seed: 11, position: 0.13, hardness: 0.65, decay: 14, highs: 1.6, pickup: 0.12, noise: 0.2 }
+p1 -> sl1.voct
+-1 -> sl1.voct
+gate -> sl1.strike
+hand -> sl1.mute : 1.4
+stopped -> sl1.mute
+sl2 = pluck { seed: 12, position: 0.13, hardness: 0.65, decay: 14, highs: 1.6, pickup: 0.12, noise: 0.2 }
+p1 -> sl2.voct
+-0.41504 -> sl2.voct
+gate -> sl2.strike
+hand -> sl2.mute : 1.4
+stopped -> sl2.mute
+sl3 = pluck { seed: 13, position: 0.13, hardness: 0.65, decay: 14, highs: 1.6, pickup: 0.12, noise: 0.2 }
+p1 -> sl3.voct
+gate -> sl3.strike
+hand -> sl3.mute : 1.4
+stopped -> sl3.mute
+tightl = svf { cutoff: 75hz }
+coill = svf { cutoff: 3600hz, res: 0.4 }
+sl1 -> coill.in
+sl2 -> coill.in
+sl3 -> coill.in
+pushl = overdrive { model: midhump, drive: 0.3, tone: 0.6, level: 0.55 }
+coill.lp -> tightl.in
+tightl.hp -> pushl.in : 0.5
+ampl = overdrive { model: hardclip, drive: 0.55, tone: 0.62, level: 0.4 }
+pushl -> ampl.in
+cabl = sub { file: "../../cabinet.sub", low: 8, scoop: -3 }
+shapel = eq { low_freq: 200hz, low_gain: 5, low_q: 0.7, mid1_freq: 1100hz, mid1_gain: -7, mid1_q: 0.6 }
+gatel = vca { gain: 0 }
+ampl -> gatel.in
+muffle -> gatel.cv
+gatel -> shapel.in_l
+shapel.out_l -> cabl.in : 0.3
+sr1 = pluck { seed: 41, position: 0.17, hardness: 0.65, decay: 14, highs: 1.6, pickup: 0.15, noise: 0.2 }
+p1 -> sr1.voct
+-0.9975 -> sr1.voct
+gate -> sr1.strike
+hand -> sr1.mute : 1.4
+stopped -> sr1.mute
+sr2 = pluck { seed: 42, position: 0.17, hardness: 0.65, decay: 14, highs: 1.6, pickup: 0.15, noise: 0.2 }
+p1 -> sr2.voct
+-0.41254 -> sr2.voct
+gate -> sr2.strike
+hand -> sr2.mute : 1.4
+stopped -> sr2.mute
+sr3 = pluck { seed: 43, position: 0.17, hardness: 0.65, decay: 14, highs: 1.6, pickup: 0.15, noise: 0.2 }
+p1 -> sr3.voct
+0.0025 -> sr3.voct
+gate -> sr3.strike
+hand -> sr3.mute : 1.4
+stopped -> sr3.mute
+tightr = svf { cutoff: 75hz }
+coilr = svf { cutoff: 3600hz, res: 0.4 }
+sr1 -> coilr.in
+sr2 -> coilr.in
+sr3 -> coilr.in
+pushr = overdrive { model: midhump, drive: 0.3, tone: 0.6, level: 0.55 }
+coilr.lp -> tightr.in
+tightr.hp -> pushr.in : 0.5
+ampr = overdrive { model: bright, drive: 0.75, tone: 0.62, level: 0.4 }
+pushr -> ampr.in
+cabr = sub { file: "../../cabinet.sub", low: 8, scoop: -3 }
+shaper = eq { low_freq: 200hz, low_gain: 5, low_q: 0.7, mid1_freq: 1100hz, mid1_gain: -7, mid1_q: 0.6 }
+gater = vca { gain: 0 }
+ampr -> gater.in
+muffle -> gater.cv
+gater -> shaper.in_l
+shaper.out_l -> cabr.in : 0.3
+# The second player is a hair behind.
+late = delay { time: 0.014, feedback: 0, mix: 1 }
+cabl -> bl.a
+cabr -> late.in
+late -> br.a
+
+fx1 = eq { hp_freq: 70hz, mid1_freq: 3khz, mid1_gain: 2 }
+bl -> fx1.in_l : 1.71
+br -> fx1.in_r : 1.71
+fx1.out_l -> l.in : 0.157
+fx1.out_r -> r.in : 0.157
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

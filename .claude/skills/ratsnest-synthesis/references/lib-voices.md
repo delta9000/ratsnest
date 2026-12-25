@@ -36,6 +36,8 @@ overrides a `param`; unknown keys are compile errors, so a typo is caught by
 | `lib/mic-position.sub` | `slide` 0 (inches toward the cone edge: darker, thicker), `back` 0 (inches off the grille) | `in` | `main` |
 | `lib/cabinet.sub` | `size` 110hz, `low` 4, `scoop` −5, `presence` 6 (dB), `top` 5khz | `in` | `main` |
 | `lib/poly-pad.sub` | `n` 4 (1..8; cable `p1`..`pN`), `strum` 0 (s), synth-voice's `wave1`/`wave2`/`blend`/`detune`/`cutoff`/`res`/`slope`/`track`/`env_amt`/`hp`/ADSR/`curve` at its pad preset, `osc_lvl` .25 per voice | `p1`..`p8` (v/oct; uncabled = 0, A3), `gate`, `vel` (1, live while held), `level` (1), `cut` (0, Hz), `res_mod`, `decay_mod` (0) | `main` (sum of voices) |
+| `lib/chords/*.sub`, `lib/chords/<genre>/*.sub` | 68 finished four-note chord sounds with the same ports (`p1`..`p4`, `gate`, `vel` → `l`, `r`), so vary what plays the chords instead of reaching for poly-pad each time; `strum` on some; `patches/kits/<genre>.patch` shows each in a mix |
+| `lib/lead-guitar.sub` | `drive` 0.6, `sustain` 18 s, `glide` 0.16, `vibrato` 0.014 (oct) |
 | `lib/strip.sub` | `gain` 1, `pos` 0, `width` 1, `send_gain` 0 | `in` or `in_l`/`in_r`, `level` (1), `duck` (1), `pan` (0), `send` (1) | `l`, `r`, `fx` |
 | `lib/duck.sub` | `depth_db` −6, `attack` .004, `release` .25, `curve` lin | `trig`, `amount` (1) | `gain` |
 | `lib/tape-echo.sub` | `beats_a` .75, `beats_b` 1.5, `fb_a` .62, `fb_b` .55, `tone_a` 1600, `tone_b` 1100, `verb_decay` .86, `verb_damp` .44, `verb_send` .6 | `in`, `bpm` (126), `fb_mod`, `decay_mod` | `l`, `r` (wet only) |
@@ -123,6 +125,8 @@ level *and* strike brightness) and gives `main`.
 |---|---|---|
 | `kit/kick.sub` | `tune` 48hz, `decay` 0.45, `bend` 2.5 | — |
 | `kit/snare.sub` | `tune` 190hz, `decay` 0.35, `snap` 0.5 | — |
+| `kit/rock-kick.sub` | `tune` 54hz, `decay` 0.26 s, `beater` 1.4 | — |
+| `kit/rock-snare.sub` | `tune` 188hz, `decay` 0.3 s, `wires` 1.6, `room` 0.25 | — |
 | `kit/tom.sub` | `tune` 140hz, `decay` 0.6, `bend` 0.3 | — |
 | `kit/rim.sub` | `tune` 480hz, `decay` 0.3 | — |
 | `kit/clap.sub` | `tune` 1.1khz, `decay` 0.15s | — |

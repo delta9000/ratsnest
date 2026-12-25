@@ -1,0 +1,63 @@
+# pick-bass.sub -- an electric bass played with a pick: a long heavy string, a
+# pickup under it, a little valve drive and a speaker. Mono in, mono out.
+#
+# A note that arrives with the gate still high is slid to rather than struck.
+# The string and pickup were set against 12 recorded notes of an electric bass
+# (docs/attribution.md, "plucked string").
+
+drive = param { default: 0.35 }    # 0 is a clean direct signal
+grit  = param { default: 0.35 }    # how much of the driven top is mixed in
+mute  = param { default: 0 }       # 0.5 is a palm on the strings
+voct = input {}
+gate = input {}
+vel  = input { default: 0.8 }
+main = output {}
+
+# The pitch moves at once for a struck note and slides only for a tied one.
+late_on = func { rise: 0.004, fall: 0 }
+gate -> late_on.in
+tied = math { op: max, b: 0 }      # 0 until 2 ms into the note
+late_on -> tied.a
+-0.5 -> tied.a
+slide = func { rise: 0, fall: 0 }
+tied -> slide.rise : 0.12
+tied -> slide.fall : 0.12
+voct -> slide.in
+str = pluck { freq: 220hz, seed: 5, position: 0.15, hardness: 0.42, pickup: 0.12,
+              decay: 9, highs: 0.8, stiffness: 1.5, noise: 0.08 }
+slide -> str.voct
+gate -> str.strike
+vel -> str.vel
+
+# The left hand lifts and the note stops.
+held = func { rise: 0.001, fall: 0.05 }
+gate -> held.in
+lift = math { op: sub, a: 0.75 }
+held -> lift.b : 0.75
+lift -> str.mute
+mute -> str.mute
+
+coil = svf { cutoff: 2200hz, res: 0.2 }
+str -> coil.in
+
+# Low end stays clean; the pedal only hears what is above 250 Hz.
+split = crossover { low: 250hz, high: 250hz }
+coil.lp -> split.in_l
+dirt = overdrive { model: hardclip, drive: drive, tone: 0.45, level: 0.3 }
+split.high_l -> dirt.in
+box = eq { hp_freq: 38hz, mid1_freq: 90hz, mid1_gain: 2, mid1_q: 0.8, mid2_freq: 900hz, mid2_gain: 1, mid2_q: 0.8, lp_freq: 4500hz }
+split.low_l -> box.in_l
+split.high_l -> box.in_l : 0.7
+dirt -> box.in_l : grit
+squash = compressor { threshold: -18, ratio: 4, attack: 0.02, release: 0.12, makeup: 6 }
+box.out_l -> squash.in_l
+squash.out_l -> main.in
+
+# Audition: eighths on E and G.
+demo.clk = clock { bpm: 280 }
+demo.riff = stepseq { steps: [E1v, E1v, E1v, G1v, G1v, A1v], vels: [1, .7, .8, 1, .7, .9] }
+demo.clk -> demo.riff.clock
+demo.riff.cv -> voct
+demo.riff.gate -> gate
+demo.riff.vel -> vel
+main -> demo.out.in : 0.5

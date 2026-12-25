@@ -1,0 +1,67 @@
+# flutes.sub -- chord carrier: near-sine tubes with breath noise tuned to each
+# note and a slow chest vibrato.
+#
+# Cable `p1`..`p4` (v/oct), `gate` and `vel`; take `l` and `r`. Every sub in
+# lib/chords/ has these ports and the same loudness, so they swap freely.
+
+strum = param { default: 0.015 }   # seconds between notes, bottom first; negative = top first
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0, strum: strum }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.a = vco { wave: tri }
+ch.voct -> v.a.v_oct
+v.vl = lfo { freq: 4.7 }
+v.spread -> v.vl.phase : 0.4
+v.vl -> v.a.v_oct : 0.005
+v.nz = noise { color: white, seed: 23 }
+v.air = svf { cutoff: 440hz, res: 0.85 }
+ch.voct -> v.air.v_oct
+v.nz -> v.air.in
+v.env = adsr { attack: 0.09, decay: 0.4, sustain: 0.8, release: 0.16, curve: exp }
+ch.gate -> v.env.gate
+v.amp = vca { gain: 0 }
+v.a -> v.amp.in : 0.4
+v.air.bp -> v.amp.in : 0.09
+v.dyn = vca { gain: 0 }
+v.env -> v.dyn.in
+ch.vel -> v.dyn.cv
+v.dyn -> v.amp.cv
+v.puff = func { rise: 0.01, fall: 0.09 }
+ch.gate -> v.puff.trig
+v.puff -> v.amp.cv : 0.15
+v.pan = channel {}
+v.amp -> v.pan.in_l
+v.amp -> v.pan.in_r
+v.spread -> v.pan.balance : 0.7
+v.pan.out_l -> bl.a
+v.pan.out_r -> br.a
+
+bl -> l.in : 0.238
+br -> r.in : 0.238
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

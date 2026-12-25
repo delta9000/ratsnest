@@ -1,0 +1,72 @@
+# sleepy-vibes.sub -- lo-fi hip-hop chord sound: a soft vibraphone, slightly
+# bent, in a small dark room.
+#
+# Same ports as every sub in lib/chords/: `p1`..`p4` (v/oct), `gate` and `vel`
+# in, `l` and `r` out. In use: patches/kits/lo-fi.patch.
+
+strum = param { default: 0.02 }   # seconds between notes, bottom first; negative = top first
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0, strum: strum }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.m = modal { ratios: [1, 4, 10.2], brightness: 0.4, damping: 0.74, position: 0.3 }
+ch.voct -> v.m.v_oct
+ch.gate -> v.m.strike
+v.amp = vca { gain: 0 }
+v.m -> v.amp.in : 1
+ch.vel -> v.amp.cv
+v.pan = channel {}
+v.amp -> v.pan.in_l
+v.amp -> v.pan.in_r
+v.spread -> v.pan.balance : 0.7
+motor = lfo { freq: 5.2 }
+fanl = vca { gain: 0.72 }
+motor -> fanl.cv : 0.26
+v.pan.out_l -> fanl.in
+fanl -> bl.a
+fanr = vca { gain: 0.72 }
+motor -> fanr.cv : 0.26
+v.pan.out_r -> fanr.in
+fanr -> br.a
+wow = random { rate: 0.9, smooth: 1, seed: 12 }
+flut = random { rate: 7, smooth: 1, seed: 13 }
+wow -> v.m.v_oct : 0.012
+flut -> v.m.v_oct : 0.002
+
+fx1 = saturate { drive: 4, bias: 0.1 }
+bl -> fx1.in_l : 2.86
+br -> fx1.in_r : 2.86
+fx2 = eq { lp_freq: 3500hz }
+fx1.out_l -> fx2.in_l
+fx1.out_r -> fx2.in_r
+fx3 = reverb { model: hall, size: 1, decay: 0.6, damp: 0.6, mix: 0.22 }
+fx2.out_l -> fx3.in_l
+fx2.out_r -> fx3.in_r
+fx3.out_l -> l.in : 0.303
+fx3.out_r -> r.in : 0.303
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

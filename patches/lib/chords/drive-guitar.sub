@@ -1,0 +1,89 @@
+# drive-guitar.sub -- chord carrier: two electric guitars, one a side, each
+# taking two notes of the chord through its own amp.
+#
+# Cable `p1`..`p4` (v/oct), `gate` and `vel`; take `l` and `r`. Every sub in
+# lib/chords/ has these ports and the same loudness, so they swap freely.
+
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+bl = math {}
+br = math {}
+
+muffle = func { rise: 0.001, fall: 0.06 }
+gate -> muffle.in
+s1 = pluck { seed: 11, mute: 0, freq: 220hz, position: 0.14, hardness: 0.62, decay: 14, highs: 1.8, pickup: 0.13, noise: 0.15 }
+p1 -> s1.voct
+gate -> s1.strike
+vel -> s1.vel
+quiet -> s1.mute
+s2 = pluck { seed: 12, mute: 0, freq: 220.3hz, position: 0.14, hardness: 0.62, decay: 14, highs: 1.8, pickup: 0.13, noise: 0.15 }
+p2 -> s2.voct
+gate -> s2.strike
+vel -> s2.vel
+quiet -> s2.mute
+s3 = pluck { seed: 13, mute: 0, freq: 219.8hz, position: 0.14, hardness: 0.62, decay: 14, highs: 1.8, pickup: 0.13, noise: 0.15 }
+p3 -> s3.voct
+gate -> s3.strike
+vel -> s3.vel
+quiet -> s3.mute
+s4 = pluck { seed: 14, mute: 0, freq: 220hz, position: 0.14, hardness: 0.62, decay: 14, highs: 1.8, pickup: 0.13, noise: 0.15 }
+p4 -> s4.voct
+gate -> s4.strike
+vel -> s4.vel
+quiet -> s4.mute
+quiet = math { op: mult, b: -0.7 }
+0.7 -> s1.mute
+0.7 -> s2.mute
+0.7 -> s3.mute
+0.7 -> s4.mute
+muffle -> quiet.a
+coill = svf { cutoff: 3600hz, res: 0.4 }
+s1 -> coill.in
+s3 -> coill.in
+pushl = overdrive { model: midhump, drive: 0.35, tone: 0.6, level: 0.55 }
+coill.lp -> pushl.in : 0.5
+ampl = overdrive { model: hardclip, drive: 0.42, tone: 0.6, level: 0.4 }
+pushl -> ampl.in
+cabl = sub { file: "../cabinet.sub", low: 8, scoop: -5 }
+shapel = eq { low_freq: 200hz, low_gain: 5, low_q: 0.7, mid1_freq: 1100hz, mid1_gain: -6, mid1_q: 0.6 }
+gatel = vca { gain: 0 }
+ampl -> gatel.in
+muffle -> gatel.cv
+gatel -> shapel.in_l
+shapel.out_l -> cabl.in : 0.3
+coilr = svf { cutoff: 3600hz, res: 0.4 }
+s2 -> coilr.in
+s4 -> coilr.in
+pushr = overdrive { model: midhump, drive: 0.35, tone: 0.6, level: 0.55 }
+coilr.lp -> pushr.in : 0.5
+ampr = overdrive { model: hardclip, drive: 0.42, tone: 0.6, level: 0.4 }
+pushr -> ampr.in
+cabr = sub { file: "../cabinet.sub", low: 8, scoop: -5 }
+shaper = eq { low_freq: 200hz, low_gain: 5, low_q: 0.7, mid1_freq: 1100hz, mid1_gain: -6, mid1_q: 0.6 }
+gater = vca { gain: 0 }
+ampr -> gater.in
+muffle -> gater.cv
+gater -> shaper.in_l
+shaper.out_l -> cabr.in : 0.3
+cabl -> bl.a
+cabr -> br.a
+
+bl -> l.in : 0.348
+br -> r.in : 0.348
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

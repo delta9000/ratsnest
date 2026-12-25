@@ -1,0 +1,58 @@
+# nylon.sub -- chord carrier: a classical guitar learned from recordings,
+# fingered from the bottom string.
+#
+# Cable `p1`..`p4` (v/oct), `gate` and `vel`; take `l` and `r`. Every sub in
+# lib/chords/ has these ports and the same loudness, so they swap freely.
+
+strum = param { default: 0.03 }   # seconds between notes, bottom first; negative = top first
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+bl = math {}
+br = math {}
+
+# A guitarist's shape, not a pianist's: the low note, two more dropped an
+# octave, then the second and top notes, on five strings.
+ch = chord { n: 5, vel: 0 }
+p1 -> ch.p1
+-1 -> ch.p1
+p3 -> ch.p2
+-1 -> ch.p2
+p4 -> ch.p3
+-1 -> ch.p3
+p2 -> ch.p4
+p4 -> ch.p5
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+
+strum -> ch.strum
+v.s = guitar { strings: nylon, seed: 1, release: 0.25s }
+ch.gate -> v.s.gate
+ch.voct -> v.s.voct
+ch.vel -> v.s.vel
+v.pan = channel {}
+v.s -> v.pan.in_l
+v.s -> v.pan.in_r
+v.spread -> v.pan.balance : 0.3
+v.pan.out_l -> bl.a
+v.pan.out_r -> br.a
+
+bl -> l.in : 0.726
+br -> r.in : 0.726
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

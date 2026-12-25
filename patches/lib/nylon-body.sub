@@ -1,0 +1,37 @@
+# nylon-body.sub -- the box of a classical guitar, for a `pluck`. Mono in,
+# stereo out: the two sides are two places to listen from.
+#
+# The tone was fitted to 28 recorded notes: how loud each partial is, less
+# what the string and its pluck account for. Like guitar-body.sub at the
+# bottom, but it falls away steadily from 250 Hz up. Each mode keeps the same Q,
+# so the low ones boom and the high ones are gone in milliseconds.
+#
+# Sources: docs/attribution.md ("instrument bodies").
+
+size  = param { default: 0 }      # octaves; higher is a bigger box
+width = param { default: 0.6 }    # 0 is mono
+in = input {}
+l = output {}
+r = output {}
+
+wood = body { q: 20, size: size, width: width,
+  freqs:  [87, 105, 125, 165, 190, 207, 235, 254, 286, 315, 334, 372, 406,
+           441, 485, 554, 605, 645, 722, 762, 877, 942, 1049, 1117, 1232,
+           1349, 1532, 1630, 1795, 2019, 2208, 2355, 2570, 2898, 3058, 3408,
+           3839, 4221, 4457, 4847, 5529, 6009, 6452, 7183, 7691, 8735],
+  levels: [-17.7, -9.7, -12.1, -6.8, 1.2, 2.9, -0.5, -5.1, -6.2, -7.3, -6.5,
+           -7.2, -10, -10.8, -9.2, -7.5, -8.5, -8.4, -9.3, -8.2, -7.7, -6.9,
+           -8.1, -13.3, -13.7, -11.9, -8.4, -11.7, -9.5, -10.1, -11.9,
+           -12.8, -13.3, -14.4, -14.8, -14.4, -16.1, -15.3, -16.3, -16.1,
+           -16.3, -15.4, -16.6, -18, -20.6, -20.4] }
+in -> wood.in
+wood.l -> l.in
+wood.r -> r.in
+
+# Audition.
+demo.beat = clock { bpm: 50 }
+demo.str = pluck { freq: 196hz, position: 0.12, hardness: 0.5 }
+demo.beat -> demo.str.strike
+demo.str -> in
+l -> demo.out.left : 0.5
+r -> demo.out.right : 0.5

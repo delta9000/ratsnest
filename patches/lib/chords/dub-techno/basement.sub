@@ -1,0 +1,64 @@
+# basement.sub -- dub techno chord sound: a short saw chord through a resonant
+# band that closes fast, into a dotted dark echo.
+#
+# Same ports as every sub in lib/chords/: `p1`..`p4` (v/oct), `gate` and `vel`
+# in, `l` and `r` out. In use: patches/kits/dub-techno.patch.
+
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0 }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.a = vco { wave: saw }
+v.b = vco { wave: saw }
+ch.voct -> v.a.v_oct
+ch.voct -> v.b.v_oct
+0.006 -> v.b.v_oct
+v.env = func { rise: 0.002, fall: 0.22, curve: log }
+ch.gate -> v.env.trig
+v.f = svf { cutoff: 350hz, res: 0.5 }
+v.a -> v.f.in : 0.3
+v.b -> v.f.in : 0.3
+v.env -> v.f.cutoff : 1700
+v.amp = vca { gain: 0 }
+v.f.bp -> v.amp.in : 1
+v.dyn = vca { gain: 0 }
+v.env -> v.dyn.in
+ch.vel -> v.dyn.cv
+v.dyn -> v.amp.cv
+v.amp -> bl.a : 1
+v.amp -> br.a : 1
+
+fx1 = echo { time: 0.369, feedback: 0.6, mix: 0.45, tone: 2200 }
+bl -> fx1.in_l : 1.15
+br -> fx1.in_r : 1.15
+fx2 = reverb { model: hall, size: 2, decay: 0.8, damp: 0.4, mix: 0.25 }
+fx1.out_l -> fx2.in_l
+fx1.out_r -> fx2.in_r
+fx2.out_l -> l.in : 1.39
+fx2.out_r -> r.in : 1.39
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

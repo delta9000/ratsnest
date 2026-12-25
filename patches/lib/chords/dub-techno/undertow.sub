@@ -1,0 +1,75 @@
+# undertow.sub -- dub techno chord sound: a dark triangle and saw chord that
+# blooms late behind a slow phaser.
+#
+# Same ports as every sub in lib/chords/: `p1`..`p4` (v/oct), `gate` and `vel`
+# in, `l` and `r` out. In use: patches/kits/dub-techno.patch.
+
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0 }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.o0 = vco { wave: saw, phase: 0.00 }
+ch.voct -> v.o0.v_oct
+v.o1 = vco { wave: saw, phase: 0.23 }
+ch.voct -> v.o1.v_oct
+0.005 -> v.o1.v_oct
+v.env = adsr { attack: 0.05, decay: 0.7, sustain: 0.2, release: 0.5, curve: exp }
+ch.gate -> v.env.gate
+v.f = ladder { cutoff: 180hz, res: 0.35 }
+v.o0 -> v.f.in : 0.3
+v.o1 -> v.f.in : 0.3
+v.fdyn = vca { gain: 0 }
+v.env -> v.fdyn.in
+ch.vel -> v.fdyn.cv
+v.fdyn -> v.f.cutoff : 900
+v.amp = vca { gain: 0 }
+v.f -> v.amp.in : 1
+v.dyn = vca { gain: 0 }
+v.env -> v.dyn.in
+ch.vel -> v.dyn.cv
+v.dyn -> v.amp.cv
+v.pan = channel {}
+v.amp -> v.pan.in_l
+v.amp -> v.pan.in_r
+v.spread -> v.pan.balance : 0.6
+v.pan.out_l -> bl.a
+v.pan.out_r -> br.a
+
+fx1l = phaser { rate: 0.11, mix: 0.5, feedback: 0.55 }
+fx1r = phaser { rate: 0.11, mix: 0.5, feedback: 0.55 }
+bl -> fx1l.in : 1.44
+br -> fx1r.in : 1.44
+fx2 = echo { time: 0.369, feedback: 0.55, mix: 0.35, tone: 1500 }
+fx1l -> fx2.in_l
+fx1r -> fx2.in_r
+fx3 = reverb { model: hall, size: 2.4, decay: 0.85, damp: 0.6, mix: 0.35 }
+fx2.out_l -> fx3.in_l
+fx2.out_r -> fx3.in_r
+fx3.out_l -> l.in : 1.26
+fx3.out_r -> r.in : 1.26
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

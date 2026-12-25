@@ -1,0 +1,112 @@
+# orchestra-hit.sub -- rave chord sound: strings, brass and a thump on one
+# short downbeat, sampled at low resolution.
+#
+# Same ports as every sub in lib/chords/: `p1`..`p4` (v/oct), `gate` and `vel`
+# in, `l` and `r` out. In use: patches/kits/rave.patch.
+
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0 }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+v.arm = adsr { attack: 0.004, decay: 0.3, sustain: 0.6, release: 0.12, curve: lin }
+ch.gate -> v.arm.gate
+v.speed = vca { gain: 0 }
+v.arm -> v.speed.in
+ch.vel -> v.speed.cv
+v.late = adsr { attack: 0.5, decay: 1, sustain: 1, release: 0.2, curve: quad }
+ch.gate -> v.late.gate
+v.w0 = random { rate: 1.3, smooth: 1, seed: 200 }
+v.l0 = lfo { freq: 5.6, phase: 0.0 }
+v.spread -> v.l0.phase : 0.4
+v.vib0 = vca { gain: 0 }
+v.l0 -> v.vib0.in
+v.late -> v.vib0.cv : 0
+v.b0 = bow { pressure: 0.36, position: 0.140, brightness: 0.93, noise: 0.25, decay: 0.5, seed: 60 }
+ch.voct -> v.b0.voct
+v.vib0 -> v.b0.voct
+v.w0 -> v.b0.voct : 0.004
+v.speed -> v.b0.speed
+ch.voct -> v.b0.pressure : -0.05
+v.a = vco { wave: saw }
+v.b = vco { wave: saw }
+ch.voct -> v.a.v_oct
+ch.voct -> v.b.v_oct
+0.006 -> v.b.v_oct
+v.o8 = vco { wave: pulse, freq: 110hz }
+ch.voct -> v.o8.v_oct
+v.nz = noise { color: white, seed: 61 }
+v.env = adsr { attack: 0.004, decay: 0.5, sustain: 0.25, release: 0.18, curve: exp }
+ch.gate -> v.env.gate
+v.f = ladder { cutoff: 700hz, res: 0.05 }
+v.a -> v.f.in : 0.25
+v.b -> v.f.in : 0.25
+v.o8 -> v.f.in : 0.15
+v.nz -> v.f.in : 0.08
+v.fdyn = vca { gain: 0 }
+v.env -> v.fdyn.in
+ch.vel -> v.fdyn.cv
+v.fdyn -> v.f.cutoff : 4500
+v.amp = vca { gain: 0 }
+v.f -> v.amp.in : 1
+v.dyn = vca { gain: 0 }
+v.env -> v.dyn.in
+ch.vel -> v.dyn.cv
+v.dyn -> v.amp.cv
+v.all = math {}
+v.amp -> v.all.a : 0.4
+v.b0 -> v.all.a
+v.pan = channel {}
+v.all -> v.pan.in_l
+v.all -> v.pan.in_r
+v.spread -> v.pan.balance : 0.8
+fiddlel = sub { file: "../../violin-body.sub", size: 0.2, width: 0.3 }
+cellol = sub { file: "../../cello-body.sub", width: 0.3 }
+v.pan.out_l -> fiddlel.in : 0.7
+v.pan.out_l -> cellol.in
+fiddlel.l -> bl.a
+cellol.l -> bl.a
+fiddler = sub { file: "../../violin-body.sub", size: 0.2, width: 0.3 }
+cellor = sub { file: "../../cello-body.sub", width: 0.3 }
+v.pan.out_r -> fiddler.in : 0.7
+v.pan.out_r -> cellor.in
+fiddler.r -> br.a
+cellor.r -> br.a
+
+fx1l = crush { bits: 8, rate: 14000 }
+fx1r = crush { bits: 8, rate: 14000 }
+bl -> fx1l.in : 0.845
+br -> fx1r.in : 0.845
+fx2 = eq { hp_freq: 90hz, mid1_freq: 1200hz, mid1_gain: 3, lp_freq: 6500hz }
+fx1l -> fx2.in_l
+fx1r -> fx2.in_r
+fx3 = reverb { model: hall, size: 1.6, decay: 0.7, damp: 0.35, mix: 0.3 }
+fx2.out_l -> fx3.in_l
+fx2.out_r -> fx3.in_r
+fx3.out_l -> l.in : 0.27
+fx3.out_r -> r.in : 0.27
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

@@ -1,0 +1,70 @@
+# kit/rock-snare.sub -- a deep snare hit hard in the middle: two low head
+# modes, wires that spread evenly from 500 Hz to 6 kHz, and a room behind it.
+# kit/snare.sub is lighter, with its wires up at 8 kHz.
+#
+# Shaped against three recorded rock snares (docs/attribution.md, "rock kit"):
+# the strongest band is the head at 180-250 Hz, the wires lie 8-12 dB under it
+# from 500 Hz up, and the hit falls 20 dB in 110-160 ms.
+tune   = param { default: 188hz }   # head fundamental
+decay  = param { default: 0.3 }     # seconds for the wires to fall 40 dB
+wires  = param { default: 1.6 }     # wire level against the head
+room   = param { default: 0.25 }    # 0 is the close mic alone
+dyn    = param { default: 0.5 }     # how far a soft accent drops: 0.5 = 6 dB, 1 = to silence
+trig   = input {}
+accent = input { default: 0.7 }
+main   = output {}
+
+acc = sh {}
+accent -> acc.in
+trig -> acc.trig
+
+# The head, sharp for a moment as the stick stretches it.
+lo = vco { wave: sine, freq: tune }
+hi = vco { wave: sine, freq: tune }
+0.78 -> hi.v_oct
+drop = func { rise: 0.0003, fall: 0.03, curve: exp }
+trig -> lo.sync
+trig -> hi.sync
+trig -> drop.trig
+drop -> lo.v_oct : 0.35
+drop -> hi.v_oct : 0.35
+ring = func { rise: 0.0005, fall: 0.3, curve: exp }
+trig -> ring.trig
+head = vca { gain: 0 }
+lo -> head.in : 0.5
+hi -> head.in : 0.28
+ring -> head.cv
+
+# The wires: a crack, then a rattle that outlasts the head.
+nz = noise { color: pink, seed: 17 }
+crack = func { rise: 0.0003, fall: 0.025, curve: exp }
+trig -> crack.trig
+rattle = func { rise: 0.004, fall: 0, curve: exp }
+long = math { op: mult, a: decay, b: 1.5 }
+long -> rattle.fall
+trig -> rattle.trig
+snap = vca { gain: 0 }
+nz -> snap.in
+crack -> snap.cv : 0.9
+rattle -> snap.cv : 0.75
+shell = eq { hp_freq: 420hz, mid1_freq: 900hz, mid1_gain: 3, mid1_q: 0.8, high_freq: 5khz, high_gain: 2, lp_freq: 11khz }
+snap -> shell.in_l
+
+both = math {}
+head -> both.a
+shell.out_l -> both.a : wires
+hot = saturate { drive: 5 }
+both -> hot.in_l
+lvl = vca { gain: 1 }
+hot.out_l -> lvl.in
+acc -> lvl.cv : dyn        # gain = 1 - dyn * (1 - acc)
+dyn -> lvl.cv : -1
+back = reverb { model: plate, size: 0.7, decay: 0.45, damp: 0.35, mix: 1, predelay: 0.012 }
+lvl -> back.in_l
+lvl -> main.in : 0.7
+back.out_l -> main.in : room
+
+# Audition: `mise run play -- patches/lib/kit/rock-snare.sub`
+demo.clk = clock { bpm: 120 }
+demo.clk -> trig
+main -> demo.out.in

@@ -1,0 +1,74 @@
+# chicken-scratch.sub -- funk and disco chord sound: a clean electric guitar
+# with the strings half muted, strummed in sixteenths.
+#
+# Same ports as every sub in lib/chords/: `p1`..`p4` (v/oct), `gate` and `vel`
+# in, `l` and `r` out. In use: patches/kits/funk-and-disco.patch.
+
+strum = param { default: 0.006 }   # seconds between notes, bottom first; negative = top first
+p1 = input {}
+p2 = input {}
+p3 = input {}
+p4 = input {}
+gate = input {}
+vel  = input { default: 0.7 }
+l = output {}
+r = output {}
+
+ch = chord { n: 4, vel: 0, strum: strum }
+p1 -> ch.p1
+p2 -> ch.p2
+p3 -> ch.p3
+p4 -> ch.p4
+gate -> ch.gate
+vel -> ch.vel
+v = voice { notes: ch }
+bl = math {}
+br = math {}
+
+
+# Down, then up a little quicker, and so on.
+turn = div { by: 2 }
+gate -> turn.in
+hand = math { op: mult, b: strum }
+-1 -> hand.a
+turn -> hand.a : 1.7
+hand -> ch.strum
+v.grip = func { rise: 0.002, fall: 0.05 }
+ch.gate -> v.grip.in
+v.hush = math { op: mult, b: -0.8 }
+v.grip -> v.hush.a
+v.s = pluck { seed: 91, position: 0.16, hardness: 0.55, mute: 1.05, decay: 11, highs: 1, pickup: 0.17, noise: 0.15 }
+ch.voct -> v.s.voct
+ch.gate -> v.s.strike
+ch.vel -> v.s.vel
+v.hush -> v.s.mute
+coil = svf { cutoff: 4500hz, res: 0.4 }
+v.s -> coil.in
+drv = overdrive { model: transparent, drive: 0.25, tone: 0.7, level: 0.5, mix: 0.6 }
+coil.lp -> drv.in : 0.5
+cab = sub { file: "../../cabinet.sub", scoop: -8, low: 0 }
+drv -> cab.in
+cab -> bl.a : 1
+cab -> br.a : 1
+
+fx1 = eq { hp_freq: 250hz, mid1_freq: 2400hz, mid1_gain: 4 }
+bl -> fx1.in_l : 0.527
+br -> fx1.in_r : 0.527
+fx2 = compressor { threshold: -22, ratio: 4, attack: 0.004, release: 0.08, makeup: 6 }
+fx1.out_l -> fx2.in_l
+fx1.out_r -> fx2.in_r
+fx3 = chorus { voices: 3, rate: 0.6, depth: 0.3, mix: 0.3 }
+fx2.out_l -> fx3.in_l
+fx2.out_r -> fx3.in_r
+fx3.out_l -> l.in : 0.895
+fx3.out_r -> r.in : 0.895
+
+# Audition: one minor seventh, struck again and again.
+demo.beat = clock { bpm: 40 }
+demo.beat -> gate
+A3v -> p1
+C4v -> p2
+E4v -> p3
+G4v -> p4
+l -> demo.out.left
+r -> demo.out.right

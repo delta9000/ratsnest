@@ -1,0 +1,184 @@
+# undertow -- 124 BPM, 68 bars (2:12). See undertow.trk.
+# One chord cycle, first soft and slow, then (bar 41, 1:17) the same cycle
+# carried by a pumping distorted bass and stabs. After a technique heard in
+# progressive house; the chords, tune and sounds are its own.
+t = transport { bpm: 124, division: 4, bars: 4 }
+song = tracker { file: "undertow.trk" }
+form = tracker { file: "undertow-form.trk" }
+t.clock -> song.clock
+t.beat -> form.clock
+near_l = func { rise: 0.05, fall: 0.03 }
+form.cva1 -> near_l.in
+pulse_l = func { rise: 0.5, fall: 0.5 }
+form.cva2 -> pulse_l.in
+big_l = func { rise: 0.005, fall: 0.03 }
+form.cva3 -> big_l.in
+arp_l = func { rise: 0.05, fall: 0.03 }
+form.cva4 -> arp_l.in
+sub_l = func { rise: 0.5, fall: 0.2 }
+form.cva5 -> sub_l.in
+pump = sub { file: "../lib/duck.sub", depth_db: -11, release: 0.33 }
+song.gate5 -> pump.trig
+big_l -> pump.amount
+pad = sub { file: "../lib/poly-pad.sub", n: 4, attack: 0.7, sustain: 0.85, release: 1.8, cutoff: 800, res: 0.1, hp: 140, detune: 0.006 }
+song.voct1 -> pad.p1
+song.cva1 -> pad.p2
+song.cvb1 -> pad.p3
+song.cvd1 -> pad.p4
+song.gate1 -> pad.gate
+pad_c = chorus { rate: 0.2, depth: 0.6 }
+pad -> pad_c.in_l
+pad -> pad_c.in_r
+pad_s = sub { file: "../lib/strip.sub", gain: 0.9, send_gain: 0.6, width: 1.2 }
+pad_c.out_l -> pad_s.in_l
+pad_c.out_r -> pad_s.in_r
+near_l -> pad_s.level
+pump -> pad_s.duck
+lead = sub { file: "../lib/synth-voice.sub", wave1: tri, wave2: saw, blend: 0.3, slope: 1, cutoff: 1500, env_amt: 700, attack: 0.06, decay: 0.9, sustain: 0.7, release: 0.8, glide: 0.06, vib: 0.012, vib_rate: 5.2 }
+song.voct3 -> lead.voct
+song.gate3 -> lead.gate
+song.vel3 -> lead.vel
+lead_s = sub { file: "../lib/strip.sub", gain: 0.68, send_gain: 1 }
+lead -> lead_s.in
+near_l -> lead_s.level
+low = sub { file: "../lib/synth-voice.sub", wave1: tri, blend: 0, cutoff: 260, env_amt: 0, attack: 0.08, sustain: 0.9, release: 0.4 }
+song.voct11 -> low.voct
+song.gate11 -> low.gate
+low_s = sub { file: "../lib/strip.sub", gain: 0.34 }
+low -> low_s.in
+sub_l -> low_s.level
+heart = sub { file: "../lib/kick.sub", click: 0.05, decay: 0.2 }
+song.gate5 -> heart.trig
+heart_s = sub { file: "../lib/strip.sub", gain: 0.45, send_gain: 0.7 }
+heart -> heart_s.in
+pulse_l -> heart_s.level
+arp = sub { file: "../lib/synth-voice.sub", wave1: saw, blend: 0.4, attack: 0.002, decay: 0.35, sustain: 0, release: 0.3, cutoff: 600, env_amt: 3200, hp: 250 }
+song.voct10 -> arp.voct
+song.gate10 -> arp.gate
+song.vel10 -> arp.vel
+arp_s = sub { file: "../lib/strip.sub", gain: 0.13, pos: 0.35, send_gain: 0.8 }
+arp -> arp_s.in
+arp_l -> arp_s.level
+pump -> arp_s.duck
+gr_l = sub { file: "../lib/synth-voice.sub", wave1: saw, wave2: saw, blend: 0.5, detune: 0.009, oct2: 0, slope: 1, cutoff: 260, res: 0.35, env_amt: 1500, attack: 0.004, decay: 0.45, sustain: 0.55, release: 0.08, glide: 0.02 }
+song.voct8 -> gr_l.voct
+song.gate8 -> gr_l.gate
+song.vel8 -> gr_l.vel
+dirt_l = overdrive { model: fuzz, drive: 0.45, tone: 0.55, level: 0.4, mix: 0.85 }
+gr_l -> dirt_l.in
+thin_l = svf { cutoff: 95 }
+dirt_l -> thin_l.in
+gr_r = sub { file: "../lib/synth-voice.sub", wave1: saw, wave2: saw, blend: 0.5, detune: -0.011, oct2: 0, slope: 1, cutoff: 260, res: 0.35, env_amt: 1500, attack: 0.004, decay: 0.45, sustain: 0.55, release: 0.08, glide: 0.02 }
+song.voct8 -> gr_r.voct
+song.gate8 -> gr_r.gate
+song.vel8 -> gr_r.vel
+dirt_r = overdrive { model: fuzz, drive: 0.45, tone: 0.55, level: 0.4, mix: 0.85 }
+gr_r -> dirt_r.in
+thin_r = svf { cutoff: 95 }
+dirt_r -> thin_r.in
+growl_s = sub { file: "../lib/strip.sub", gain: 0.42, send_gain: 0.1 }
+thin_l.hp -> growl_s.in_l
+thin_r.hp -> growl_s.in_r
+big_l -> growl_s.level
+pump -> growl_s.duck
+deep = sub { file: "../lib/synth-voice.sub", wave1: sine, blend: 0, cutoff: 400, env_amt: 0, attack: 0.004, sustain: 1, release: 0.06 }
+song.voct8 -> deep.voct
+song.gate8 -> deep.gate
+deep_s = sub { file: "../lib/strip.sub", gain: 0.42 }
+deep -> deep_s.in
+big_l -> deep_s.level
+pump -> deep_s.duck
+stab = sub { file: "../lib/poly-pad.sub", n: 4, attack: 0.004, decay: 0.6, sustain: 0.6, release: 0.12, cutoff: 1500, env_amt: 1500, res: 0.2, hp: 180, detune: 0.012 }
+song.voct9 -> stab.p1
+song.cva9 -> stab.p2
+song.cvb9 -> stab.p3
+song.cvd9 -> stab.p4
+song.gate9 -> stab.gate
+song.vel9 -> stab.vel
+grit = saturate { drive: 20, bias: 0.15 }
+stab_c = chorus { rate: 0.4, depth: 0.8 }
+stab -> stab_c.in_l
+stab -> stab_c.in_r
+stab_c.out_l -> grit.in_l : 5
+stab_c.out_r -> grit.in_r : 5
+stab_s = sub { file: "../lib/strip.sub", gain: 1.2, width: 1.3, send_gain: 0.25 }
+grit.out_l -> stab_s.in_l
+grit.out_r -> stab_s.in_r
+big_l -> stab_s.level
+pump -> stab_s.duck
+high = sub { file: "../lib/synth-voice.sub", wave1: saw, wave2: saw, blend: 0.5, detune: 0.008, slope: 0, cutoff: 2300, env_amt: 0, attack: 0.02, sustain: 0.9, release: 0.6, glide: 0.05, vib: 0.016, vib_rate: 5.6, hp: 200 }
+song.voct4 -> high.voct
+song.gate4 -> high.gate
+song.vel4 -> high.vel
+high_s = sub { file: "../lib/strip.sub", gain: 0.25, send_gain: 1 }
+high -> high_s.in
+big_l -> high_s.level
+kick = sub { file: "../lib/kick.sub", decay: 0.16 }
+song.gate5 -> kick.trig
+kick_s = sub { file: "../lib/strip.sub", gain: 0.75 }
+kick -> kick_s.in
+big_l -> kick_s.level
+hat = sub { file: "../lib/hat.sub", pitch: 9khz, decay: 0.06 }
+song.gate6 -> hat.trig
+hat_s = sub { file: "../lib/strip.sub", gain: 0.22, pos: -0.15 }
+hat -> hat_s.in
+big_l -> hat_s.level
+clap = sub { file: "../lib/kit/clap.sub" }
+song.gate7 -> clap.trig
+clap_s = sub { file: "../lib/strip.sub", gain: 0.4, send_gain: 0.6 }
+clap -> clap_s.in
+big_l -> clap_s.level
+room = reverb { model: hall, size: 1.7, decay: 0.74, damp: 0.4, mix: 1, predelay: 0.03 }
+lim = limiter { threshold: -1.2 }
+pad_s.l -> lim.in_l
+pad_s.r -> lim.in_r
+pad_s.fx -> room.in_l
+pad_s.fx -> room.in_r
+lead_s.l -> lim.in_l
+lead_s.r -> lim.in_r
+lead_s.fx -> room.in_l
+lead_s.fx -> room.in_r
+low_s.l -> lim.in_l
+low_s.r -> lim.in_r
+low_s.fx -> room.in_l
+low_s.fx -> room.in_r
+heart_s.l -> lim.in_l
+heart_s.r -> lim.in_r
+heart_s.fx -> room.in_l
+heart_s.fx -> room.in_r
+arp_s.l -> lim.in_l
+arp_s.r -> lim.in_r
+arp_s.fx -> room.in_l
+arp_s.fx -> room.in_r
+growl_s.l -> lim.in_l
+growl_s.r -> lim.in_r
+growl_s.fx -> room.in_l
+growl_s.fx -> room.in_r
+deep_s.l -> lim.in_l
+deep_s.r -> lim.in_r
+deep_s.fx -> room.in_l
+deep_s.fx -> room.in_r
+stab_s.l -> lim.in_l
+stab_s.r -> lim.in_r
+stab_s.fx -> room.in_l
+stab_s.fx -> room.in_r
+high_s.l -> lim.in_l
+high_s.r -> lim.in_r
+high_s.fx -> room.in_l
+high_s.fx -> room.in_r
+kick_s.l -> lim.in_l
+kick_s.r -> lim.in_r
+kick_s.fx -> room.in_l
+kick_s.fx -> room.in_r
+hat_s.l -> lim.in_l
+hat_s.r -> lim.in_r
+hat_s.fx -> room.in_l
+hat_s.fx -> room.in_r
+clap_s.l -> lim.in_l
+clap_s.r -> lim.in_r
+clap_s.fx -> room.in_l
+clap_s.fx -> room.in_r
+room.out_l -> lim.in_l : 0.34
+room.out_r -> lim.in_r : 0.34
+lim.out_l -> out.left
+lim.out_r -> out.right
