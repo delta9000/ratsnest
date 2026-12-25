@@ -16,7 +16,7 @@ machine-readable interface of any module, run `ratsnest describe <type>`
 | Area | Modules |
 |---|---|
 | Sources | `vco`, `additive`, `talbot`, `lfo`, `noise`, `dust`, `random`, `sampler`, `modal`, `string`, `piano`, `guitar`, `fm` |
-| Tone/dynamics | `vca`, `adsr`, `func`, `lpg`, `svf`, `ladder`, `fold`, `drive`, `overdrive`, `crush` |
+| Tone/dynamics | `vca`, `adsr`, `func`, `lpg`, `svf`, `ladder`, `fold`, `drive`, `overdrive`, `tube`, `tonestack`, `poweramp`, `crush` |
 | Routing | `math`, `xfade`, `mix`, `logic`, `switch`, `sh`, `quant`, `retune`, `follow` |
 | Sequencing | `transport`, `scene`, `phrase`, `clock`, `div`, `euclid`, `bern`, `turing`, `stepseq`, `tracker`, `tempo`, `alloc`, `chord`, `midi` |
 | Effects/I/O | `channel`, `clipper`, `saturate`, `compressor`, `gate`, `transient`, `crossover`, `dcblock`, `delay`, `echo`, `eq`, `grains`, `limiter`, `reverb`, `chorus`, `phaser`, `soundboard`, `scope`, `stereo`, `place`, `stage`, `rec`, `extin`, `plugin`, `out` |
@@ -1518,6 +1518,59 @@ The clean share of `mix` takes the same 4x round trip, so a blend does not
 comb.
 Recommended `mix`: 0.5 for `tubescreamer`/`klon`, 1.0 for the rest. Cascade two
 for extra saturation, or use `model: muff`.
+
+## `tube`
+
+`tube { stage: warm }` — one 12AX7 gain stage and the capacitor that feeds
+it, the building block of a guitar preamp. Chain several for high gain
+(`lib/metal-amp.sub` uses four). Inputs `in` 0, `drive` 0 dB (`-40..60`),
+`tight` 20 Hz (`5..2000`), `top` 12000 Hz (`200..20000`), `bias` 0 V
+(`-5..5`). Output `out`.
+
+- **Levels.** `in` times `drive` is volts at the grid, and 1.0 at the output
+  is 100 V at the plate. So a guitar goes into the first stage at `drive: 0`,
+  and a real amp's coupling between stages, which divides the plate's signal
+  by about two, is `drive: 34`. The signal comes out upside down, as it does in a tube:
+  the next stage then clips the other side.
+- `stage` picks the circuit: `warm` (220k plate, about 37 dB of gain),
+  `bright` (100k plate, 36 dB) or `cold` (39k cathode, 7 dB), which sits near
+  cutoff and flattens one side of the wave early. A `cold` third stage is the
+  grind of an SLO, 5150 or 6505 style amp.
+- `tight` is a 6 dB/octave low cut before the tube. Raise it on one early
+  stage to keep low chugs from turning to mush.
+- `top` is a 6 dB/octave high cut after it.
+- `bias` moves the resting point: negative is colder, starved and lopsided.
+
+The grid conducts when it is driven past the cathode. That limits the
+wave and charges the capacitor, so a hard hit pushes the tube colder for a
+moment and the sound ducks and blooms back. The curve is solved from the
+circuit with Koren's tube equations and runs at 4x oversampling. The output
+has a 5 Hz DC blocker.
+
+## `tonestack`
+
+`tonestack { model: slo }` — the passive treble/middle/bass network of a
+guitar amp. Inputs `in` 0, `bass`, `mid`, `treble` 0.5 (all `0..1`); output
+`out`. A third-order filter solved from the network's resistors and
+capacitors, so the knobs interact as they do on an amp. It only ever cuts:
+expect 3 to 10 dB less out with everything at noon, and a scoop near 500 Hz.
+`model` is `slo` (47k slope resistor), `marshall` (33k, more mids) or
+`bassman` (56k). Put it after the preamp's distortion for a modern amp, or
+between two `tube`s for an older one. `bass` is a log pot.
+
+## `poweramp`
+
+`poweramp` — a push-pull tube power amp. Inputs `in` 0, `drive` 0 dB
+(`-40..60`), `presence` 0.5, `depth` 0.5, `sag` 0.3 (all `0..1`). Outputs
+`out` (limits near ±1) and `supply` (1 at rest, down to 0.5 at full load with
+`sag: 1`). `presence` lifts the highs above 2.5 kHz and `depth` the lows
+around 110 Hz, each by up to 9 dB. As in an amp, where both come from easing
+off the negative feedback, they fade as the stage clips. `sag` lets loud
+playing pull the supply down in about 12 ms; it recovers in about 120 ms, so a chord squashes and
+swells back. Small signals pass at unity plus `drive`. 4x oversampled.
+
+There is no speaker in it. Follow it with `lib/cab-4x12.sub`, or a high-gain
+amp sounds thin and fizzy.
 
 ## `fm`
 

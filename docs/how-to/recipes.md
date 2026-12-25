@@ -134,6 +134,7 @@ k -> out.in
 Several classic pedals need no new module — they compose from what's here.
 After any distortion, `lib/cabinet.sub` takes off the fizz above 5 kHz the way
 a guitar speaker does ([library page](../reference/subpatch-library.md#libcabinetsub)).
+For a whole amp, see [below](#build-a-guitar-amp).
 
 - **Tremolo:** `lfo -> vca.cv` (1–25 Hz `lfo`; depth = cable gain).
 - **Ring mod:** `math { op: mult }` with an audio-rate carrier on the second
@@ -144,6 +145,42 @@ a guitar speaker does ([library page](../reference/subpatch-library.md#libcabine
   rectifier; note it aliases on bright input).
 - **Big Muff fuzz:** `overdrive { model: muff }`, or cascade two `overdrive`
   stages with a filter between them.
+
+## Build a guitar amp
+
+An amp is a chain: gain stages, tone controls, power amp, speaker. For metal,
+use the finished head and cabinet:
+
+```text
+pedal = overdrive { model: tubescreamer, drive: 0.15, tone: 0.3, level: 0.6 }
+amp = sub { file: "lib/metal-amp.sub", depth: 0.8, presence: 0.2 }
+cab = sub { file: "lib/cab-4x12.sub" }
+gtr -> pedal.in        # every string summed into one guitar first
+pedal -> amp.in
+amp -> cab.in
+cab -> out.in : 0.5
+```
+
+`patches/metal-riff.patch` is that with a riff and a noise gate. To design your
+own amp, wire the same [modules](../reference/modules.md#tube) differently.
+This is an older, crunchier one: fewer stages, no cold one, more mids, and a
+power amp that does part of the clipping.
+
+```text
+v1 = tube { stage: warm }
+v2 = tube { stage: bright, drive: 26, tight: 80hz }
+tone = tonestack { model: marshall, bass: 0.5, mid: 0.7, treble: 0.6 }
+power = poweramp { drive: 12, sag: 0.5 }
+gtr -> v1.in
+v1 -> v2.in
+v2 -> tone.in
+tone -> power.in
+power -> cab.in
+```
+
+More gain comes from more stages, not from one stage driven harder. If low
+notes get muddy, raise `tight` on the second stage and put the lows back with
+`depth`.
 
 ## Choke an open hat with a closed one (`lib/kit/hat.sub`)
 

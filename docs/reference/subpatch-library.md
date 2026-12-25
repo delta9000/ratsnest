@@ -37,6 +37,21 @@ FM bass voice with low-pass filter and tubescreamer-style overdrive. 2-op FM (du
 | `decay` | `0.22s` | envelope decay |
 
 
+## `lib/cab-4x12.sub`
+
+a miked guitar cabinet fitted to a real one, for metal and anything that needs weight and bite. 10 dB of thump at 100 to 200 Hz, a 9 dB peak at 3 to 5 kHz and a cliff above 6 kHz: heavier and brighter than `cabinet.sub`, which is drawn from data sheets. Goes last, after the amp. Linear: no speaker breakup, no room.
+
+**Inputs:** `in`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `thump` | `0` | dB around the real cabinet's 100 Hz resonance; -4 for tight, down-tuned riffs |
+| `edge` | `0` | dB around its 3.3 kHz bite; -4 is duller, like a mic moved off center |
+
+
 ## `lib/cabinet.sub`
 
 a closed 4x12 guitar cabinet and close mic as a filter, for after distortion (`overdrive`, `saturate`, `fold`). Low cut under 80 Hz, a resonance at 113 Hz (+2.4 dB), a dip at 420 Hz (−4.8), a presence peak at 2.9 kHz (+5.5) and a steep fall above 5 kHz (−4.8 at 5 kHz, −27.7 at 8 kHz). Linear: no speaker breakup, no room. On a distorted power-chord riff it changes loudness by −0.8 to +0.5 LU, but peaks rise 1.5 to 9 dB because it rounds off clipped tops. Matched to published ranges, not to one measured cabinet (the header lists what is sourced and what is chosen by hand).
@@ -182,6 +197,28 @@ the mastering bus, as one instance: DC block -> parametric EQ -> kick-sidechain 
 | `hold_back` | `0` | dB of gain withheld while the glue idles |
 | `ceiling` | `-0.4` |  |
 | `true_peak` | `on` | limiter detector: off = sample peaks only |
+
+
+## `lib/metal-amp.sub`
+
+a high-gain tube head, tuned against a Peavey 6505+ on its red channel: four `tube`s, a `tonestack` and a `poweramp`. No cabinet, so follow it with `cab-4x12.sub`. Expects a clean guitar whose hard low E peaks near −10 dBFS; sum the strings before it, so chords intermodulate. For tight riffing put `overdrive { model: tubescreamer, drive: 0.15, tone: 0.3, level: 0.6 }` and a `gate` in front, with `depth: 0.8, presence: 0.2`.
+
+**Inputs:** `in`
+
+**Outputs:** `main`
+
+
+| Param | Default | Notes |
+|---|---|---|
+| `input` | `0` | dB, to match your guitar's level |
+| `gain` | `0` | dB around the captured amp; -20 is crunch |
+| `bass` | `1` | tone stack, 0..1 |
+| `mid` | `0.16` | tone stack, 0..1 |
+| `treble` | `0.45` | tone stack, 0..1 |
+| `presence` | `0.7` | power amp highs, 0..1 |
+| `depth` | `0.43` | power amp lows, 0..1 |
+| `master` | `0` | dB into the power amp: more is squashier |
+| `sag` | `0.23` | supply sag, 0..1 |
 
 
 ## `lib/poly-pad.sub`
