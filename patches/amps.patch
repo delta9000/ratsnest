@@ -28,7 +28,7 @@ pick -> crunch.in
 hear1 = vca { gain: 0 }
 hear2 = vca { gain: 0 }
 hear3 = vca { gain: 0 }
-clean -> hear1.in : 6      # the string is soft for a clean amp
+clean -> hear1.in : 3      # the string is soft for a clean amp
 chime -> hear2.in : 0.7
 crunch -> hear3.in : 0.7
 turn1.cv -> hear1.cv
