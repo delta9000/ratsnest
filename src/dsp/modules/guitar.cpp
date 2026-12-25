@@ -16,9 +16,9 @@ namespace {
 
 constexpr InputInfo kIns[] = {{"gate", 0.f, false}, in_voct("voct", 0.f), {"vel", 0.f},
                               {"string", 0.f, false}, {"decay", 1.f},     {"body", 1.f},
-                              {"noise", 1.f},       in_secs("release", 0.12f)};
+                              {"noise", 1.f},       in_secs("release", 0.12f), {"mute", 0.f}};
 // The seed is the instrument, so every voice of a group shares it.
-constexpr const char* kGuitars[] = {"nylon", "steel", nullptr};
+constexpr const char* kGuitars[] = {"nylon", "steel", "electric", nullptr};
 constexpr ConfigInfo kCfgs[] = {{"strings", kGuitars},
                                 {"seed", nullptr, ConfigKind::Number, 1.0, /*per_voice=*/false}};
 constexpr OutputInfo kOuts[] = {{"out"}};
@@ -47,9 +47,16 @@ struct GuitarNet {
   float attack_w1[(kModes + 2 * kBands) * kAttackHidden], attack_b1[kModes + 2 * kBands];
   float attack_hz[kModes], attack_decay[kModes], attack_phase[kModes];
   float attack_noise_hz[kBands], attack_noise_width[kBands];
+  // What a palm on the strings adds; only the electric was recorded with one.
+  float mute[kHidden] = {}, attack_mute[kAttackHidden] = {};
+  // How far the partials' starting phases stray, share of a full turn. A body
+  // scrambles them; a pickup hears the pluck's own edge.
+  float stray[1] = {1.0f};
 };
 #include "dsp/guitar_nylon.inc"
 #include "dsp/guitar_steel.inc"
+#include "dsp/guitar_electric.inc"
+constexpr const GuitarNet* kNets[] = {&kNylon, &kSteel, &kElectric};
 
 float db_gain(float db) { return std::exp(db * 0.115129255f); }
 float soft(float x) { return x / (1.0f + std::abs(x)); }
@@ -101,7 +108,7 @@ class Guitar final : public Module {
  public:
   void init(double rate, const Config& cfg) override {
     fs_ = static_cast<float>(rate);
-    net_ = cfg_enum(cfg, "strings", kGuitars) == 1 ? &kSteel : &kNylon;
+    net_ = kNets[cfg_enum(cfg, "strings", kGuitars)];
     seed_ = cfg_seed(cfg);
     rng_.seed(seed_);
     s_ = {};
@@ -150,8 +157,9 @@ class Guitar final : public Module {
     s_.nim.fill(0.0f);
     s_.active = kPoles;
     const float gain = kOutGain * std::pow(s_.note.vel, 1.25f);  // fitted to pp, mf, ff
-    strings(gain, 1.0f / clamp_nan(ins[4], 0.05f, 8.0f));
-    attack(gain * clamp_nan(ins[5], 0.0f, 4.0f), kNoiseTrim * gain * clamp_nan(ins[6], 0.0f, 4.0f));
+    const float mute = clamp_nan(ins[8], 0.0f, 1.0f);
+    strings(gain, 1.0f / clamp_nan(ins[4], 0.05f, 8.0f), mute);
+    attack(gain * clamp_nan(ins[5], 0.0f, 4.0f), kNoiseTrim * gain * clamp_nan(ins[6], 0.0f, 4.0f), mute);
     rotate();
   }
 
@@ -163,16 +171,12 @@ class Guitar final : public Module {
     s_.mag[p] = std::exp(-decay / fs_);
   }
 
-  void strings(float gain, float hurry) {
-    const Note& n = s_.note;
-    const GuitarNet& net = *net_;
-    const float stiff = net.stiff[n.string] * std::exp2(n.fret / 6.0f);
+  // Level, two decays, their balance and their beating, for every partial.
+  static void predict(const GuitarNet& net, const Note& n, float mute, std::array<Row, kOutputs>& y) {
     const float pluck = net.pluck[0] * std::exp2(n.fret / 12.0f);
     std::array<Row, kFeats> x;
-    Row hz;
     for (std::size_t i = 0; i < kPartials; ++i) {
       const float k = static_cast<float>(i + 1), lk = std::log(k);
-      hz[i] = k * n.f0 * std::sqrt(1.0f + stiff * k * k);
       const float comb = std::sin(kPi * k * pluck);
       for (std::size_t e = 0; e < kEmbed; ++e) x[e][i] = net.embed[static_cast<std::size_t>(n.string) * kEmbed + e];
       x[3][i] = n.fret / 12.0f;
@@ -184,12 +188,34 @@ class Guitar final : public Module {
       x[9][i] = n.vel;
     }
     std::array<Row, kHidden> h1, h2;
-    std::array<Row, kOutputs> y;
-    dense(net.w0, net.b0, x, h1);
+    std::array<float, kHidden> b0;
+    for (std::size_t o = 0; o < kHidden; ++o) b0[o] = net.b0[o] + mute * net.mute[o];
+    dense(net.w0, b0.data(), x, h1);
     squash(h1);
     dense(net.w1, net.b1, h1, h2);
     squash(h2);
     dense(net.w2, net.b2, h2, y);
+  }
+
+  void strings(float gain, float hurry, float mute) {
+    const Note& n = s_.note;
+    const GuitarNet& net = *net_;
+    const float stiff = net.stiff[n.string] * std::exp2(n.fret / 6.0f);
+    Row hz;
+    for (std::size_t i = 0; i < kPartials; ++i) {
+      const float k = static_cast<float>(i + 1);
+      hz[i] = k * n.f0 * std::sqrt(1.0f + stiff * k * k);
+    }
+    std::array<Row, kOutputs> y;
+    predict(net, n, mute, y);
+    if (mute > 0.0f && &net != &kElectric) {
+      // Borrow the palm from the electric: its muted string less its open one.
+      std::array<Row, kOutputs> palm, open;
+      predict(kElectric, n, mute, palm);
+      predict(kElectric, n, 0.0f, open);
+      for (std::size_t o = 0; o < 3; ++o)
+        for (std::size_t i = 0; i < kPartials; ++i) y[o][i] += palm[o][i] - open[o][i];
+    }
 
     // Real partials scatter round any smooth curve: part belongs to the fret,
     // part to the pluck. Shares and widths are measured.
@@ -201,7 +227,7 @@ class Guitar final : public Module {
     if (rng_.state != place) rng_.state ^= place;
     for (std::size_t i = 0; i < kPartials; ++i) {
       const float width = 0.6f * std::min(2.9f + 2.7f * std::log2(static_cast<float>(i + 1)), 10.5f);
-      const float fret = normal(own), pluck_draw = normal(rng_.state), phase = kPi * bipolar();
+      const float fret = normal(own), pluck_draw = normal(rng_.state), phase = kPi * net.stray[0] * bipolar();
       const int p = kLanes + 2 * static_cast<int>(i);
       if (hz[i] > std::min(14000.0f, 0.45f * fs_)) continue;
       const float lf = std::log(hz[i]);
@@ -217,7 +243,7 @@ class Guitar final : public Module {
   }
 
   // The pluck itself: kicks to the body's own modes, and bands of noise.
-  void attack(float body, float noise) {
+  void attack(float body, float noise, float mute) {
     constexpr int kIn = 2 + kStrings, kOut = kModes + 2 * kBands;
     const GuitarNet& net = *net_;
     std::array<float, kIn> x{};
@@ -233,7 +259,7 @@ class Guitar final : public Module {
       }
     };
     layer(net.attack_w0, net.attack_b0, x, h);
-    for (float& v : h) v = soft(v);
+    for (std::size_t i = 0; i < h.size(); ++i) h[i] = soft(h[i] + mute * net.attack_mute[i]);
     layer(net.attack_w1, net.attack_b1, h, y);
     for (int m = 0; m < kModes; ++m)
       set_pole(m, body * db_gain(y[static_cast<std::size_t>(m)]), net.attack_phase[m], net.attack_hz[m],

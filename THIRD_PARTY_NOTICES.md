@@ -461,3 +461,19 @@ recordings. No audio from the set is included. The set is dedicated to the
 public domain under Creative Commons CC0 1.0 Universal
 (<https://github.com/facebookincubator/Meta-open-sound>,
 <https://creativecommons.org/publicdomain/zero/1.0/>).
+
+## Black And Green Guitars — CC0 1.0
+
+Applies to `src/dsp/guitar_electric.inc`, network weights fitted to these
+recordings by Brian Wood, published by Karoryfer Lecolds. No audio from the set
+is included. Public domain under Creative Commons CC0 1.0 Universal
+(<https://github.com/sfzinstruments/karoryfer.black-and-green-guitars>).
+
+## Guitar-TECHS — CC BY 4.0
+
+Applies to `src/dsp/guitar_electric.inc`, network weights fitted in part to this
+dataset's direct-input single notes and palm mutes (player 1). No audio from it
+is included; `docs/attribution.md` says what was done with it. By Hegel Emmanuel
+Pedroza Villalobos, Termeh Taheri, Wallace Abreu, Ryan Corey and Iran R. Roman
+(<https://zenodo.org/records/14963133>), under Creative Commons Attribution 4.0
+International (<https://creativecommons.org/licenses/by/4.0/>).

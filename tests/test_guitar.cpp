@@ -9,12 +9,12 @@
 using namespace ms::dsp;
 
 namespace {
-enum In { kGate, kVoct, kVel, kString, kDecay, kBody, kNoise, kRelease };
+enum In { kGate, kVoct, kVel, kString, kDecay, kBody, kNoise, kRelease, kMute };
 
 struct GuitarRig {
   std::unique_ptr<Module> m;
   double fs;
-  float ins[8] = {0.f, 0.f, 0.7f, 0.f, 1.f, 1.f, 1.f, 0.12f};
+  float ins[9] = {0.f, 0.f, 0.7f, 0.f, 1.f, 1.f, 1.f, 0.12f, 0.f};
   float out[1] = {};
   explicit GuitarRig(const char* strings = "nylon", double seed = 1.0, double rate = 48000.0) : fs(rate) {
     const ModuleInfo* info = find_module("guitar");
@@ -84,8 +84,8 @@ double cents_off(const std::vector<float>& x, double f, double fs) {
 }
 }  // namespace
 
-TEST_CASE("guitar: notes are in tune on both guitars at any rate") {
-  for (const char* strings : {"nylon", "steel"})
+TEST_CASE("guitar: notes are in tune on every guitar at any rate") {
+  for (const char* strings : {"nylon", "steel", "electric"})
     for (double rate : {44100.0, 48000.0, 96000.0})
       for (int midi : {40, 57, 76}) {
         GuitarRig r(strings, 1.0, rate);
@@ -99,7 +99,7 @@ TEST_CASE("guitar: notes are in tune on both guitars at any rate") {
 }
 
 TEST_CASE("guitar: a note is equally loud at any rate") {
-  for (const char* strings : {"nylon", "steel"}) {
+  for (const char* strings : {"nylon", "steel", "electric"}) {
     GuitarRig a(strings), b(strings, 1.0, 96000.0);
     a.pluck(52);
     b.pluck(52);
@@ -109,7 +109,7 @@ TEST_CASE("guitar: a note is equally loud at any rate") {
 }
 
 TEST_CASE("guitar: harder plucks are louder and brighter") {
-  for (const char* strings : {"nylon", "steel"})
+  for (const char* strings : {"nylon", "steel", "electric"})
     for (int midi : {40, 52, 64}) {
       double soft = 0.0, hard = 0.0, soft_db = 0.0, hard_db = 0.0;
       for (int take = 0; take < 6; ++take) {  // plucks vary, so compare averages
@@ -140,6 +140,36 @@ TEST_CASE("guitar: steel is brighter than nylon") {
     steel += brightness(b.run(0.5));
   }
   CHECK(steel > 1.5 * nylon);
+}
+
+TEST_CASE("guitar: a palm mutes the string, more the harder it rests") {
+  for (const char* strings : {"nylon", "steel", "electric"})
+    for (int midi : {40, 50, 59, 67}) {
+      double tail = 1e9, open_highs = 1e9;
+      for (float mute : {0.f, 0.5f, 1.f}) {
+        double t = 0.0, highs = 0.0;
+        for (int take = 1; take <= 4; ++take) {  // plucks vary, so compare averages
+          GuitarRig r(strings, take);
+          r.ins[kMute] = mute;
+          r.pluck(midi);
+          r.run(0.05);
+          auto y = r.run(0.1);
+          for (int twice = 0; twice < 2; ++twice)  // each difference tilts the spectrum 6 dB an octave
+            for (std::size_t i = y.size() - 1; i > 0; --i) y[i] -= y[i - 1];
+          highs += rms_db({y.begin() + 2, y.end()}) / 4.0;
+          r.run(0.25);
+          t += rms_db(r.run(0.1)) / 4.0;
+        }
+        CAPTURE(strings);
+        CAPTURE(midi);
+        CAPTURE(mute);
+        CHECK(t < tail - 1.0);
+        // The recorded low E keeps its pick edge under the palm; the rest darken.
+        if (mute > 0.f && midi > 40) CHECK(highs < open_highs - 3.0);
+        tail = t;
+        if (mute == 0.f) open_highs = highs;
+      }
+    }
 }
 
 TEST_CASE("guitar: the same pitch differs from string to string") {
@@ -228,7 +258,7 @@ TEST_CASE("guitar: plucking over a ringing note does not click") {
 }
 
 TEST_CASE("guitar: every fret stays under full scale, alone and hammered") {
-  for (const char* strings : {"nylon", "steel"}) {
+  for (const char* strings : {"nylon", "steel", "electric"}) {
     GuitarRig r(strings);
     for (int midi = 28; midi < 100; ++midi) {
       r.pluck(midi, 1.0f);
