@@ -55,11 +55,18 @@ with tempfile.TemporaryDirectory() as tmp:
     run(root, *render)
     assert fresh.stat().st_mode & 0o777 == 0o600, oct(fresh.stat().st_mode)
 
+    # A missing sample is silent, never the working directory's of the same name.
     wav.unlink()
     run(root, *args)
-    assert struct.unpack_from("<f", mix.read_bytes(), 44)[0] == 0.5
-    (root / "tone.wav").unlink()
+    assert struct.unpack_from("<f", mix.read_bytes(), 44)[0] == 0.0
     assert str(wav) in run(root, "check", patch).stderr
+
+    # Integer PCM stops at full scale, and says so; float does not.
+    patch.write_text("4 -> out.in\n")
+    assert "is clipped: it peaks at +12.0 dBFS" in run(root, *args, "--bits", "16").stderr
+    assert "clipped" not in run(root, *args).stderr
+    patch.write_text("1 -> out.in\n")
+    assert "clipped" not in run(root, *args, "--bits", "24").stderr
 
     # A sub sounds through its outputs; only a patch can leave `out` empty.
     silent = "nothing is cabled into 'out'"

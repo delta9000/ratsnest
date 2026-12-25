@@ -60,6 +60,11 @@ The rules that matter here:
   such as a step address, a count or a reset; a reload then jumps it rather
   than gliding. `./build/ratsnest describe <module>` shows each input's
   `glide`: `tracker.clock` and `piano.gate` are discrete, most gates glide.
+- **Spell ports as the newer modules do:** the pitch input is `voct`
+  (`in_voct("voct", 0.f)`), as on `alloc`'s outputs and every instrument, and
+  stereo ports are `in_l`/`in_r` and `out_l`/`out_r`. Older modules that say
+  `v_oct` keep it, since renaming breaks patches. `tests/test_surface.cpp`
+  checks the pitch input.
 - **Express times and frequencies in seconds and Hz,** not samples, so the
   module sounds the same at every rate. `tests/test_rate_invariance.cpp`
   checks only the modules it names; add yours if it has a filter, a decay or
@@ -113,7 +118,9 @@ mise run test
 ```
 
 The `render_baseline` test renders every patch and compares it with
-`tests/data/render-baseline.txt` to 0.2 dB. If it fails and the change was
+`tests/data/render-baseline.txt` to 0.2 dB. It hears only 8 seconds, so
+`unit_song_notes` compares every song's whole note list and length with
+`tests/data/song-notes.txt`. If it fails and the change was
 not meant to change the sound, it found a bug. If it was meant to (or you
 added a patch), rewrite the baseline and commit it with the change, naming
 the patches that moved and why:
@@ -122,17 +129,23 @@ the patches that moved and why:
 mise run baseline
 ```
 
-## 7. Hold the complexity score
+## 7. Hold the complexity ceilings
 
 ```sh
 mise run complexity
-mise run complexity -- --hotspots   # the worst functions
+mise run complexity -- --hotspots   # functions past the limits
 ```
 
-The score may grow up to 2% past `docs/complexity.json`. Past that, simplify,
-or raise the baseline with `python3 tools/complexity.py --update` in the
-same commit and say why. A function over 80 lines or with cyclomatic
-complexity over 15 is a hotspot and costs ten points.
+`docs/complexity.json` has two ceilings. `core` counts decisions in the
+language, graph, engine and tracker reader. `surface` counts modules, inputs and
+configs, and `tests/test_surface.cpp` holds it. Past either, simplify or
+remove something in the same change. Raising a ceiling is the owner's decision:
+ask first, and say why in the commit. A function over 80 lines or with
+cyclomatic complexity over 15 is a hotspot and costs ten points.
+
+A stumble in writing patches is fixed first in the docs or a skill, or by
+removing what trips people, and only then in code. New tracker notation needs a
+shipped song that uses it.
 
 ## 8. Commit
 

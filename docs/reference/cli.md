@@ -11,7 +11,7 @@ ratsnest check    <patch> [--notes]
 ratsnest check    <song.trk> [--notes]
 ratsnest render   <patch> [options]
 ratsnest play     <patch> [options]
-ratsnest describe [module_type]
+ratsnest describe [module_type] [--doc]
 ratsnest plugins  [file ["Name=value"...]]
 ```
 
@@ -122,7 +122,7 @@ deterministic: the same patch, options and seeds give the same bytes
 | `--start <dur>` | `0` | Begin the take this far in. The patch still runs from zero (a stateful graph has no seek) and the skipped samples are discarded, so it costs the same time as rendering the whole span. Stats report absolute piece time. |
 | `-o <file.wav>` | `out.wav` | Output path; an existing file is replaced. Always a WAV, whatever the extension. A `.patch`, `.sub` or `.trk`, the patch itself and the `--midi` file are refused. |
 | `--rate <hz>` | `48000` | Sample rate, 8000 to 384000. Modules sound the same at any rate ([Signal conventions](patch-syntax.md#signal-conventions)). |
-| `--bits 16\|24\|32` | `32` | `32` is float and keeps headroom above 0 dBFS. `16`/`24` write integer PCM with TPDF dither from a fixed seed, so a take's bytes repeat. |
+| `--bits 16\|24\|32` | `32` | `32` is float and keeps headroom above 0 dBFS. `16`/`24` write integer PCM with TPDF dither from a fixed seed, so a take's bytes repeat, and stop at 0 dBFS: a take or tap that peaks past it is clipped, with a warning. |
 | `--stats [<dur>]` | window `10s` | Print peak (dBFS), true peak (dBTP), integrated loudness (LUFS, ITU-R BS.1770-4 gating), loudness range (LU, EBU Tech 3342), RMS, DC and brightness (Hz), then a timeline of RMS, peak, LUFS and brightness per window. |
 | `--tap 'NAME=node->node'` | | The same, for what the patch's own cables carry from one node to another, after their gains. Either side may be left out: `--tap 'verb=->rev'` is all that enters `rev`. |
 | `--tap NAME[=node[.port]]` | | Also write `<out-stem>.NAME.wav` from that endpoint and print its own stats table. Repeatable. `NAME` alone taps the node of that name. |
@@ -278,7 +278,12 @@ takes are written.
 ```sh
 ratsnest describe          # every module, one JSON object per line in an array
 ratsnest describe fm       # one module
+ratsnest describe fm --doc # its section of the module reference
 ```
+
+`--doc` prints what each port means, with ranges and defaults, as text: read
+it instead of the whole of [Modules](modules.md) when you know which module you
+want. It is built into the binary, so rebuild after editing the page.
 
 JSON for each built-in module: `type`, `inputs` (each with `name`, `base`
 default, and `glide`), `configs` (each with `name`, `kind` — `number`,
@@ -326,5 +331,5 @@ no plugin in it could be loaded with the values given. See
 | `play -- <patch> [opts]` | `ratsnest play` |
 | `syx -- <bank.syx> -o <dir>` | `tools/syx2patch.py` ([DX7 voices](../how-to/import-dx7-voices.md)) |
 | `plugin-install` | build, then copy `ratsnest.clap` to `~/.clap/` and create the plugin folder |
-| `complexity` | `tools/complexity.py --check` against `docs/complexity.json` |
-| `baseline` | rewrite `tests/data/render-baseline.txt` |
+| `complexity` | `tools/complexity.py --check` against the ceiling in `docs/complexity.json` |
+| `baseline` | rewrite `tests/data/render-baseline.txt` and `song-notes.txt` |

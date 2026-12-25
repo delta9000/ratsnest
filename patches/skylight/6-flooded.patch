@@ -142,7 +142,7 @@ hi_on -> g_hi.b
 p_lo = sh { mode: sample }
 song.voct4 -> p_lo.in
 g_lo -> p_lo.trig
-tp_lo = sampler { file: "patches/samples/cc0/trumpet-f4.wav", loop: off }
+tp_lo = sampler { file: "../samples/cc0/trumpet-f4.wav", loop: off }
 g_lo -> tp_lo.trig
 p_lo -> tp_lo.pitch
 -0.6658 -> tp_lo.pitch
@@ -159,7 +159,7 @@ v_lo -> a_lo.cv
 p_hi = sh { mode: sample }
 song.voct4 -> p_hi.in
 g_hi -> p_hi.trig
-tp_hi = sampler { file: "patches/samples/cc0/trumpet-d5.wav", loop: off }
+tp_hi = sampler { file: "../samples/cc0/trumpet-d5.wav", loop: off }
 g_hi -> tp_hi.trig
 p_hi -> tp_hi.pitch
 -1.4200 -> tp_hi.pitch
@@ -197,7 +197,7 @@ room.out_r -> room_s.in_r
 verb_lvl -> room_s.level
 
 # ---- voices ----
-pa = sampler { file: "patches/samples/skylight/pa-last.wav", loop: off }
+pa = sampler { file: "../samples/skylight/pa-last.wav", loop: off }
 form.gate10 -> pa.trig
 wow -> pa.pitch
 pa_env = adsr { attack: 0.01, decay: 0, sustain: 1, release: 0.5 }
@@ -209,7 +209,7 @@ pa_hp = svf { cutoff: 300 }
 pa_amp -> pa_hp.in
 pa_lp = svf { cutoff: 4000 }
 pa_hp.hp -> pa_lp.in
-mom = sampler { file: "patches/samples/skylight/iv-mom.wav", loop: off }
+mom = sampler { file: "../samples/skylight/iv-mom.wav", loop: off }
 form.gate11 -> mom.trig
 wow -> mom.pitch
 mom_env = adsr { attack: 0.01, decay: 0, sustain: 1, release: 0.5 }
@@ -274,7 +274,7 @@ floor_s = sub { file: "../lib/strip.sub", gain: 1 }
 floor_f.lp -> floor_s.in
 
 # ---- the rain: loud and close, on the same tape, and it dies with it ----
-rain_smp = grains { file: "patches/samples/cc0/rain-loop.wav", seed: 62, position: 0.5,
+rain_smp = grains { file: "../samples/cc0/rain-loop.wav", seed: 62, position: 0.5,
                     size: 0.3, scatter: 0.02, density: 40, jitter: 1, shape: 1, spread: 0 }
 rain_head = lfo { freq: 0.0125hz, wave: saw }
 rain_head -> rain_smp.position : 0.5
