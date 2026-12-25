@@ -28,6 +28,8 @@ overrides a `param`; unknown keys are compile errors, so a typo is caught by
 | `lib/frozen-cloud.sub` | `secs` 2.5, `seed` 7 | `in`, `freeze`, `lvl` (1) | `main`, `dry`, `hall` |
 | `lib/synth-voice.sub` | `wave1` saw, `wave2` pulse, `blend` .35, `osc_lvl` 1, `detune` .004, `oct2` 0, `pw` .5, `sublvl` 0, `sub_oct` −1, `cutoff` 1200hz, `res` .25, `drive` 0, `slope` 1 (ladder; 0 = svf), `track` .5, `env_amt` 2500hz, `attack`/`decay`/`sustain`/`release` .01/.4/.7/.2, `curve` exp, `hp` 5hz, `glide` 0, `vib` 0, `vib_rate` 5.3hz | `voct`, `gate`, `vel` (1), `level` (1), `cut` (0, Hz), `res_mod`, `drive_mod`, `decay_mod` (0, sum onto the params) | `main` |
 | `lib/upright-bass.sub` | `ring` .45, `bright` .55, `pos` .37, `finger` .4, `body` .5, `bloom` .5, `tone` 1800hz, `release` .09 | `voct`, `gate`, `vel` (1), `level` (1) | `main` |
+| `lib/metal-amp.sub` | `input` 0, `gain` 0, `master` 0 (dB), `bass` 1, `mid` 0.16, `treble` 0.45, `presence` 0.7, `depth` 0.43, `sag` 0.23 | `in` | `main` |
+| `lib/cab-4x12.sub` | `thump` 0, `edge` 0 (dB) | `in` | `main` |
 | `lib/cabinet.sub` | `size` 110hz, `low` 4, `scoop` −5, `presence` 6 (dB), `top` 5khz | `in` | `main` |
 | `lib/poly-pad.sub` | `n` 4 (1..8; cable `p1`..`pN`), `strum` 0 (s), synth-voice's `wave1`/`wave2`/`blend`/`detune`/`cutoff`/`res`/`slope`/`track`/`env_amt`/`hp`/ADSR/`curve` at its pad preset, `osc_lvl` .25 per voice | `p1`..`p8` (v/oct; uncabled = 0, A3), `gate`, `vel` (1, live while held), `level` (1), `cut` (0, Hz), `res_mod`, `decay_mod` (0) | `main` (sum of voices) |
 | `lib/strip.sub` | `gain` 1, `pos` 0, `width` 1, `send_gain` 0 | `in` or `in_l`/`in_r`, `level` (1), `duck` (1), `pan` (0), `send` (1) | `l`, `r`, `fx` |
@@ -70,6 +72,10 @@ lead_s.fx -> room.in_l            # post-fader, post-duck
   `dirt -> cab.in : 0.5`, `cab -> gtr_s.in`. Without it `overdrive` keeps its
   fizz above 5 kHz. Darker is `top: 3500hz`; a scooped metal tone is
   `scoop: -10` (1.6 LU quieter).
+- **metal-amp** then **cab-4x12** is the metal guitar: sum the strings into one
+  signal peaking near −10 dBFS, `gate`, `overdrive { model: tubescreamer,
+  drive: 0.15, level: 0.8 }`, amp, cab, strip at `: 0.5`. For other amps wire
+  `tube`, `tonestack` and `poweramp` yourself (recipes.md, "Build a guitar amp").
 - **Chord pads** are one tone stamped per note, never an instance per chord
   tone by hand. `lib/poly-pad.sub` is one line plus a cable per pitch:
 
