@@ -65,7 +65,10 @@ if(RATSNEST_PIPEWIRE)
   target_compile_definitions(mscore PUBLIC RATSNEST_PIPEWIRE=1)
 endif()
 
-add_executable(ratsnest src/main.cpp)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS docs/reference/modules.md)
+file(READ docs/reference/modules.md MODULES_DOC)
+configure_file(src/modules_doc.cpp.in modules_doc.cpp @ONLY)
+add_executable(ratsnest src/main.cpp ${CMAKE_CURRENT_BINARY_DIR}/modules_doc.cpp)
 target_link_libraries(ratsnest PRIVATE mscore)
 
 include(FetchContent)
@@ -106,7 +109,15 @@ if(NOT RATSNEST_PIPEWIRE)
 endif()
 add_executable(mstests ${MSTEST_SOURCES})
 target_link_libraries(mstests PRIVATE mscore doctest::doctest)
-add_test(NAME unit COMMAND mstests "-tce=render baseline*")
+# One entry per test file, so ctest -j shares them between cores.
+foreach(source ${MSTEST_SOURCES})
+  get_filename_component(name ${source} NAME_WE)
+  string(REGEX REPLACE "^test_" "" name ${name})
+  if(RATSNEST_SAN AND name STREQUAL "song_notes")
+    continue()  # sanitizers cannot change a note
+  endif()
+  add_test(NAME unit_${name} COMMAND mstests "-sf=*/tests/test_${name}.cpp" "-tce=render baseline*")
+endforeach()
 # Every patch rendered and compared to tests/data/render-baseline.txt
 # (tests/test_baseline.cpp). Its own entry so ctest -j runs it beside the
 # rest. Not under sanitizers: they cannot change a float, and every patch
@@ -187,6 +198,8 @@ add_test(NAME cli_plugins_missing COMMAND ratsnest plugins "No Such Plugin")
 set_tests_properties(cli_plugins_missing PROPERTIES WILL_FAIL TRUE)
 add_test(NAME cli_describe COMMAND ratsnest describe additive)
 set_tests_properties(cli_describe PROPERTIES PASS_REGULAR_EXPRESSION "number_array")
+add_test(NAME cli_describe_doc COMMAND ratsnest describe vca --doc)
+set_tests_properties(cli_describe_doc PROPERTIES PASS_REGULAR_EXPRESSION "^## `vca`\n.*clamp\\(gain \\+ cv" FAIL_REGULAR_EXPRESSION "## `out`")
 add_test(NAME cli_describe_unknown COMMAND ratsnest describe nonexistent)
 set_tests_properties(cli_describe_unknown PROPERTIES WILL_FAIL TRUE)
 add_test(NAME cli_describe_suggests COMMAND ratsnest describe vcoo)

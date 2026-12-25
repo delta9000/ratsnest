@@ -13,7 +13,7 @@ Ports and configs: [`plugin`](modules.md#plugin).
 **Search path.** `ratsnest plugins` scans `$CLAP_PATH`, `~/.clap`,
 `/usr/lib/clap` and `/usr/local/lib/clap`. A `file:` is a bare name looked
 up as `<name>.clap` on that path, or a path: anything with a `/`, starting
-beside the patch (then in the working directory), or under `~/`.
+beside the patch, or under `~/`.
 
 **Param listing.** `ratsnest plugins <file> ["Name=value"...]` prints id,
 quoted name, range, the value a fresh instance holds (with the plugin's own

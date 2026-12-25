@@ -148,7 +148,7 @@ pump -> keys_s.duck
 # Each note seeds exactly one grain (density 0); its pitch latches at the
 # onset: the written note minus the file's C#4 -18c (0.3183) plus the bus.
 # cva picks where in the sung phrase the chop is cut from.
-chop = grains { file: "patches/samples/cc0/vox-vibrato.wav", seed: 24, position: 0,
+chop = grains { file: "../samples/cc0/vox-vibrato.wav", seed: 24, position: 0,
                 size: 0.17, scatter: 0, density: 0, jitter: 0, shape: 0.4, spread: 0.3 }
 song.gate7 -> chop.trig
 song.voct7 -> chop.pitch
@@ -169,7 +169,7 @@ chops_lvl -> chops_s.level
 # ---- voices ----
 # The sampler plays at load even with trig patched: each clip sits behind a
 # vca opened by an adsr on its form gate (held for the clip's slowed length).
-pa = sampler { file: "patches/samples/skylight/pa-foodcourt.wav", loop: off }
+pa = sampler { file: "../samples/skylight/pa-foodcourt.wav", loop: off }
 form.gate10 -> pa.trig
 -0.125531 -> pa.pitch
 pa_env = adsr { attack: 0.01, decay: 0, sustain: 1, release: 0.5 }
@@ -184,7 +184,7 @@ pa_hp.hp -> pa_lp.in
 pa_s = sub { file: "../lib/strip.sub", gain: 3, send_gain: 1 }
 pa_lp.lp -> pa_s.in
 
-teen = sampler { file: "patches/samples/skylight/iv-teen.wav", loop: off }
+teen = sampler { file: "../samples/skylight/iv-teen.wav", loop: off }
 form.gate11 -> teen.trig
 -0.125531 -> teen.pitch
 teen_env = adsr { attack: 0.01, decay: 0, sustain: 1, release: 0.5 }
